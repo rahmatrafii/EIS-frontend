@@ -30,7 +30,7 @@ export function MediaBottomSheet({ isOpen, onClose, title = "", customHeader, ch
     <AnimatePresence>
       {isOpen && (
         <>
-          {/* Backdrop Overlay (matching responsive shell width and centering) */}
+          {/* Backdrop */}
           <motion.div
             key="backdrop"
             initial={{ opacity: 0 }}
@@ -38,18 +38,18 @@ export function MediaBottomSheet({ isOpen, onClose, title = "", customHeader, ch
             exit={{ opacity: 0 }}
             transition={{ duration: 0.3 }}
             onClick={onClose}
-            className="fixed inset-0 bg-on-background/40 backdrop-blur-sm z-50 w-full max-w-[430px] md:max-w-[850px] lg:max-w-[960px] mx-auto"
+            className="fixed inset-0 z-50 bg-on-background/40 backdrop-blur-sm"
           />
 
-          {/* Bottom Sheet Container (matching responsive shell width and centering) */}
-          <div className="fixed inset-x-0 bottom-0 z-50 flex flex-col justify-end w-full max-w-[430px] md:max-w-[850px] lg:max-w-[960px] mx-auto pointer-events-none pb-safe">
+          {/* Bottom sheet */}
+          <div className="fixed inset-x-0 bottom-0 z-50 flex flex-col justify-end mx-auto w-full max-w-container-max pointer-events-none sm:max-w-2xl sm:px-3">
             <motion.div
               key="sheet"
               variants={slideUp}
               initial="hidden"
               animate="visible"
               exit="exit"
-              className="w-full bg-gradient-to-b from-white to-surface-container-low rounded-t-[2.5rem] relative pointer-events-auto shadow-[0_-8px_32px_rgba(0,0,0,0.12)] flex flex-col max-h-[90vh] overflow-hidden border-t border-outline-variant/10"
+              className="w-full bg-gradient-to-b from-white to-surface-container-low rounded-t-3xl relative pointer-events-auto shadow-[0_-8px_32px_rgba(0,0,0,0.12)] flex flex-col max-h-[min(90dvh,48rem)] overflow-hidden border-t border-outline-variant/10"
             >
               {/* Drag Handle / Visual cue */}
               <div className="w-full flex justify-center pt-4 pb-2 shrink-0">
@@ -60,14 +60,14 @@ export function MediaBottomSheet({ isOpen, onClose, title = "", customHeader, ch
               {customHeader ? (
                 customHeader
               ) : (
-                <div className="px-edge-margin pb-stack-sm flex justify-between items-center shrink-0">
-                  <h2 className="font-heading-md text-heading-md text-on-surface line-clamp-1 flex-1 pr-4 select-none">
+                <div className="flex shrink-0 items-start justify-between gap-3 px-edge-margin pb-2">
+                  <h2 className="min-w-0 flex-1 text-balance [overflow-wrap:anywhere] text-heading-md text-on-surface">
                     {title}
                   </h2>
                   <button
                     onClick={onClose}
-                    aria-label="Close"
-                    className="w-8 h-8 flex items-center justify-center rounded-full bg-surface-container-high hover:bg-surface-variant transition-colors text-on-surface cursor-pointer select-none active:scale-95 duration-100"
+                    aria-label="Tutup"
+                    className="size-11 shrink-0 flex items-center justify-center rounded-full bg-surface-container-high hover:bg-surface-variant transition-colors text-on-surface cursor-pointer select-none active:scale-95 duration-100"
                   >
                     <X className="w-4 h-4 text-on-surface" />
                   </button>
@@ -75,7 +75,7 @@ export function MediaBottomSheet({ isOpen, onClose, title = "", customHeader, ch
               )}
 
               {/* Sheet content area */}
-              <div className="overflow-y-auto w-full px-edge-margin pb-stack-lg">
+              <div className="min-h-0 w-full overflow-y-auto overscroll-contain px-edge-margin pb-visitor-safe">
                 {children}
               </div>
             </motion.div>

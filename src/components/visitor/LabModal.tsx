@@ -38,15 +38,15 @@ export function LabModal({ isOpen, onClose, exhibitName }: LabModalProps) {
   }, [isOpen, exhibitId]);
 
   const customHeader = (
-    <header className="px-edge-margin pb-stack-md shrink-0 flex items-center justify-between border-b border-outline-variant/10 select-none">
+    <header className="px-edge-margin pb-3 shrink-0 flex items-start justify-between gap-3 border-b border-outline-variant/10 select-none">
       <div>
         <h1 className="font-plus-jakarta-sans text-lg font-black text-on-surface uppercase tracking-wider">Interactive Lab</h1>
-        <p className="font-inter text-xs text-on-surface-variant font-medium mt-0.5">{exhibitName}</p>
+        <p className="font-inter text-xs text-on-surface-variant font-medium mt-0.5 [overflow-wrap:anywhere]">{exhibitName}</p>
       </div>
       <button
         onClick={onClose}
-        aria-label="Close Modal"
-        className="w-9 h-9 rounded-full bg-surface-container flex items-center justify-center text-on-surface hover:bg-surface-variant transition-colors cursor-pointer active:scale-95"
+        aria-label="Tutup"
+        className="size-11 shrink-0 rounded-full bg-surface-container flex items-center justify-center text-on-surface hover:bg-surface-variant transition-colors cursor-pointer active:scale-95"
       >
         <X className="w-5 h-5" />
       </button>
@@ -102,13 +102,13 @@ export function LabModal({ isOpen, onClose, exhibitName }: LabModalProps) {
                     onClose();
                     router.push(`${ROUTES.exhibit.lab(exhibitId)}?gameId=${game.id}`);
                   }}
-                  className="w-full bg-white/70 hover:bg-white rounded-2xl p-4 flex items-center gap-4.5 text-left border border-outline-variant/15 hover:border-primary/25 hover:shadow-md transition-all active:scale-[0.98] group cursor-pointer"
+                  className="w-full bg-white/70 hover:bg-white rounded-2xl p-3 sm:p-4 flex items-center gap-3 text-left border border-outline-variant/15 hover:border-primary/25 hover:shadow-md transition-all active:scale-[0.98] group cursor-pointer"
                 >
-                  <div className={`w-14 h-14 rounded-2xl ${containerColor} flex items-center justify-center shrink-0 shadow-inner`}>
+                  <div className={`size-11 sm:size-14 rounded-xl ${containerColor} flex items-center justify-center shrink-0 shadow-inner`}>
                     {icon}
                   </div>
                   <div className="flex-1">
-                    <h3 className="font-plus-jakarta-sans text-[15px] font-black text-on-surface">{game.title}</h3>
+                    <h3 className="font-plus-jakarta-sans text-sm font-bold text-on-surface [overflow-wrap:anywhere]">{game.title}</h3>
                     <p className="font-inter text-[11px] text-on-surface-variant mt-0.5 font-semibold">{gameTypeLabel}</p>
                   </div>
                   <ChevronRight className="w-5 h-5 text-outline group-hover:text-primary transition-colors" />

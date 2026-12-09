@@ -435,13 +435,13 @@ export function ProfileContent() {
   const hasActiveSession = sessions.some((s) => !s.isCompleted);
 
   return (
-    <PageTransition className="h-full overflow-y-auto overflow-x-hidden relative pb-8 bg-[#f7faf6] flex flex-col select-none">
+    <PageTransition className="overflow-x-clip relative pb-8 bg-[#f7faf6] flex flex-col select-none">
       {/* Decorative Ambient Background Blobs */}
       <div className="absolute right-[-100px] top-[150px] w-[350px] h-[350px] rounded-full bg-primary/5 blur-3xl z-0 pointer-events-none" />
       <div className="absolute left-[-100px] bottom-[200px] w-[300px] h-[300px] rounded-full bg-[#95f8a7]/10 blur-3xl z-0 pointer-events-none" />
 
       {/* Top Header Card Area */}
-      <header className="bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] rounded-b-[2.5rem] px-edge-margin pt-[70px] pb-10 relative text-on-primary shadow-lg overflow-hidden flex flex-col items-center">
+      <header className="bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] rounded-b-[2.5rem] px-edge-margin pt-14 pb-8 sm:pb-10 relative text-on-primary shadow-lg overflow-hidden flex flex-col items-center">
         {/* Glow Effects inside header */}
         <div
           aria-hidden="true"
@@ -452,10 +452,10 @@ export function ProfileContent() {
           className="absolute w-60 h-60 rounded-full bg-primary/25 blur-3xl -left-20 -bottom-20 z-0 pointer-events-none"
         ></div>
 
-        <div className="absolute top-[20px] left-4 right-4 flex justify-between items-center text-on-primary z-20">
+        <div className="absolute top-2 inset-x-edge-margin flex justify-between items-center text-on-primary z-20">
           <button
             onClick={() => router.push(ROUTES.home)}
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-white/10 backdrop-blur-md border border-white/10 hover:bg-white/20 active:scale-90 transition-transform cursor-pointer"
+            className="size-11 shrink-0 flex items-center justify-center rounded-full bg-white/10 backdrop-blur-md border border-white/10 hover:bg-white/20 active:scale-90 transition-transform cursor-pointer"
             aria-label="Kembali ke Beranda"
           >
             <ArrowLeft className="h-5 w-5 text-white" />
@@ -463,12 +463,12 @@ export function ProfileContent() {
           <h1 className="font-plus-jakarta-sans text-[18px] font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-white via-[#95f8a7] to-white drop-shadow-md select-none uppercase">
             Profil
           </h1>
-          <div className="w-10 h-10" />
+          <div aria-hidden="true" className="size-11 shrink-0" />
         </div>
 
         {/* Profile Card & Bio */}
-        <div className="mt-8 flex flex-col items-center relative z-10">
-          <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-[#95f8a7] to-[#00ff73] p-[3px] shadow-lg shadow-black/20 select-none relative z-10">
+        <div className="mt-3 flex flex-col items-center relative z-10">
+          <div className="size-16 sm:size-24 rounded-full bg-gradient-to-tr from-[#95f8a7] to-[#00ff73] p-[3px] shadow-lg shadow-black/20 select-none relative z-10">
             <div className="w-full h-full rounded-full bg-gradient-to-br from-[#003d16] to-[#001f0a] flex items-center justify-center">
               <span className="font-plus-jakarta-sans font-black text-2xl text-transparent bg-clip-text bg-gradient-to-r from-white via-[#95f8a7] to-white select-none">
                 {avatarInitials}
@@ -478,7 +478,7 @@ export function ProfileContent() {
               <div className="absolute bottom-1 right-1 w-4 h-4 bg-[#00ff73] border-2 border-[#001f0a] rounded-full shadow-md animate-pulse"></div>
             )}
           </div>
-          <h2 className="mt-4 font-plus-jakarta-sans text-[20px] font-black text-white tracking-tight drop-shadow-sm text-center">
+          <h2 className="mt-3 font-plus-jakarta-sans text-xl font-bold text-white tracking-tight drop-shadow-sm text-center text-balance [overflow-wrap:anywhere]">
             {fullName}
           </h2>
           <div className="mt-2 flex items-center gap-1.5 bg-white/10 px-4 py-1.5 rounded-full border border-white/20 backdrop-blur-sm shadow-sm">
@@ -492,7 +492,7 @@ export function ProfileContent() {
 
       {/* Sticky Segmented Tab Navigation */}
       <div className="px-edge-margin -mt-6 relative z-30">
-        <nav className="bg-white/90 backdrop-blur-md border border-outline-variant/10 shadow-xl shadow-primary/5 rounded-full p-1.5 flex justify-between items-center max-w-sm mx-auto">
+        <nav className="bg-white/90 backdrop-blur-md border border-outline-variant/10 shadow-xl shadow-primary/5 rounded-full p-1 grid grid-cols-3 gap-1 max-w-sm mx-auto">
           {(["profil", "riwayat", "retensi"] as ActiveTab[]).map((tab) => {
             const label = tab === "profil" ? "Profil" : tab === "riwayat" ? "Riwayat" : "Retensi";
             const isActive = activeTab === tab;
@@ -500,7 +500,8 @@ export function ProfileContent() {
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
-                className={`flex-1 py-2.5 rounded-full font-plus-jakarta-sans text-xs font-black uppercase tracking-wider transition-all duration-300 cursor-pointer ${
+                aria-pressed={isActive}
+                className={`min-h-11 min-w-0 px-1 py-2 rounded-full font-plus-jakarta-sans text-xs font-bold transition-all duration-300 cursor-pointer ${
                   isActive
                     ? "bg-gradient-to-r from-primary to-[#005c24] text-white shadow-md shadow-primary/10 active:scale-95"
                     : "text-on-surface-variant hover:text-primary"
@@ -514,7 +515,7 @@ export function ProfileContent() {
       </div>
 
       {/* Main Content Area */}
-      <main className="flex-1 w-full px-edge-margin py-8 overflow-y-auto relative z-10">
+      <main className="flex-1 w-full px-edge-margin py-5 relative z-10">
         <AnimatePresence mode="wait">
           {/* TAB 1: PROFIL */}
           {activeTab === "profil" && (
@@ -524,10 +525,10 @@ export function ProfileContent() {
               animate="visible"
               exit="hidden"
               variants={fadeInUp}
-              className="flex flex-col gap-6"
+              className="grid gap-5 sm:grid-cols-2 sm:items-start"
             >
               {/* Personal Info Card */}
-              <section className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-[2.5rem] p-6 backdrop-blur-lg relative overflow-hidden">
+              <section className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-3xl p-4 sm:p-5 lg:p-6 backdrop-blur-lg relative overflow-hidden">
                 <h3 className="font-plus-jakarta-sans text-[16px] font-black text-on-surface mb-5 tracking-tight flex items-center gap-2">
                   <span className="material-symbols-outlined text-primary text-lg font-bold">badge</span>
                   Informasi Pribadi
@@ -555,7 +556,7 @@ export function ProfileContent() {
                       <p className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-on-surface-variant/80">
                         Email
                       </p>
-                      <p className="font-inter text-sm text-on-surface font-semibold mt-0.5 truncate">{email}</p>
+                      <p className="font-inter text-sm text-on-surface font-semibold mt-0.5 [overflow-wrap:anywhere]">{email}</p>
                     </div>
                   </div>
                   
@@ -580,7 +581,7 @@ export function ProfileContent() {
               </section>
 
               {/* Stats Card */}
-              <section className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-[2.5rem] p-6 backdrop-blur-lg">
+              <section className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-3xl p-4 sm:p-5 lg:p-6 backdrop-blur-lg">
                 <h3 className="font-plus-jakarta-sans text-[16px] font-black text-on-surface mb-5 tracking-tight flex items-center gap-2">
                   <span className="material-symbols-outlined text-primary text-lg font-bold">analytics</span>
                   Statistik Edukasi
@@ -624,7 +625,8 @@ export function ProfileContent() {
                     </div>
                     <button
                       onClick={() => router.push(ROUTES.score)}
-                      className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-md text-primary active:scale-90 transition-all hover:bg-primary hover:text-white border border-outline-variant/5 cursor-pointer"
+                      aria-label="Lihat rapor belajar"
+                      className="size-11 shrink-0 rounded-full bg-white flex items-center justify-center shadow-md text-primary active:scale-90 transition-all hover:bg-primary hover:text-white border border-outline-variant/5 cursor-pointer"
                     >
                       <ChevronRight className="h-5 w-5" />
                     </button>
@@ -635,7 +637,7 @@ export function ProfileContent() {
               {/* Logout Trigger Button */}
               <button
                 onClick={() => setShowLogout(true)}
-                className="mt-2 w-full h-14 bg-red-500/10 hover:bg-red-500/15 border border-red-500/20 text-red-600 active:scale-[0.98] transition-all rounded-full font-plus-jakarta-sans text-[13px] font-extrabold tracking-wider uppercase flex items-center justify-center gap-2 cursor-pointer select-none"
+                className="min-h-12 w-full sm:col-span-2 sm:max-w-64 sm:justify-self-center bg-red-500/10 hover:bg-red-500/15 border border-red-500/20 text-red-600 active:scale-[0.98] transition-all rounded-full font-plus-jakarta-sans text-[13px] font-extrabold tracking-wider uppercase flex items-center justify-center gap-2 cursor-pointer select-none"
               >
                 <LogOut className="h-5 w-5 text-red-600 stroke-[2.5]" />
                 Keluar Akun
@@ -651,7 +653,7 @@ export function ProfileContent() {
               animate="visible"
               exit="hidden"
               variants={staggerContainer}
-              className="flex flex-col gap-4"
+              className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-4"
             >
               {formattedHistoryList.length === 0 ? (
                 <motion.div
@@ -689,8 +691,8 @@ export function ProfileContent() {
                       </div>
                     </div>
 
-                    <div className="flex gap-4 items-center bg-white/60 border border-outline-variant/5 p-3.5 rounded-2xl shadow-xs">
-                      <div className="flex-1 flex flex-col gap-1.5">
+                    <div className="flex gap-2.5 items-center bg-white/60 border border-outline-variant/5 p-3 rounded-2xl shadow-xs">
+                      <div className="flex-1 min-w-0 flex flex-col gap-1.5">
                         <div className="flex justify-between font-plus-jakarta-sans text-[10px] font-extrabold tracking-wider uppercase">
                           <span className="text-on-surface-variant/80">Knowledge Gain</span>
                           <span className="text-primary">+{visit.postScore - visit.preScore}%</span>
@@ -710,7 +712,7 @@ export function ProfileContent() {
                           <span>Post: {visit.postScore}</span>
                         </div>
                       </div>
-                      <div className="w-px h-10 bg-outline-variant/40 mx-2"></div>
+                      <div className="w-px h-10 bg-outline-variant/40"></div>
                       <div className="flex flex-col items-center justify-center min-w-[50px] shrink-0">
                         <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-outline/80">
                           EIS
@@ -723,7 +725,7 @@ export function ProfileContent() {
 
                     <button
                       onClick={() => router.push(`${ROUTES.score}?session_id=${visit.id}`)}
-                      className="w-full py-3.5 rounded-2xl bg-[#00652c]/5 hover:bg-[#00652c]/10 text-primary font-plus-jakarta-sans text-[13px] font-black tracking-widest uppercase active:scale-[0.98] transition-all cursor-pointer border border-[#00652c]/10"
+                      className="min-h-11 w-full px-3 py-2 rounded-2xl bg-[#00652c]/5 hover:bg-[#00652c]/10 text-primary font-plus-jakarta-sans text-[13px] font-black tracking-widest uppercase active:scale-[0.98] transition-all cursor-pointer border border-[#00652c]/10"
                     >
                       Lihat Detail
                     </button>
@@ -741,9 +743,9 @@ export function ProfileContent() {
               animate="visible"
               exit="hidden"
               variants={fadeInUp}
-              className="flex flex-col gap-6"
+              className="grid gap-4 sm:grid-cols-2"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between sm:col-span-2">
                 <h3 className="font-plus-jakarta-sans text-[16px] font-black text-on-surface tracking-tight">
                   Status Kuis Lanjutan
                 </h3>

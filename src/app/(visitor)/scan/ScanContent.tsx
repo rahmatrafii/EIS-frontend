@@ -135,7 +135,7 @@ export function ScanContent() {
   };
 
   return (
-    <PageTransition className="w-full h-full min-h-screen bg-[#f7faf6] text-on-surface relative flex flex-col overflow-hidden">
+    <PageTransition className="w-full min-h-dvh bg-[#f7faf6] text-on-surface relative flex flex-col overflow-hidden">
       <AnimatePresence mode="wait">
         {/* PHASE 1: SCANNING */}
         {phase === "scanning" && (
@@ -148,33 +148,31 @@ export function ScanContent() {
             className="w-full h-full absolute inset-0 bg-black text-white flex flex-col z-10"
           >
             {/* TopAppBar Transparent Glass Overlay */}
-            <header className="w-full shrink-0 flex justify-between items-center px-edge-margin h-16 z-50 bg-black/40 backdrop-blur-md border-b border-white/5">
+            <header className="w-full shrink-0 flex justify-between items-center px-edge-margin min-h-14 gap-2 z-50 bg-black/40 backdrop-blur-md border-b border-white/5">
               <button
                 onClick={() => router.push(ROUTES.home)}
-                className="w-10 h-10 flex items-center justify-center rounded-full bg-black/30 backdrop-blur-md border border-white/10 hover:bg-black/50 active:scale-90 transition-transform cursor-pointer"
+                className="size-11 shrink-0 flex items-center justify-center rounded-full bg-black/30 backdrop-blur-md border border-white/10 hover:bg-black/50 active:scale-90 transition-transform cursor-pointer"
                 aria-label="Tutup"
               >
                 <X className="w-5 h-5 text-white" />
               </button>
-              <h1 className="font-plus-jakarta-sans text-lg font-black text-white tracking-tight leading-none uppercase">
+              <h1 className="font-plus-jakarta-sans text-center text-base font-extrabold text-white tracking-tight">
                 Scan QR Kandang
               </h1>
-              <div className="w-10"></div> {/* Spacer */}
+              <div aria-hidden="true" className="size-11 shrink-0" />
             </header>
 
             {/* Camera Viewport Area */}
             <QrScanner videoRef={videoRef} isScanning={isScanning} />
 
             {/* Bottom Controls Overlay */}
-            <div className="bg-black/60 backdrop-blur-xl p-edge-margin pb-[40px] flex flex-col items-center gap-6 z-50 rounded-t-[2.5rem] border-t border-white/10 mt-auto shadow-2xl">
-              {/* Little drag indicator bar to make it feel premium */}
-              <div className="w-12 h-1 bg-white/20 rounded-full mb-1"></div>
+            <div className="bg-black/70 backdrop-blur-xl px-edge-margin pt-3 pb-visitor-safe flex flex-col items-center gap-3 z-50 rounded-t-3xl border-t border-white/10 mt-auto shadow-2xl">
               <p className="text-white/80 text-center font-inter text-xs max-w-[280px] leading-relaxed">
                 Arahkan kamera ke QR Code yang ada di depan kandang satwa.
               </p>
               <button
                 onClick={handleSwitchToManual}
-                className="w-full py-4 bg-white/10 hover:bg-white/15 border border-white/15 rounded-full text-white font-plus-jakarta-sans text-sm font-black tracking-widest uppercase flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all shadow-lg shadow-black/20"
+                className="min-h-12 w-full max-w-sm px-3 py-2 bg-white/10 hover:bg-white/15 border border-white/15 rounded-full text-white font-plus-jakarta-sans text-sm font-black tracking-widest uppercase flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all shadow-lg shadow-black/20"
               >
                 <Keyboard className="w-4 h-4 text-white" />
                 Input Kode Manual
@@ -198,7 +196,7 @@ export function ScanContent() {
             <div className="absolute left-[-100px] bottom-[200px] w-[300px] h-[300px] rounded-full bg-[#95f8a7]/10 blur-3xl z-0 pointer-events-none" />
 
             {/* Header: Rounded Gradient Header */}
-            <header className="bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] rounded-b-[2.5rem] px-edge-margin pt-[50px] pb-8 relative text-on-primary shadow-lg overflow-hidden flex flex-col items-center shrink-0">
+            <header className="bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] rounded-b-[2.5rem] px-edge-margin pt-6 pb-5 relative text-on-primary shadow-lg overflow-hidden flex flex-col items-center shrink-0">
               {/* Glow Effects */}
               <div aria-hidden="true" className="absolute w-72 h-72 rounded-full bg-[#95f8a7]/15 blur-3xl -right-20 -top-20 z-0 pointer-events-none" />
               <div aria-hidden="true" className="absolute w-60 h-60 rounded-full bg-primary/25 blur-3xl -left-20 -bottom-20 z-0 pointer-events-none" />
@@ -206,7 +204,7 @@ export function ScanContent() {
               <div className="absolute top-[16px] left-4 flex items-center z-20">
                 <button
                   onClick={handleSwitchToScanning}
-                  className="w-10 h-10 flex items-center justify-center rounded-full bg-white/10 backdrop-blur-md border border-white/10 hover:bg-white/20 active:scale-90 transition-transform cursor-pointer"
+                  className="size-11 shrink-0 flex items-center justify-center rounded-full bg-white/10 backdrop-blur-md border border-white/10 hover:bg-white/20 active:scale-90 transition-transform cursor-pointer"
                   aria-label="Kembali ke Scan"
                 >
                   <ArrowLeft className="h-5 w-5 text-white" />
@@ -218,10 +216,10 @@ export function ScanContent() {
             </header>
 
             {/* Input Form Body */}
-            <div className="flex-1 pt-8 px-edge-margin flex flex-col justify-start relative z-10 -mt-6">
+            <div className="flex-1 px-edge-margin py-4 flex flex-col justify-start relative z-10">
               <form
                 onSubmit={handleManualSearch}
-                className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-[2.5rem] p-7 backdrop-blur-lg flex flex-col gap-6"
+                className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-3xl p-4 sm:p-6 backdrop-blur-lg mx-auto flex w-full max-w-md flex-col gap-4"
               >
                 <div className="flex items-center gap-3.5">
                   <div className="bg-primary/10 w-11 h-11 rounded-2xl flex items-center justify-center text-primary border border-primary/5 shadow-inner">
@@ -245,11 +243,12 @@ export function ScanContent() {
                   <input
                     type="text"
                     id="manual-input"
+                    aria-label="Kode QR kandang"
                     maxLength={100}
                     placeholder="CONTOH: EXH-GAJAH-A3F9X"
                     value={manualCode}
                     onChange={handleInputChange}
-                    className="w-full bg-surface-container/60 border border-outline-variant/20 focus:border-primary focus:ring-4 focus:ring-primary/10 text-center font-plus-jakarta-sans text-lg font-black uppercase tracking-widest py-4 px-4 rounded-2xl transition-all outline-none text-on-surface placeholder:text-on-surface-variant/40"
+                    className="w-full bg-surface-container/60 border border-outline-variant/20 focus:border-primary focus:ring-4 focus:ring-primary/10 text-center font-plus-jakarta-sans text-base font-semibold uppercase tracking-wide min-h-12 px-3 py-2 rounded-xl transition-all outline-none text-on-surface placeholder:text-on-surface-variant/40"
                     autoFocus
                   />
                   {manualError && (
@@ -262,7 +261,7 @@ export function ScanContent() {
                 <button
                   type="submit"
                   disabled={isCheckingIn}
-                  className="w-full bg-gradient-to-r from-primary to-[#005c24] text-white py-4 rounded-full font-plus-jakarta-sans text-xs font-black tracking-widest uppercase flex items-center justify-center gap-2 shadow-lg shadow-primary/20 hover:brightness-105 active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
+                  className="min-h-12 w-full bg-gradient-to-r from-primary to-[#005c24] text-white px-4 py-2.5 rounded-full font-plus-jakarta-sans text-xs font-black tracking-widest uppercase flex items-center justify-center gap-2 shadow-lg shadow-primary/20 hover:brightness-105 active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
                 >
                   {isCheckingIn ? (
                     <>
@@ -351,7 +350,7 @@ export function ScanContent() {
             <header className="flex justify-between items-center px-edge-margin h-16 w-full shrink-0 z-20 relative">
               <button
                 onClick={() => router.push(ROUTES.home)}
-                className="w-10 h-10 flex items-center justify-center rounded-full bg-surface-container hover:bg-surface-container-high active:scale-90 transition-transform cursor-pointer border border-outline-variant/10 shadow-xs"
+                className="size-11 shrink-0 flex items-center justify-center rounded-full bg-surface-container hover:bg-surface-container-high active:scale-90 transition-transform cursor-pointer border border-outline-variant/10 shadow-xs"
                 aria-label="Kembali ke Beranda"
               >
                 <X className="w-5 h-5 text-on-surface" />
@@ -359,7 +358,7 @@ export function ScanContent() {
               <h1 className="font-plus-jakarta-sans text-base font-black text-on-surface uppercase tracking-wider">
                 Error
               </h1>
-              <div className="w-10"></div> {/* Spacer */}
+              <div aria-hidden="true" className="size-11 shrink-0" />
             </header>
 
             {/* Error Content card */}
@@ -379,7 +378,7 @@ export function ScanContent() {
                 <div className="w-full flex flex-col gap-3">
                   <button
                     onClick={handleSwitchToScanning}
-                    className="w-full bg-gradient-to-r from-primary to-[#005c24] text-white py-4 rounded-full font-plus-jakarta-sans text-xs font-black tracking-widest uppercase flex items-center justify-center gap-2 shadow-lg shadow-primary/20 hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer"
+                    className="min-h-12 w-full bg-gradient-to-r from-primary to-[#005c24] text-white px-4 py-2.5 rounded-full font-plus-jakarta-sans text-xs font-black tracking-widest uppercase flex items-center justify-center gap-2 shadow-lg shadow-primary/20 hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer"
                   >
                     <span>Coba Lagi</span>
                   </button>

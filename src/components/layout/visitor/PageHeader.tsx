@@ -27,22 +27,20 @@ export function PageHeader({ title, backHref, className, onBack, centerTitle = f
   }
 
   return (
-    <nav className={cn("flex items-center w-full z-10 relative", className)}>
+    <nav className={cn("relative z-10 flex w-full min-w-0 items-center gap-2", centerTitle && "grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem]", className)}>
       <button
+        type="button"
         onClick={handleBack}
-        className={cn(
-          "text-on-primary hover:bg-primary-container/20 transition-colors rounded-full p-2 active:scale-95 duration-100 flex items-center justify-center cursor-pointer select-none z-20",
-          centerTitle && "absolute left-0"
-        )}
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-on-primary transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white active:scale-95"
         aria-label="Kembali"
       >
-        <ArrowLeft className="h-6 w-6" />
+        <ArrowLeft aria-hidden="true" className="size-5" />
       </button>
       {title && (
         <h1
           className={cn(
-            "text-on-primary font-plus-jakarta-sans font-bold text-lg z-10",
-            centerTitle ? "w-full text-center" : "ml-2"
+            "min-w-0 text-balance break-words font-plus-jakarta-sans text-lg font-bold text-on-primary",
+            centerTitle && "text-center"
           )}
         >
           {title}

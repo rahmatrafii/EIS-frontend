@@ -195,86 +195,64 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
   if (userAge >= 5 && userAge <= 11) ageCategoryTag = "KONTEN ANAK-ANAK";
   else if (userAge >= 12 && userAge <= 17) ageCategoryTag = "KONTEN REMAJA";
 
-  // Default values to achieve 100% similarity with static HTML
   const emoji = exhibit.emoji || "🐯";
-  const zoneName = exhibit.zone || "ZONA MAMALIA";
-  const exhibitName = exhibit.name || "Harimau Sumatera";
+  const zoneName = exhibit.zoneName || exhibit.zone || "Kandang Satwa";
+  const exhibitName = exhibit.name || "Kandang Satwa";
   const learningTitle = learningContent?.contentTitle || learningContent?.title || `${exhibitName} & Krisis Konservasi`;
   const learningBody = learningContent?.contentBody || learningContent?.body || exhibit.description || "";
 
   return (
-    <PageTransition className="w-full min-h-screen bg-[#f7faf6] relative overflow-x-hidden pb-36 flex flex-col select-none">
+    <PageTransition className="w-full min-h-dvh bg-[#f7faf6] relative overflow-x-clip flex flex-col">
       {/* Decorative Ambient Background Blobs */}
       <div className="absolute right-[-100px] top-[150px] w-[350px] h-[350px] rounded-full bg-primary/5 blur-3xl z-0 pointer-events-none" />
       <div className="absolute left-[-100px] bottom-[200px] w-[300px] h-[300px] rounded-full bg-[#95f8a7]/10 blur-3xl z-0 pointer-events-none" />
 
-      {/* Floating Header Overlay */}
-      <header className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between px-edge-margin pt-12 pb-4 bg-gradient-to-b from-black/60 to-transparent">
-        <button
-          onClick={handleBack}
-          aria-label="Go back"
-          className="w-10 h-10 flex items-center justify-center rounded-full bg-black/20 backdrop-blur-md border border-white/10 hover:bg-black/40 active:scale-90 transition-transform cursor-pointer"
-        >
-          <ArrowLeft className="w-5 h-5 text-white" />
-        </button>
-        <div className="bg-white/20 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/10 select-none flex items-center gap-1.5 shadow-sm">
-          <MapPin className="w-3.5 h-3.5 text-[#95f8a7]" />
-          <span className="font-plus-jakarta-sans text-[10px] font-black tracking-wider uppercase text-white leading-none">
-            {zoneName}
-          </span>
-        </div>
-      </header>
-
-      {/* Hero Image Section */}
-      <section className="relative h-[300px] w-full bg-gradient-to-b from-primary to-secondary overflow-hidden">
-        {exhibit.imageUrl ? (
-          <>
+      <header className="overflow-hidden rounded-b-3xl bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] text-on-primary">
+        <div className="relative isolate flex aspect-video items-center justify-center overflow-hidden sm:aspect-[3/1]">
+          {exhibit.imageUrl ? (
             <motion.img
-              initial={{ scale: 1.1, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.8 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
               src={exhibit.imageUrl}
               alt={exhibitName}
-              className="w-full h-full object-cover relative z-0"
+              className="absolute inset-0 size-full object-cover"
             />
-            {/* Dark gradient mask for the top (under text) and bottom (blend into content) */}
-            <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-[#f7faf6]/90 z-10" />
-          </>
-        ) : (
-          <>
-            <div className="absolute inset-0 bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12]" />
-            <motion.div
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ type: "spring", damping: 15 }}
-              className="text-[85px] drop-shadow-xl z-10 relative mt-8 select-none flex justify-center items-center h-full text-center"
+          ) : (
+            <span aria-hidden="true" className="text-[clamp(3.5rem,18vw,6rem)] drop-shadow-lg">{emoji}</span>
+          )}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-black/20" />
+          <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 px-edge-margin pt-3">
+            <button
+              type="button"
+              onClick={handleBack}
+              aria-label="Kembali"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-white/20 bg-black/45 text-white transition-colors hover:bg-black/65"
             >
-              {emoji}
-            </motion.div>
-            <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[#f7faf6] to-transparent z-10" />
-          </>
-        )}
-
-        {/* Text and Badge Overlaid at the Bottom of Hero */}
-        <div className="absolute bottom-12 left-0 right-0 px-edge-margin z-20 flex flex-col gap-2">
-          <div className="inline-flex items-center gap-2 bg-gradient-to-r from-primary to-[#005c24] px-4 py-2 rounded-full border border-primary-fixed/20 shadow-md w-fit select-none">
-            <span className="w-2 h-2 rounded-full bg-[#95f8a7] animate-pulse"></span>
-            <span className="font-plus-jakarta-sans font-extrabold text-[10px] tracking-wider uppercase text-[#95f8a7]">
-              Sedang Dikunjungi
+              <ArrowLeft aria-hidden="true" className="size-5" />
+            </button>
+            <span className="flex min-w-0 max-w-[75%] items-center gap-1.5 rounded-full bg-black/55 px-3 py-2 text-xs font-semibold text-white">
+              <MapPin aria-hidden="true" className="size-4 shrink-0 text-primary-fixed" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{zoneName}</span>
             </span>
           </div>
-          <h1 className="font-plus-jakarta-sans text-[28px] font-black text-on-surface mb-0 tracking-tight leading-tight uppercase drop-shadow-sm">
+        </div>
+        <div className="px-edge-margin py-4 sm:py-6">
+          <span className="inline-flex items-center gap-2 text-xs font-semibold text-primary-fixed">
+            <span aria-hidden="true" className="size-2 rounded-full bg-primary-fixed" />
+            Sedang Dikunjungi
+          </span>
+          <h1 className="mt-1.5 max-w-2xl text-balance [overflow-wrap:anywhere] font-plus-jakarta-sans text-[clamp(1.375rem,5.8vw,2.25rem)] font-extrabold leading-tight">
             {exhibitName}
           </h1>
         </div>
-      </section>
+      </header>
 
       {/* Main Content Card Canvas */}
-      <main className="flex-1 bg-transparent px-edge-margin pb-36 relative z-20 -mt-8">
-        <div className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-[2.5rem] p-7 backdrop-blur-lg flex flex-col gap-6 fade-in-up">
+      <main className="flex-1 px-edge-margin py-4 relative z-20 sm:py-6">
+        <div className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-3xl p-4 sm:p-6 backdrop-blur-lg flex flex-col gap-4 fade-in-up">
           
           {/* Header Info: Age & Check-in Time */}
-          <div className="flex justify-between items-center pb-4 border-b border-outline-variant/10">
+          <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-2 pb-3 border-b border-outline-variant/10">
             <div className="inline-flex items-center gap-1.5 bg-primary/10 px-3.5 py-1.5 rounded-full border border-primary/10 select-none">
               <User className="w-3.5 h-3.5 text-primary animate-pulse" />
               <span className="font-plus-jakarta-sans text-[10px] font-black tracking-widest uppercase text-primary leading-none">
@@ -287,32 +265,28 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
             </div>
           </div>
 
-          {/* Description Section */}
-          <div className="flex flex-col gap-3">
-            <h2 className="font-plus-jakarta-sans text-[18px] font-black text-on-surface tracking-tight leading-snug">
-              {learningTitle}
-            </h2>
-            <div 
-              className="rich-text-content text-justify text-on-surface-variant font-inter text-xs leading-relaxed font-medium"
-              dangerouslySetInnerHTML={{ __html: learningBody }}
-            />
-          </div>
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2 sm:gap-6">
+            <section className="flex min-w-0 flex-col gap-3">
+              <h2 className="text-balance font-plus-jakarta-sans text-lg font-extrabold leading-snug tracking-tight text-on-surface">
+                {learningTitle}
+              </h2>
+              <div
+                className="rich-text-content font-inter text-sm leading-relaxed text-on-surface-variant"
+                dangerouslySetInnerHTML={{ __html: learningBody }}
+              />
+            </section>
 
-          <div className="h-px bg-outline-variant/20 w-full" />
-
-          {/* Media Grid Section */}
-          <div className="flex flex-col gap-4">
-            <h3 className="font-plus-jakarta-sans text-[13px] font-black text-on-surface tracking-widest uppercase flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-primary" />
-              Aktivitas Pembelajaran
-            </h3>
-            
-            {/* Media Grid */}
-            <MediaGrid
-              exhibitId={exhibitId}
-              interactionId={interactionId ?? 0}
-              onMediaClick={(type) => setActiveMedia(type)}
-            />
+            <section className="flex min-w-0 flex-col gap-3 border-t border-outline-variant/25 pt-4 sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
+              <h3 className="flex items-center gap-2 font-plus-jakarta-sans text-sm font-bold text-on-surface">
+                <Sparkles aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                Aktivitas Pembelajaran
+              </h3>
+              <MediaGrid
+                exhibitId={exhibitId}
+                interactionId={interactionId ?? 0}
+                onMediaClick={(type) => setActiveMedia(type)}
+              />
+            </section>
           </div>
 
         </div>
@@ -344,11 +318,11 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
       />
 
       {/* Bottom Action Bar */}
-      <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] md:max-w-[850px] lg:max-w-[960px] bg-white/85 backdrop-blur-lg border-t border-outline-variant/25 z-40 pb-safe shadow-lg">
-        <div className="flex items-center justify-between p-edge-margin gap-4 fade-in-up" style={{ animationDelay: "300ms" }}>
+      <div className="sticky bottom-0 w-full bg-white/95 backdrop-blur-lg border-t border-outline-variant/25 z-40 shadow-lg">
+        <div className="mx-auto flex w-full max-w-md items-center justify-between gap-3 px-edge-margin pt-3 pb-visitor-safe fade-in-up" style={{ animationDelay: "300ms" }}>
           <div className="flex flex-col select-none">
             <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-widest uppercase text-outline/80 mb-1">
-              DURASI KUNJUNGAN
+              DURASI
             </span>
             <div className="flex items-center gap-1.5 text-on-surface">
               <Timer className="w-4 h-4 text-primary" />
@@ -358,14 +332,14 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
           <button
             onClick={handleCheckout}
             disabled={isCheckoutLoading}
-            className="flex-1 bg-gradient-to-r from-red-500 to-[#ef4444] hover:brightness-105 disabled:opacity-50 text-white rounded-full py-4 px-6 flex items-center justify-center gap-2 font-plus-jakarta-sans text-[13px] font-black tracking-widest uppercase transition-all shadow-md shadow-red-500/10 cursor-pointer select-none active:scale-[0.98]"
+            className="min-h-12 min-w-0 flex-1 bg-error hover:brightness-105 disabled:opacity-50 text-white rounded-full px-3 py-2 flex items-center justify-center gap-2 font-plus-jakarta-sans text-sm font-bold transition-all shadow-md shadow-red-500/10 cursor-pointer select-none active:scale-[0.98]"
           >
             {isCheckoutLoading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <>
-                <span>Selesai di Kandang Ini</span>
-                <Check className="w-4 h-4 text-white stroke-[3]" />
+                <span>Selesai di Kandang</span>
+                <Check aria-hidden="true" className="w-4 h-4 shrink-0 text-white stroke-[3]" />
               </>
             )}
           </button>

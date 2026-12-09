@@ -159,7 +159,7 @@ export function VideoPlayerModal({ isOpen, onClose, exhibitName, videoUrl }: Vid
           <video
             ref={videoRef}
             src={videoUrl}
-            className="w-full h-full object-cover cursor-pointer"
+            className="w-full h-full object-contain cursor-pointer"
             playsInline
             onClick={handleContainerClick}
             onPlay={() => {
@@ -185,7 +185,7 @@ export function VideoPlayerModal({ isOpen, onClose, exhibitName, videoUrl }: Vid
           {/* Unified Video Player Controls Overlay */}
           <div
             className={cn(
-              "absolute inset-0 flex flex-col justify-between p-4 z-10 bg-black/45 transition-opacity duration-300",
+              "absolute inset-0 flex flex-col justify-between p-2.5 sm:p-4 z-10 bg-black/45 transition-opacity duration-300",
               showControls ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
             )}
             onClick={handleContainerClick}
@@ -198,7 +198,7 @@ export function VideoPlayerModal({ isOpen, onClose, exhibitName, videoUrl }: Vid
             </div>
 
             {/* Middle row: Central controls (Rewind, Play/Pause, Forward) */}
-            <div className="flex items-center justify-center gap-6" data-no-click-toggle="true">
+            <div className="flex items-center justify-center gap-2.5 sm:gap-6" data-no-click-toggle="true">
               {/* Rewind 10s */}
               <button
                 onClick={(e) => {
@@ -218,7 +218,7 @@ export function VideoPlayerModal({ isOpen, onClose, exhibitName, videoUrl }: Vid
                   handlePlayToggle();
                 }}
                 className={cn(
-                  "w-16 h-16 rounded-full flex items-center justify-center shadow-lg transition-all active:scale-95 cursor-pointer backdrop-blur-sm",
+                  "size-12 sm:size-16 rounded-full flex items-center justify-center shadow-lg transition-all active:scale-95 cursor-pointer backdrop-blur-sm",
                   isPlaying
                     ? "bg-black/50 hover:bg-black/70 text-white border border-white/20"
                     : "bg-primary hover:bg-primary-container text-on-primary"
@@ -246,17 +246,17 @@ export function VideoPlayerModal({ isOpen, onClose, exhibitName, videoUrl }: Vid
             </div>
 
             {/* Bottom row: Progress Bar and Time displays */}
-            <div className="w-full flex flex-col gap-2" data-no-click-toggle="true">
+            <div className="w-full flex flex-col" data-no-click-toggle="true">
               {/* Interactive Progress Bar */}
               <div
                 onClick={(e) => {
                   e.stopPropagation();
                   handleProgressClick(e);
                 }}
-                className="w-full bg-white/25 h-1.5 hover:h-2 rounded-full cursor-pointer relative transition-all flex items-center"
+                className="relative flex h-6 w-full cursor-pointer items-center before:absolute before:inset-x-0 before:h-1.5 before:rounded-full before:bg-white/25"
               >
                 <div
-                  className="bg-primary h-full rounded-full transition-all duration-100 ease-linear relative"
+                  className="relative h-1.5 rounded-full bg-primary transition-all duration-100 ease-linear"
                   style={{ width: `${progressPercent}%` }}
                 >
                   {/* Handle knob */}

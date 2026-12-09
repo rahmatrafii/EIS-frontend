@@ -292,19 +292,19 @@ export function RetentionStatusContent() {
   const emailDisplay = profile?.email || "rahmat@email.com";
 
   return (
-    <PageTransition className="flex flex-col flex-grow pb-[110px] bg-[#f8f9fa] select-none text-[#191c1d] relative min-h-screen">
+    <PageTransition className="flex flex-col flex-grow pb-8 bg-[#f8f9fa] text-[#191c1d] relative min-h-dvh">
       {/* TopAppBar */}
-      <header className="bg-primary px-6 pb-8 pt-12 flex flex-col items-center relative shadow-sm">
+      <header className="bg-primary px-edge-margin pb-10 pt-4 flex flex-col items-center relative shadow-sm">
         <button
           onClick={() => router.push(ROUTES.profile)}
-          className="absolute left-6 top-[52px] text-on-primary flex items-center justify-center w-10 h-10 rounded-full hover:bg-white/10 active:scale-90 transition-transform cursor-pointer"
+          className="absolute left-edge-margin top-2 text-on-primary flex items-center justify-center size-11 rounded-full hover:bg-white/10 active:scale-90 transition-transform cursor-pointer"
           aria-label="Kembali"
         >
           <span className="material-symbols-outlined text-[24px]" style={{ fontVariationSettings: "'FILL' 0" }}>
             arrow_back
           </span>
         </button>
-        <h1 className="font-plus-jakarta-sans text-[20px] font-bold text-on-primary leading-[28px]">
+        <h1 className="px-12 text-center text-balance font-plus-jakarta-sans text-lg font-bold text-on-primary leading-snug">
           Status Kuis Retensi
         </h1>
         <p className="font-inter text-[14px] text-on-primary/80 mt-1 text-center leading-[20px]">
@@ -313,7 +313,7 @@ export function RetentionStatusContent() {
       </header>
 
       {/* Countdown Timer */}
-      <section className="mx-6 -mt-6 relative z-10 bg-gradient-to-br from-[#0051d5] to-[#003ea8] rounded-[24px] p-6 shadow-lg text-center flex flex-col items-center">
+      <section className="mx-edge-margin -mt-6 relative z-10 bg-gradient-to-br from-[#0051d5] to-[#003ea8] rounded-3xl p-4 sm:p-6 shadow-lg text-center flex flex-col items-center">
         <span className="text-[40px] mb-2 leading-none">⏰</span>
         <p className="font-plus-jakarta-sans text-[12px] font-bold tracking-wider uppercase text-white/70 mb-1 leading-[16px]">
           {nextQuiz?.status === "SENT" ? "Batas Waktu Pengisian:" : "Kuis Berikutnya:"}
@@ -330,9 +330,9 @@ export function RetentionStatusContent() {
           )}
         </h2>
 
-        <div className="flex items-center justify-center gap-2 mb-4">
+        <div className="flex items-center justify-center gap-1.5 sm:gap-2 mb-4 tabular-nums">
           <div className="flex flex-col items-center">
-            <div className="bg-white/20 rounded-[12px] w-16 h-16 flex items-center justify-center font-plus-jakarta-sans text-[24px] font-bold text-white mb-1 leading-[32px]">
+            <div className="bg-white/20 rounded-xl size-12 sm:size-16 flex items-center justify-center font-plus-jakarta-sans text-[24px] font-bold text-white mb-1 leading-[32px]">
               {String(timeLeft.days).padStart(2, "0")}
             </div>
             <span className="font-plus-jakarta-sans text-[10px] text-white/80 uppercase tracking-wider font-bold">
@@ -341,7 +341,7 @@ export function RetentionStatusContent() {
           </div>
           <span className="font-plus-jakarta-sans text-[24px] text-white/50 pb-5 leading-[32px] font-bold">:</span>
           <div className="flex flex-col items-center">
-            <div className="bg-white/20 rounded-[12px] w-16 h-16 flex items-center justify-center font-plus-jakarta-sans text-[24px] font-bold text-white mb-1 leading-[32px]">
+            <div className="bg-white/20 rounded-xl size-12 sm:size-16 flex items-center justify-center font-plus-jakarta-sans text-[24px] font-bold text-white mb-1 leading-[32px]">
               {String(timeLeft.hours).padStart(2, "0")}
             </div>
             <span className="font-plus-jakarta-sans text-[10px] text-white/80 uppercase tracking-wider font-bold">
@@ -350,7 +350,7 @@ export function RetentionStatusContent() {
           </div>
           <span className="font-plus-jakarta-sans text-[24px] text-white/50 pb-5 leading-[32px] font-bold">:</span>
           <div className="flex flex-col items-center">
-            <div className="bg-white/20 rounded-[12px] w-16 h-16 flex items-center justify-center font-plus-jakarta-sans text-[24px] font-bold text-white mb-1 leading-[32px]">
+            <div className="bg-white/20 rounded-xl size-12 sm:size-16 flex items-center justify-center font-plus-jakarta-sans text-[24px] font-bold text-white mb-1 leading-[32px]">
               {String(timeLeft.minutes).padStart(2, "0")}
             </div>
             <span className="font-plus-jakarta-sans text-[10px] text-white/80 uppercase tracking-wider font-bold">
@@ -359,7 +359,7 @@ export function RetentionStatusContent() {
           </div>
         </div>
 
-        <p className="font-plus-jakarta-sans text-[11px] text-white/50 font-bold">
+        <p className="font-plus-jakarta-sans text-xs text-white/85 font-semibold [overflow-wrap:anywhere]">
           {nextQuiz?.status === "SENT"
             ? `Kuis telah dikirim ke ${emailDisplay}`
             : nextQuiz?.status === "PENDING"
@@ -395,13 +395,13 @@ export function RetentionStatusContent() {
                   </p>
                 </div>
                 {session.finalEisScore !== undefined && (
-                  <div className="bg-[#22c55e]/10 text-[#22c55e] px-3 py-1 rounded-full font-plus-jakarta-sans text-[12px] font-semibold border border-[#22c55e]/20">
+                  <div className="bg-[#22c55e]/10 text-emerald-800 px-3 py-1 rounded-full font-plus-jakarta-sans text-[12px] font-semibold border border-[#22c55e]/20">
                     EIS: {session.finalEisScore} (Grade {session.grade})
                   </div>
                 )}
               </div>
 
-              <div className="flex gap-4 px-6 overflow-x-auto pb-2 scrollbar-thin">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3 px-edge-margin">
                 {session.quizzes.map((quiz, quizIdx) => {
                   let bg = "",
                     border = "",
@@ -422,31 +422,31 @@ export function RetentionStatusContent() {
                       border = "border-[#fde68a]";
                       icon = "📧";
                       badge = "Email Terkirim";
-                      badgeColor = "text-[#f59e0b] bg-[#f59e0b]/10 border border-[#f59e0b]/20";
+                      badgeColor = "text-amber-800 bg-[#f59e0b]/10 border border-[#f59e0b]/20";
                       break;
                     case "COMPLETED":
                       bg = "bg-[#f0fdf4]";
                       border = "border-[#86efac]";
                       icon = "✅";
                       badge = "Selesai";
-                      badgeColor = "text-[#22c55e] bg-[#22c55e]/10 border border-[#22c55e]/20";
+                      badgeColor = "text-emerald-800 bg-[#22c55e]/10 border border-[#22c55e]/20";
                       break;
                     case "EXPIRED":
                       bg = "bg-[#fef2f2]";
                       border = "border-[#fecaca]";
                       icon = "❌";
                       badge = "Kadaluarsa";
-                      badgeColor = "text-[#f87171] bg-[#f87171]/10 border border-[#f87171]/20";
+                      badgeColor = "text-red-800 bg-[#f87171]/10 border border-[#f87171]/20";
                       break;
                   }
 
                   return (
                     <div
                       key={quizIdx}
-                      className={`flex-none w-[260px] rounded-[16px] p-4 border ${border} ${bg} flex flex-col justify-between shadow-sm`}
+                      className={`min-w-0 rounded-2xl p-4 border ${border} ${bg} flex flex-col justify-between shadow-sm`}
                     >
                       <div>
-                        <div className="flex justify-between items-start mb-3">
+                        <div className="flex flex-wrap justify-between items-start gap-2 mb-3">
                           <span className="font-plus-jakarta-sans text-[12px] font-bold text-[#191c1d]">
                             {quiz.type}
                           </span>
@@ -488,7 +488,7 @@ export function RetentionStatusContent() {
 
                         {quiz.status === "COMPLETED" && (
                           <div className="mt-2">
-                            <div className="flex items-baseline gap-1 text-[#22c55e]">
+                            <div className="flex items-baseline gap-1 text-emerald-800">
                               <span className="font-plus-jakarta-sans text-[24px] font-bold leading-none">
                                 {quiz.score}
                               </span>
@@ -504,14 +504,14 @@ export function RetentionStatusContent() {
 
                         {quiz.status === "EXPIRED" && (
                           <div className="mt-2">
-                            <span className="font-plus-jakarta-sans text-[20px] font-bold text-[#f87171] leading-none">
+                            <span className="font-plus-jakarta-sans text-[20px] font-bold text-red-800 leading-none">
                               -
                             </span>
-                            <p className="font-inter text-[10px] text-[#f87171] mt-1 font-semibold">
+                            <p className="font-inter text-[10px] text-red-800 mt-1 font-semibold">
                               Batas waktu telah lewat
                             </p>
                             {quiz.expiresAt && (
-                              <p className="font-inter text-[10px] text-[#f87171]/95 mt-0.5 font-medium">
+                              <p className="font-inter text-[10px] text-red-800 mt-0.5 font-medium">
                                 Expired: {formatDateTime(quiz.expiresAt)}
                               </p>
                             )}
@@ -522,7 +522,7 @@ export function RetentionStatusContent() {
                       {quiz.status === "SENT" && (
                         <button
                           onClick={() => router.push(ROUTES.retention(quiz.token || ""))}
-                          className="mt-4 w-full bg-[#f59e0b] hover:bg-[#f59e0b]/90 text-white font-plus-jakarta-sans text-[14px] font-semibold py-2 rounded-xl active:scale-[0.98] transition-all cursor-pointer select-none text-center shadow-md shadow-[#f59e0b]/10"
+                          className="mt-4 w-full bg-amber-800 hover:bg-amber-900 text-white font-plus-jakarta-sans text-sm font-semibold min-h-11 px-3 py-2 rounded-xl active:scale-[0.98] transition-all cursor-pointer select-none text-center shadow-md shadow-[#f59e0b]/10"
                         >
                           Buka Kuis →
                         </button>

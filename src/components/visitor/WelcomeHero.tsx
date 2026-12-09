@@ -12,10 +12,10 @@ export function WelcomeHero() {
       variants={staggerContainer}
       initial="hidden"
       animate="visible"
-      className="flex-1 flex flex-col md:flex-row bg-background relative overflow-hidden h-full min-h-[inherit]"
+      className="flex-1 flex flex-col sm:flex-row bg-background relative overflow-hidden h-full min-h-[inherit]"
     >
-      {/* HEADER / VISUAL AREA (approx 45% width on tablet, 486px height on mobile) */}
-      <section className="h-[486px] md:h-full bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] relative flex flex-col items-center justify-center pt-stack-lg md:pt-0 md:w-[45%] overflow-hidden">
+      {/* Intro and illustration */}
+      <section className="relative flex min-h-[clamp(14rem,42svh,21rem)] flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] py-8 sm:min-h-0 sm:w-[45%]">
         {/* Glow Effect */}
         <div
           aria-hidden="true"
@@ -32,7 +32,7 @@ export function WelcomeHero() {
             repeat: Infinity,
             ease: "easeInOut",
           }}
-          className="absolute top-[16%] left-[6%] md:left-[10%] z-20 bg-white/10 backdrop-blur-md border border-white/20 text-on-primary px-3 py-1.5 rounded-full shadow-lg flex items-center gap-2 text-[11px] md:text-[12px] font-semibold select-none"
+          className="absolute top-[16%] left-[6%] md:left-[10%] hidden md:flex z-20 bg-white/10 backdrop-blur-md border border-white/20 text-on-primary px-3 py-1.5 rounded-full shadow-lg items-center gap-2 text-[11px] md:text-[12px] font-semibold select-none"
         >
           <span className="text-[14px]">🐾</span> 30+ Satwa
         </motion.div>
@@ -46,7 +46,7 @@ export function WelcomeHero() {
             repeat: Infinity,
             ease: "easeInOut",
           }}
-          className="absolute bottom-[20%] right-[6%] md:right-[10%] z-20 bg-white/10 backdrop-blur-md border border-white/20 text-on-primary px-3 py-1.5 rounded-full shadow-lg flex items-center gap-2 text-[11px] md:text-[12px] font-semibold select-none"
+          className="absolute bottom-[20%] right-[6%] md:right-[10%] hidden md:flex z-20 bg-white/10 backdrop-blur-md border border-white/20 text-on-primary px-3 py-1.5 rounded-full shadow-lg items-center gap-2 text-[11px] md:text-[12px] font-semibold select-none"
         >
           <span className="text-[14px]">🎮</span> Kuis Interaktif
         </motion.div>
@@ -60,7 +60,7 @@ export function WelcomeHero() {
             repeat: Infinity,
             ease: "easeInOut",
           }}
-          className="absolute top-[28%] right-[6%] md:right-[12%] z-20 bg-white/10 backdrop-blur-md border border-white/20 text-on-primary px-3 py-1.5 rounded-full shadow-lg flex items-center gap-2 text-[11px] md:text-[12px] font-semibold select-none"
+          className="absolute top-[28%] right-[6%] md:right-[12%] hidden md:flex z-20 bg-white/10 backdrop-blur-md border border-white/20 text-on-primary px-3 py-1.5 rounded-full shadow-lg items-center gap-2 text-[11px] md:text-[12px] font-semibold select-none"
         >
           <span className="text-[14px]">🌿</span> Misi Edukasi
         </motion.div>
@@ -90,7 +90,7 @@ export function WelcomeHero() {
           <span className="block text-[10px] md:text-[12px] uppercase tracking-[0.25em] text-[#95f8a7] font-bold mb-2 select-none">
             Wilderness Discovery
           </span>
-          <h1 className="font-plus-jakarta-sans text-[64px] md:text-[80px] font-extrabold text-on-primary tracking-widest mb-stack-sm leading-[1.1] relative">
+          <h1 className="font-plus-jakarta-sans text-[clamp(3rem,13vw,4rem)] md:text-[80px] font-extrabold text-on-primary tracking-widest mb-stack-sm leading-[1.1] relative">
             ZOO
             <span className="absolute -inset-1 bg-gradient-to-r from-secondary-container/20 to-transparent blur-xl -z-10 rounded-full"></span>
           </h1>
@@ -103,22 +103,22 @@ export function WelcomeHero() {
       {/* BOTTOM CONTENT AREA / ACTION PANEL (approx 55% width on tablet) */}
       <motion.section
         variants={staggerItem}
-        className="flex-1 bg-surface-container-lowest -mt-stack-lg md:-mt-0 rounded-t-[2.5rem] md:rounded-t-none md:rounded-l-[2.5rem] relative z-20 px-edge-margin py-10 md:py-16 md:px-12 flex flex-col justify-center shadow-[0_-12px_40px_rgba(0,0,0,0.08)] md:shadow-[-12px_0_40px_rgba(0,0,0,0.04)] md:w-[55%]"
+        className="flex-1 bg-surface-container-lowest -mt-5 sm:mt-0 rounded-t-3xl sm:rounded-t-none sm:rounded-l-3xl relative z-20 px-edge-margin pt-6 pb-visitor-safe sm:py-8 md:py-12 md:px-10 flex flex-col justify-center shadow-[0_-12px_40px_rgba(0,0,0,0.08)] sm:shadow-[-12px_0_40px_rgba(0,0,0,0.04)]"
       >
-        <div className="flex-1 md:flex-initial md:my-auto flex flex-col justify-center">
-          <h2 className="font-plus-jakarta-sans text-[26px] md:text-[32px] font-bold leading-[1.3] text-on-surface mb-stack-sm text-center">
+        <div className="flex-1 sm:flex-initial flex flex-col justify-center">
+          <h2 className="font-plus-jakarta-sans text-balance text-[clamp(1.375rem,6vw,1.625rem)] md:text-[32px] font-bold leading-[1.25] text-on-surface mb-stack-sm text-center">
             Selamat Datang, Penjelajah!
           </h2>
-          <p className="font-inter text-[14px] md:text-[16px] leading-[1.6] text-on-surface-variant text-center mb-10 px-stack-sm max-w-[380px] mx-auto">
+          <p className="font-inter text-[14px] md:text-[16px] leading-[1.6] text-on-surface-variant text-center mb-5 md:mb-10 max-w-[380px] mx-auto">
             Scan kandang satwa, jawab kuis, dan lihat seberapa besar dampak edukasi kunjunganmu hari ini.
           </p>
         </div>
 
-        <div className="mt-auto md:mt-0 flex flex-col gap-4 max-w-[380px] w-full mx-auto">
+        <div className="mt-auto sm:mt-0 flex flex-col gap-3 max-w-[380px] w-full mx-auto">
           {/* Button 1: Mulai Petualangan */}
           <Link
             href={ROUTES.register}
-            className="group block w-full bg-primary text-on-primary rounded-full py-4 text-center font-plus-jakarta-sans text-[18px] font-semibold leading-[1.4] shadow-md hover:bg-primary/95 hover:shadow-lg active:scale-[0.98] transition-all duration-200 flex items-center justify-center gap-2"
+            className="group w-full min-h-12 bg-primary text-on-primary rounded-full px-4 py-2.5 text-center font-plus-jakarta-sans text-base font-semibold leading-[1.4] shadow-md hover:bg-primary/95 hover:shadow-lg active:scale-[0.98] transition-all duration-200 flex items-center justify-center gap-2"
           >
             Mulai Petualangan{" "}
             <motion.span
@@ -133,7 +133,7 @@ export function WelcomeHero() {
           {/* Button 2: Masuk (Sudah Punya Akun) */}
           <Link
             href={ROUTES.login}
-            className="block w-full bg-secondary-container text-on-secondary-container rounded-full py-4 text-center font-plus-jakarta-sans text-[18px] font-semibold leading-[1.4] shadow-sm hover:opacity-90 active:scale-[0.98] transition-all duration-200 flex items-center justify-center gap-2 border border-secondary-container/20"
+            className="w-full min-h-12 bg-secondary-container/60 text-on-secondary-container rounded-full px-4 py-2.5 text-center font-plus-jakarta-sans text-base font-semibold leading-[1.4] shadow-sm hover:opacity-90 active:scale-[0.98] transition-all duration-200 flex items-center justify-center gap-2 border border-secondary-container/20"
           >
             Masuk ke Akun <span aria-hidden="true">🔑</span>
           </Link>

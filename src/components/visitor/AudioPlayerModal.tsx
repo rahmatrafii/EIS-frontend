@@ -208,10 +208,10 @@ export function AudioPlayerModal({ isOpen, onClose, exhibitName, audioUrl }: Aud
         <div className="mb-stack-lg px-1 select-none">
           <div
             onClick={handleProgressClick}
-            className="w-full bg-surface-container-high h-1.5 hover:h-2 rounded-full cursor-pointer relative transition-all flex items-center mb-2"
+            className="relative flex h-8 w-full cursor-pointer items-center before:absolute before:inset-x-0 before:h-1.5 before:rounded-full before:bg-surface-container-high"
           >
             <div
-              className="h-full bg-primary rounded-full transition-all duration-100 ease-linear relative"
+              className="relative h-1.5 rounded-full bg-primary transition-all duration-100 ease-linear"
               style={{ width: `${progressPercent}%` }}
             >
               {/* Handle knob */}
@@ -225,7 +225,7 @@ export function AudioPlayerModal({ isOpen, onClose, exhibitName, audioUrl }: Aud
         </div>
 
         {/* Controls Layout */}
-        <div className="flex justify-center items-center gap-6 mb-stack-lg">
+        <div className="flex justify-center items-center gap-3 sm:gap-6 mb-5">
           {/* Rewind 10s */}
           <button
             onClick={handleRewind}
@@ -239,7 +239,7 @@ export function AudioPlayerModal({ isOpen, onClose, exhibitName, audioUrl }: Aud
           <button
             onClick={handlePlayPause}
             aria-label="Play or Pause"
-            className="w-20 h-20 flex items-center justify-center rounded-full bg-gradient-to-r from-primary to-[#005c24] hover:brightness-105 transition-transform duration-200 active:scale-95 text-white shadow-lg shadow-primary/25 cursor-pointer select-none shrink-0"
+            className="size-16 sm:size-20 flex items-center justify-center rounded-full bg-gradient-to-r from-primary to-[#005c24] hover:brightness-105 transition-transform duration-200 active:scale-95 text-white shadow-lg shadow-primary/25 cursor-pointer select-none shrink-0"
           >
             {isPlaying ? (
               <Pause className="w-8 h-8 text-white stroke-[2.5]" />

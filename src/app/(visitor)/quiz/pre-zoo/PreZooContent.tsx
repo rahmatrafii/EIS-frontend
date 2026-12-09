@@ -179,7 +179,7 @@ export function PreZooContent() {
   const isLastQuestion = currentIndex === quiz.questions.length - 1;
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#fbfdfa] relative overflow-hidden select-none">
+    <div className="flex min-w-0 flex-1 flex-col bg-[#fbfdfa] relative overflow-x-clip select-none">
       {/* Ambient Glows */}
       <div className="absolute top-0 right-0 w-80 h-80 rounded-full bg-[#7cf994]/8 blur-3xl z-0 pointer-events-none" />
       <div className="absolute bottom-0 left-0 w-80 h-80 rounded-full bg-primary/5 blur-3xl z-0 pointer-events-none" />
@@ -194,16 +194,16 @@ export function PreZooContent() {
             className="flex-1 flex flex-col h-full w-full relative z-10"
           >
             {/* Sticky Header */}
-            <header className="w-full bg-[#fbfdfa]/80 backdrop-blur-md pt-6 pb-4 px-edge-margin sticky top-0 z-20 flex flex-col gap-4 border-b border-outline-variant/10">
-              <div className="flex justify-between items-center w-full relative h-10">
+            <header className="w-full bg-[#fbfdfa]/80 backdrop-blur-md pt-2 pb-3 px-edge-margin sticky top-0 z-20 flex flex-col gap-2.5 border-b border-outline-variant/10">
+              <div className="flex justify-between items-center mx-auto w-full max-w-xl relative min-h-11">
                 <button
                   onClick={handleClose}
-                  className="w-10 h-10 rounded-full bg-white border border-outline-variant/20 flex items-center justify-center text-on-surface hover:bg-surface-variant/20 active:scale-95 transition-all cursor-pointer shadow-xs"
+                  className="size-11 shrink-0 rounded-full bg-white border border-outline-variant/20 flex items-center justify-center text-on-surface hover:bg-surface-variant/20 active:scale-95 transition-all cursor-pointer shadow-xs"
                   aria-label="Tutup kuis"
                 >
                   <X className="h-5 w-5" />
                 </button>
-                <div className="flex flex-col items-center select-none absolute left-1/2 -translate-x-1/2">
+                <div className="min-w-0 flex flex-col items-center text-center select-none px-2">
                   <span className="block text-[9px] uppercase tracking-[0.2em] text-primary font-bold">
                     Persiapan Petualangan
                   </span>
@@ -211,28 +211,30 @@ export function PreZooContent() {
                     Kuis Awal
                   </h1>
                 </div>
-                <div className="w-10 h-10" />
+                <div aria-hidden="true" className="size-11 shrink-0" />
               </div>
-              <QuizProgress current={currentIndex + 1} total={quiz.questions.length} />
+              <div className="mx-auto w-full max-w-xl">
+                <QuizProgress current={currentIndex + 1} total={quiz.questions.length} />
+              </div>
             </header>
 
             {/* Main Content Area (Scrollable Question + Options) */}
-            <main className="flex-1 overflow-y-auto px-edge-margin pt-6 pb-32 relative z-10">
+            <main className="relative z-10 mx-auto w-full min-w-0 max-w-xl flex-1 px-edge-margin pt-4 pb-5">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={currentQuestion.id}
-                  initial={{ opacity: 0, x: 50 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -50 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
                   transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                  className="flex flex-col gap-6"
+                  className="flex min-w-0 flex-col gap-4"
                 >
                   {/* Pertanyaan wrapped in a beautiful glass card */}
-                  <div className="bg-white/50 backdrop-blur-md border border-outline-variant/20 rounded-2xl p-6 shadow-xs relative overflow-hidden z-10">
+                  <div className="bg-white/50 backdrop-blur-md border border-outline-variant/20 rounded-2xl p-4 sm:p-6 shadow-xs relative overflow-hidden z-10">
                     <div className="absolute -bottom-4 -right-4 opacity-5 pointer-events-none">
                       <Compass className="h-24 w-24 text-primary" />
                     </div>
-                    <h2 className="font-plus-jakarta-sans text-[18px] md:text-[22px] font-bold text-on-surface leading-[1.4] relative z-10">
+                    <h2 className="font-plus-jakarta-sans text-[18px] md:text-[22px] font-bold text-on-surface leading-snug text-balance [overflow-wrap:anywhere] relative z-10">
                       {currentQuestion.questionText}
                     </h2>
                   </div>
@@ -269,51 +271,53 @@ export function PreZooContent() {
             </main>
 
             {/* Sticky Bottom Navigation Bar */}
-            <footer className="fixed bottom-0 left-0 right-0 w-full max-w-container-max mx-auto bg-[#fbfdfa]/85 backdrop-blur-md border-t border-outline-variant/10 p-edge-margin pb-8 sm:pb-edge-margin flex gap-4 z-20">
-              {currentIndex > 0 && (
+            <footer className="sticky bottom-0 w-full bg-[#fbfdfa]/95 backdrop-blur-md border-t border-outline-variant/20 px-edge-margin pt-3 pb-visitor-safe z-20">
+              <div className="mx-auto flex w-full max-w-lg gap-2 sm:gap-4">
+                {currentIndex > 0 && (
+                  <Button
+                    variant="secondary"
+                    onClick={prevQuestion}
+                    className="h-auto min-h-12 min-w-0 flex-1 px-3 py-2 rounded-full font-plus-jakarta-sans text-[16px] font-semibold flex items-center justify-center gap-2 hover:bg-surface-variant/50 transition-all active:scale-[0.98] border border-outline-variant/10 shadow-xs"
+                  >
+                    Kembali
+                  </Button>
+                )}
                 <Button
-                  variant="secondary"
-                  onClick={prevQuestion}
-                  className="flex-1 py-3.5 rounded-full font-plus-jakarta-sans text-[16px] font-semibold flex items-center justify-center gap-2 hover:bg-surface-variant/50 transition-all active:scale-[0.98] border border-outline-variant/10 shadow-xs"
+                  onClick={handleNextStep}
+                  disabled={!hasSelected || isSubmitting}
+                  className={cn(
+                    "h-auto min-h-12 min-w-0 px-3 py-2 rounded-full bg-primary text-on-primary font-plus-jakarta-sans text-[16px] font-semibold flex items-center justify-center gap-2 hover:bg-primary/95 shadow-md transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed select-none",
+                    currentIndex > 0 ? "flex-[1.5]" : "w-full"
+                  )}
                 >
-                  Kembali
+                  {isSubmitting ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : isLastQuestion ? (
+                    <>
+                      <span>Selesai &amp; Lihat Hasil</span>
+                      <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+                    </>
+                  ) : (
+                    <>
+                      Selanjutnya
+                      <ArrowRight className="h-5 w-5" />
+                    </>
+                  )}
                 </Button>
-              )}
-              <Button
-                onClick={handleNextStep}
-                disabled={!hasSelected || isSubmitting}
-                className={cn(
-                  "py-3.5 rounded-full bg-primary text-on-primary font-plus-jakarta-sans text-[16px] font-semibold flex items-center justify-center gap-2 hover:bg-primary/95 shadow-md transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed select-none",
-                  currentIndex > 0 ? "flex-[1.5]" : "w-full"
-                )}
-              >
-                {isSubmitting ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                ) : isLastQuestion ? (
-                  <>
-                    Selesai & Lihat Hasil
-                    <ArrowRight className="h-5 w-5" />
-                  </>
-                ) : (
-                  <>
-                    Selanjutnya
-                    <ArrowRight className="h-5 w-5" />
-                  </>
-                )}
-              </Button>
+              </div>
             </footer>
           </motion.div>
         ) : (
           <motion.div
             key="result-phase"
-            initial={{ opacity: 0, x: 100 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -100 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
             className="flex-1 flex flex-col h-full w-full bg-[#fbfdfa]"
           >
             {/* Scrollable Result Content */}
-            <main className="flex-1 overflow-y-auto pb-32 flex flex-col items-center relative">
+            <main className="flex-1 pb-6 flex flex-col items-center relative">
               {/* Result Hero Banner (Lush Green Forest Theme) */}
               <section className="w-full bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] text-on-primary py-12 px-edge-margin relative overflow-hidden flex flex-col items-center justify-center text-center shadow-[0_4px_20px_rgba(0,0,0,0.06)] rounded-b-[2.5rem]">
                 {/* Glow Effect */}
@@ -439,10 +443,10 @@ export function PreZooContent() {
             </main>
 
             {/* Final CTA Button */}
-            <div className="fixed bottom-0 left-0 right-0 w-full max-w-container-max mx-auto bg-[#fbfdfa]/85 backdrop-blur-md p-edge-margin pb-8 sm:pb-edge-margin z-40 border-t border-outline-variant/10">
+            <div className="sticky bottom-0 w-full bg-[#fbfdfa]/95 backdrop-blur-md px-edge-margin pt-3 pb-visitor-safe z-40 flex justify-center border-t border-outline-variant/10">
               <button
                 onClick={handleStartAdventure}
-                className="w-full py-3.5 rounded-full bg-primary text-on-primary font-plus-jakarta-sans text-[16px] font-semibold flex items-center justify-center gap-2 hover:bg-primary/95 shadow-md active:scale-[0.98] cursor-pointer"
+                className="w-full max-w-lg min-h-12 px-3 py-2.5 rounded-full bg-primary text-on-primary font-plus-jakarta-sans text-[16px] font-semibold flex items-center justify-center gap-2 hover:bg-primary/95 shadow-md active:scale-[0.98] cursor-pointer"
               >
                 Mulai Jelajahi Kebun Binatang
                 <Compass className="h-5 w-5" />

@@ -11,6 +11,7 @@ export interface Exhibit {
   location: string;
   imageUrl?: string;
   zone?: string;
+  zoneName?: string;
   emoji?: string;
   createdAt: string;
 }

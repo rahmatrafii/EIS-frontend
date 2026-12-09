@@ -200,7 +200,7 @@ export function RegisterForm() {
         type="submit"
         size="lg"
         isLoading={isSubmitting}
-        className="w-full py-3.5 bg-primary text-on-primary rounded-full font-plus-jakarta-sans text-[18px] font-semibold flex items-center justify-center gap-2 hover:bg-primary/95 transition-colors active:scale-[0.98] duration-100 mt-auto shadow-md"
+        className="min-h-12 w-full px-4 py-2.5 bg-primary text-on-primary rounded-full font-plus-jakarta-sans text-base font-semibold flex items-center justify-center gap-2 hover:bg-primary/95 transition-colors active:scale-[0.98] duration-100 mt-auto shadow-md"
       >
         Kirim Kode OTP →
       </Button>

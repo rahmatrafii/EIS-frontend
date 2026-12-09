@@ -104,7 +104,8 @@ export function OtpInput({
     <motion.div
       variants={shakeVariants}
       animate={shakeTrigger ? "shake" : "idle"}
-      className="flex justify-between w-full mb-stack-lg gap-2"
+      className="mb-5 grid w-full max-w-88 justify-center gap-1.5 sm:gap-2"
+      style={{ gridTemplateColumns: `repeat(${length}, minmax(0, 3.25rem))` }}
     >
       {Array.from({ length }).map((_, i) => {
         const isFilled = values[i] !== "";
@@ -116,6 +117,7 @@ export function OtpInput({
             }}
             type="text"
             inputMode="numeric"
+            aria-label={`Digit kode OTP ${i + 1}`}
             pattern="[0-9]*"
             maxLength={1}
             value={values[i]}
@@ -124,7 +126,7 @@ export function OtpInput({
             onKeyDown={(e) => handleKeyDown(i, e)}
             onPaste={handlePaste}
             className={cn(
-              "w-12 h-12 border-2 rounded-xl text-center font-plus-jakarta-sans text-[20px] font-bold transition-all focus:outline-none focus:ring-1",
+              "h-12 w-full min-w-0 border-2 rounded-xl text-center font-plus-jakarta-sans text-[20px] font-bold transition-all focus:outline-none focus:ring-1",
               disabled && "opacity-50 cursor-not-allowed bg-surface-container-low",
               isFilled
                 ? "border-primary text-primary focus:border-primary focus:ring-primary"

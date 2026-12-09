@@ -212,7 +212,7 @@ export function LoginForm({ step, setStep, email, setEmail }: LoginFormProps) {
               value={email}
               onChange={handleEmailChange}
               disabled={isSubmitting}
-              className={`w-full bg-surface-container-lowest border rounded-xl py-4 pl-12 pr-4 font-inter text-[14px] text-on-surface focus:ring-2 focus:ring-primary focus:border-primary transition-all outline-none ${
+              className={`w-full bg-surface-container-lowest border rounded-xl py-3 pl-11 pr-4 font-inter text-base text-on-surface focus:ring-2 focus:ring-primary focus:border-primary transition-all outline-none ${
                 emailError ? "border-error focus:ring-error focus:border-error" : "border-outline-variant"
               }`}
               placeholder="contoh@email.com"
@@ -242,7 +242,7 @@ export function LoginForm({ step, setStep, email, setEmail }: LoginFormProps) {
           type="submit"
           size="lg"
           isLoading={isSubmitting}
-          className="w-full py-3.5 bg-primary text-on-primary rounded-full font-plus-jakarta-sans text-[18px] font-semibold flex items-center justify-center gap-2 hover:bg-primary/95 transition-all duration-200 active:scale-[0.98] shadow-md mt-auto"
+          className="min-h-12 w-full px-4 py-2.5 bg-primary text-on-primary rounded-full font-plus-jakarta-sans text-base font-semibold flex items-center justify-center gap-2 hover:bg-primary/95 transition-all duration-200 active:scale-[0.98] shadow-md mt-auto"
         >
           <span>Kirim Kode OTP</span>
           {!isSubmitting && <ArrowRight className="h-5 w-5 transition-transform" />}
@@ -287,7 +287,7 @@ export function LoginForm({ step, setStep, email, setEmail }: LoginFormProps) {
         </h2>
         <p className="font-inter text-[14px] text-on-surface-variant mb-2 leading-[1.6]">
           Kami mengirim kode 6 digit ke<br />
-          <span className="font-bold text-primary">{email}</span>
+          <span className="font-bold text-primary [overflow-wrap:anywhere]">{email}</span>
         </p>
         <p className="font-plus-jakarta-sans text-[12px] font-bold tracking-wider uppercase text-outline">
           Kode berlaku selama 10 menit
@@ -336,7 +336,7 @@ export function LoginForm({ step, setStep, email, setEmail }: LoginFormProps) {
           size="lg"
           isLoading={isSubmitting}
           disabled={otp.length < 6 || isSubmitting}
-          className="w-full py-3.5 bg-primary text-on-primary rounded-full font-plus-jakarta-sans text-[18px] font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all duration-100 shadow-md mt-auto"
+          className="min-h-12 w-full px-4 py-2.5 bg-primary text-on-primary rounded-full font-plus-jakarta-sans text-base font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all duration-100 shadow-md mt-auto"
         >
           <span>Masuk Sekarang</span>
           {!isSubmitting && <Check className="h-5 w-5 ml-1" />}
@@ -351,7 +351,7 @@ export function LoginForm({ step, setStep, email, setEmail }: LoginFormProps) {
             type="button"
             onClick={handleResendOtp}
             disabled={!canResend || isResending}
-            className="text-primary font-bold disabled:text-outline disabled:cursor-not-allowed transition-colors select-none cursor-pointer"
+            className="inline-flex min-h-11 items-center px-1 align-middle text-primary font-bold disabled:text-outline disabled:cursor-not-allowed transition-colors select-none cursor-pointer"
           >
             {isResending ? "Mengirim..." : "Kirim ulang"}
           </button>

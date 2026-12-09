@@ -131,6 +131,7 @@ export function HomeContent() {
   }, [loadDashboardData]);
 
   // Formatting dates & labels cleanly
+  const hasActiveVisit = Boolean(activeSession && !activeSession.isCompleted);
   const greetingName = profile?.name ? profile.name.split(" ")[0] : "Penjelajah";
   
   // Calculate localized check-in hour formatting
@@ -211,13 +212,13 @@ export function HomeContent() {
   }
 
   return (
-    <PageTransition className="h-full overflow-y-auto overflow-x-hidden relative pb-8 bg-[#f7faf6] select-none">
+    <PageTransition className="overflow-x-clip relative pb-8 bg-[#f7faf6] select-none">
       {/* Decorative Ambient Background Blobs */}
       <div className="absolute right-[-100px] top-[150px] w-[350px] h-[350px] rounded-full bg-primary/5 blur-3xl z-0 pointer-events-none" />
       <div className="absolute left-[-100px] bottom-[200px] w-[300px] h-[300px] rounded-full bg-[#95f8a7]/10 blur-3xl z-0 pointer-events-none" />
 
       {/* Header / Greeting Card */}
-      <header className="bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] rounded-b-[2.5rem] px-edge-margin pt-[70px] pb-10 relative text-on-primary shadow-lg overflow-hidden">
+      <header className="bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] rounded-b-[2.5rem] px-edge-margin pt-6 pb-6 sm:pt-10 sm:pb-8 relative text-on-primary shadow-lg overflow-hidden">
         {/* Glow Effects inside header */}
         <div
           aria-hidden="true"
@@ -234,8 +235,8 @@ export function HomeContent() {
           </span>
           <button
             onClick={() => router.push(ROUTES.profile)}
-            className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#95f8a7] to-[#00ff73] p-[2px] active:scale-95 hover:brightness-110 transition-all shadow-md shadow-black/15 cursor-pointer flex items-center justify-center"
-            title="Profil Pengguna"
+            className="size-11 rounded-full bg-gradient-to-tr from-[#95f8a7] to-[#00ff73] p-[2px] active:scale-95 hover:brightness-110 transition-all shadow-md shadow-black/15 cursor-pointer flex items-center justify-center"
+            aria-label="Profil Pengguna"
           >
             <div className="w-full h-full rounded-full bg-gradient-to-br from-[#003d16] to-[#001f0a] flex items-center justify-center">
               <span className="font-plus-jakarta-sans font-black text-sm text-transparent bg-clip-text bg-gradient-to-r from-white via-[#95f8a7] to-white select-none">
@@ -245,12 +246,12 @@ export function HomeContent() {
           </button>
         </div>
         
-        <div className="flex flex-col gap-2 relative z-10">
-          <div className="flex flex-col gap-1.5 select-none">
+        <div className="relative z-10 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-5">
+          <div className="flex min-w-0 flex-col gap-1.5">
             <span className="block text-[9px] uppercase tracking-[0.25em] text-[#95f8a7] font-extrabold mb-1">
               Pusat Penjelajahan
             </span>
-            <h1 className="font-plus-jakarta-sans text-[28px] font-black tracking-tight leading-tight drop-shadow-sm fade-in-up" style={{ animationDelay: "0.1s" }}>
+            <h1 className="font-plus-jakarta-sans text-[clamp(1.5rem,7vw,1.75rem)] font-black tracking-tight leading-tight [overflow-wrap:anywhere] drop-shadow-sm fade-in-up" style={{ animationDelay: "0.1s" }}>
               Halo, <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#95f8a7] via-[#d0ffdb] to-white">{greetingName}</span>! 👋
             </h1>
             <p className="text-white/80 font-inter text-xs leading-relaxed max-w-[280px] fade-in-up" style={{ animationDelay: "0.2s" }}>
@@ -258,18 +259,20 @@ export function HomeContent() {
             </p>
           </div>
 
-          <div className="flex flex-col gap-1">
-            <SessionTimer
-              checkInAt={activeSession?.checkInAt}
-              checkInLabel={checkInHourFormatted}
-              isCompleted={activeSession?.isCompleted}
-            />
+          <div className="flex min-w-0 flex-col gap-1 sm:items-end">
+            {activeSession && (
+              <SessionTimer
+                checkInAt={activeSession.checkInAt}
+                checkInLabel={checkInHourFormatted}
+                isCompleted={activeSession.isCompleted}
+              />
+            )}
 
-            {activeSession && !activeSession.isCompleted && (
+            {hasActiveVisit && (
               <div className="mt-3 fade-in-up" style={{ animationDelay: "0.35s" }}>
                 <button
                   onClick={() => setShowEndConfirm(true)}
-                  className="bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-500/35 px-4 py-2 rounded-full font-plus-jakarta-sans text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 backdrop-blur-md transition-all active:scale-[0.97] duration-150 cursor-pointer w-fit shadow-lg shadow-red-500/5"
+                  className="bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-500/35 min-h-11 px-4 py-2 rounded-full font-plus-jakarta-sans text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 backdrop-blur-md transition-all active:scale-[0.97] duration-150 cursor-pointer w-fit shadow-lg shadow-red-500/5"
                 >
                   <span className="material-symbols-outlined text-xs font-black">logout</span>
                   <span>Akhiri Kunjungan</span>
@@ -280,166 +283,145 @@ export function HomeContent() {
         </div>
       </header>
 
-      {/* Scan QR Card (Below Header) */}
-      <section className="px-edge-margin mt-6 relative z-10 fade-in-up animate-fade-in-up" style={{ animationDelay: "0.4s" }}>
-        <div className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-[2.5rem] p-7 flex flex-col items-center text-center relative overflow-hidden backdrop-blur-lg">
-          {(!activeSession || activeSession.isCompleted) ? (
-            <>
-              <div className="w-16 h-16 rounded-[1.5rem] bg-gradient-to-br from-primary to-[#004d1f] flex items-center justify-center mb-5 text-white shadow-lg shadow-primary/25 relative z-10">
-                <span className="material-symbols-outlined text-[32px] font-variation-fill" style={{ fontVariationSettings: "'FILL' 1" }}>
-                  explore
+      <main className="relative z-10 mt-6 grid items-start gap-6 px-edge-margin sm:mt-8 sm:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] sm:gap-5 lg:gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
+          <section className="@container rounded-3xl border border-outline-variant/25 bg-white p-5 shadow-sm fade-in-up sm:p-6" style={{ animationDelay: "0.4s" }}>
+            <div className="grid justify-items-center gap-3 text-center @min-[25rem]:grid-cols-[auto_minmax(0,1fr)] @min-[25rem]:justify-items-start @min-[25rem]:gap-x-4 @min-[25rem]:text-left">
+              <div aria-hidden="true" className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary @min-[25rem]:row-span-2">
+                <span className="material-symbols-outlined text-3xl">
+                  {hasActiveVisit ? "qr_code_scanner" : "explore"}
                 </span>
               </div>
-              <h2 className="font-plus-jakarta-sans text-[19px] font-black text-on-surface mb-1.5 relative z-10">Kunjungan Baru</h2>
-              <p className="text-on-surface-variant/80 font-inter text-[12px] mb-6 max-w-[240px] leading-relaxed relative z-10">
-                Mulai petualangan baru di kebun binatang! Kamu akan diajak mengerjakan kuis awal kembali.
-              </p>
-              <button
-                onClick={handleStartNewVisit}
-                disabled={isStartingNewVisit}
-                className="bg-gradient-to-r from-primary to-[#005c24] hover:from-[#006e2b] hover:to-primary text-on-primary px-6 py-4 rounded-full font-plus-jakarta-sans text-[13px] font-extrabold tracking-wider uppercase flex items-center gap-2 transition-all w-full justify-center active:scale-[0.97] shadow-lg shadow-primary/25 cursor-pointer relative z-10 group disabled:opacity-50"
-              >
-                {isStartingNewVisit ? (
-                  <span>Menyiapkan Sesi...</span>
-                ) : (
-                  <>
-                    <span>Mulai Kunjungan Baru</span>
-                    <span className="material-symbols-outlined text-sm font-bold group-hover:translate-x-1 transition-transform">play_arrow</span>
-                  </>
-                )}
-              </button>
-            </>
-          ) : (
-            <>
-              <div className="w-16 h-16 rounded-[1.5rem] bg-gradient-to-br from-primary to-[#004d1f] flex items-center justify-center mb-5 text-white shadow-lg shadow-primary/25 relative z-10">
-                <span className="material-symbols-outlined text-[32px] font-variation-fill" style={{ fontVariationSettings: "'FILL' 1" }}>
-                  qr_code_scanner
-                </span>
-              </div>
-              <h2 className="font-plus-jakarta-sans text-[19px] font-black text-on-surface mb-1.5 relative z-10">Scan Barcode Satwa</h2>
-              <p className="text-on-surface-variant/80 font-inter text-[12px] mb-6 max-w-[240px] leading-relaxed relative z-10">
-                Temukan papan QR di depan kandang satwa untuk membuka kuis, permainan, dan fakta seru!
-              </p>
-              <button
-                onClick={() => router.push(ROUTES.scan)}
-                className="bg-gradient-to-r from-primary to-[#005c24] hover:from-[#006e2b] hover:to-primary text-on-primary px-6 py-4 rounded-full font-plus-jakarta-sans text-[13px] font-extrabold tracking-wider uppercase flex items-center gap-2 transition-all w-full justify-center active:scale-[0.97] shadow-lg shadow-primary/25 cursor-pointer relative z-10 group"
-              >
-                <span>Buka Kamera Scan</span>
-                <span className="material-symbols-outlined text-sm font-bold group-hover:translate-x-1 transition-transform">arrow_forward</span>
-              </button>
-            </>
-          )}
-          <div className="absolute right-0 bottom-0 w-32 h-32 bg-primary/5 rounded-full blur-2xl -z-0 pointer-events-none"></div>
-        </div>
-      </section>
-
-      {/* Main Content Area */}
-      <main className="px-edge-margin mt-8 flex flex-col gap-8 relative z-10">
-        
-        {/* Progress Kunjungan */}
-        <section className="fade-in-up" style={{ animationDelay: "0.5s" }}>
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="font-plus-jakarta-sans text-[16px] font-black text-on-surface tracking-tight">Kandang Dikunjungi</h3>
-            <span className="bg-primary/10 text-primary font-plus-jakarta-sans text-[11px] font-bold px-3 py-1 rounded-full border border-primary/10">
-              {visitedExhibitsList.length} Kandang
-            </span>
-          </div>
-          
-          <div className="flex flex-col gap-3.5">
-            {visitedExhibitsList.length === 0 ? (
-              <div className="bg-white rounded-[2rem] p-8 text-center border border-outline-variant/10 shadow-xs flex flex-col items-center">
-                <span className="material-symbols-outlined text-[36px] text-on-surface-variant/60 mb-2">
-                  pets
-                </span>
-                <p className="font-inter text-xs text-on-surface-variant leading-relaxed max-w-[200px]">
-                  Belum ada kandang dikunjungi. Ayo scan QR pertamamu!
+              <div className="min-w-0">
+                <h2 className="text-balance font-plus-jakarta-sans text-xl font-extrabold text-on-surface">
+                  {hasActiveVisit ? "Scan QR Kandang" : "Kunjungan Baru"}
+                </h2>
+                <p className="mt-1.5 text-pretty text-sm leading-relaxed text-on-surface-variant">
+                  {hasActiveVisit
+                    ? "Scan kode QR di depan kandang untuk membuka fakta satwa, kuis, dan permainan."
+                    : "Kerjakan kuis awal untuk memulai kunjungan barumu."}
                 </p>
               </div>
-            ) : (
-              visitedExhibitsList.map((exhibit, idx) => (
-                <motion.div
-                  key={`${exhibit.id || 'exhibit'}-${idx}`}
-                  whileHover={{ x: 4, scale: 1.01 }}
-                  className="bg-white rounded-[1.75rem] p-4 flex items-center gap-4.5 shadow-xs border border-outline-variant/10 transition-all duration-300 hover:border-primary/20 hover:shadow-md hover:shadow-black/[0.01]"
-                >
-                  <div className="w-13 h-13 rounded-2xl bg-surface-container-highest flex items-center justify-center text-3xl shadow-inner shrink-0 bg-gradient-to-br from-surface to-surface-container-highest">
-                    {exhibit.emoji || "🐅"}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h4 className="font-plus-jakarta-sans text-[15px] font-bold text-on-surface truncate">
-                      {exhibit.name}
-                    </h4>
-                    <p className="text-[11px] text-on-surface-variant/80 mt-0.5 truncate font-inter flex items-center gap-1.5">
-                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary/50"></span>
-                      {exhibit.zone} <span className="text-outline">•</span> {exhibit.visitedAt}
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0 bg-primary/[0.04] border border-primary/5 rounded-2xl px-3 py-1.5">
-                    <span className="text-[9px] text-primary/80 block font-plus-jakarta-sans font-bold uppercase tracking-wider mb-0.5">Durasi</span>
-                    <span className="font-plus-jakarta-sans text-primary text-[12px] font-extrabold tracking-wider">
-                      {exhibit.durationMinutes} mnt
-                    </span>
-                  </div>
-                </motion.div>
-              ))
-            )}
-          </div>
-        </section>
-
-        {/* Skor Pre-Test */}
-        <section className="fade-in-up" style={{ animationDelay: "0.6s" }}>
-          <div className="bg-gradient-to-br from-white to-surface-container-lowest border border-outline-variant/15 rounded-[2.5rem] p-7 relative overflow-hidden shadow-sm">
-            <div className="relative z-10">
-              <h3 className="font-plus-jakarta-sans text-primary text-[10px] font-extrabold tracking-widest uppercase mb-4">
-                Hasil Asesmen Awal
-              </h3>
-              <div className="flex items-end gap-1.5 mb-3.5">
-                <span className="font-plus-jakarta-sans text-[52px] font-black text-primary leading-none tracking-tighter">
-                  {preTestScore}
+              <button
+                type="button"
+                onClick={hasActiveVisit ? () => router.push(ROUTES.scan) : handleStartNewVisit}
+                disabled={!hasActiveVisit && isStartingNewVisit}
+                className="group mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-center font-plus-jakarta-sans text-sm font-bold text-on-primary shadow-sm transition-colors hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 sm:max-w-64 @min-[25rem]:col-start-2 @min-[25rem]:w-fit"
+              >
+                <span>{hasActiveVisit ? "Buka Kamera" : isStartingNewVisit ? "Menyiapkan Sesi..." : "Mulai Kunjungan Baru"}</span>
+                <span aria-hidden="true" className="material-symbols-outlined shrink-0 text-sm transition-transform group-hover:translate-x-1">
+                  {hasActiveVisit ? "arrow_forward" : "play_arrow"}
                 </span>
-                <span className="text-sm text-on-surface-variant/75 pb-1 font-bold">/ 100</span>
-              </div>
-              <div className="w-full bg-surface-container-high rounded-full h-3.5 overflow-hidden mb-3.5 border border-outline-variant/5 p-0.5">
-                <div
-                  className="bg-gradient-to-r from-primary via-[#4ade80] to-primary h-full rounded-full transition-all duration-1000 ease-out"
-                  style={{ width: `${preTestScore}%` }}
-                ></div>
-              </div>
-              <p className="text-xs text-on-surface-variant/90 leading-relaxed font-inter">
-                Skor pengetahuanmu sebelum memulai petualangan. Selesaikan kuis akhir untuk melihat kenaikan skormu!
-              </p>
+              </button>
             </div>
-            {/* Decorative school emblem */}
-            <span
-              className="material-symbols-outlined absolute -right-6 -bottom-6 text-[120px] text-primary/[0.04] select-none font-variation-fill"
-              style={{ fontVariationSettings: "'FILL' 1" }}
-            >
-              school
-            </span>
-          </div>
-        </section>
+          </section>
 
-        {/* Status Kuis Retensi */}
-        <section className="fade-in-up" style={{ animationDelay: "0.7s" }}>
-          <h3 className="font-plus-jakarta-sans text-[16px] font-black text-on-surface tracking-tight mb-4">Kuis Evaluasi Lanjutan</h3>
-          <div className="grid grid-cols-2 gap-4">
-            <RetentionStatusCard
-              label="H+7"
-              title="Kuis 1 Minggu"
-              date={h7DateFormatted}
-              status={retentionH7Status}
-              token={retention?.h7?.token}
-            />
-            <RetentionStatusCard
-              label="H+30"
-              title="Kuis 1 Bulan"
-              date={h30DateFormatted}
-              status={retentionH30Status}
-              token={retention?.h30?.token}
-            />
-          </div>
-        </section>
+          {/* Progress Kunjungan */}
+          <section className="fade-in-up" style={{ animationDelay: "0.5s" }}>
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="font-plus-jakarta-sans text-[16px] font-black text-on-surface tracking-tight">Kandang Dikunjungi</h3>
+              <span className="bg-primary/10 text-primary font-plus-jakarta-sans text-[11px] font-bold px-3 py-1 rounded-full border border-primary/10">
+                {visitedExhibitsList.length} Kandang
+              </span>
+            </div>
 
+            <div className="flex flex-col gap-3.5">
+              {visitedExhibitsList.length === 0 ? (
+                <div className="bg-white rounded-[2rem] p-8 text-center border border-outline-variant/10 shadow-xs flex flex-col items-center">
+                  <span className="material-symbols-outlined text-[36px] text-on-surface-variant/60 mb-2">
+                    pets
+                  </span>
+                  <p className="font-inter text-xs text-on-surface-variant leading-relaxed max-w-[200px]">
+                    Belum ada kandang dikunjungi. Ayo scan QR pertamamu!
+                  </p>
+                </div>
+              ) : (
+                visitedExhibitsList.map((exhibit, idx) => (
+                  <motion.div
+                    key={`${exhibit.id || 'exhibit'}-${idx}`}
+                    whileHover={{ x: 4, scale: 1.01 }}
+                    className="bg-white rounded-2xl p-3 sm:p-4 flex items-start gap-3 shadow-xs border border-outline-variant/10 transition-all duration-300 hover:border-primary/20 hover:shadow-md hover:shadow-black/[0.01]"
+                  >
+                    <div className="size-10 sm:size-13 rounded-xl bg-surface-container-highest flex items-center justify-center text-3xl shadow-inner shrink-0 bg-gradient-to-br from-surface to-surface-container-highest">
+                      {exhibit.emoji || "🐅"}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h4 className="font-plus-jakarta-sans text-[15px] font-bold text-on-surface [overflow-wrap:anywhere]">
+                        {exhibit.name}
+                      </h4>
+                      <p className="text-[11px] text-on-surface-variant/80 mt-0.5 font-inter [overflow-wrap:anywhere]">
+                        <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary/50"></span>
+                        {exhibit.zone} <span className="text-outline">•</span> {exhibit.visitedAt}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0 bg-primary/[0.04] border border-primary/5 rounded-2xl px-3 py-1.5">
+                      <span className="text-[9px] text-primary/80 block font-plus-jakarta-sans font-bold uppercase tracking-wider mb-0.5">Durasi</span>
+                      <span className="font-plus-jakarta-sans text-primary text-[12px] font-extrabold tracking-wider">
+                        {exhibit.durationMinutes} mnt
+                      </span>
+                    </div>
+                  </motion.div>
+                ))
+              )}
+            </div>
+          </section>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-6">
+          {/* Skor Pre-Test */}
+          <section className="fade-in-up" style={{ animationDelay: "0.6s" }}>
+            <div className="bg-gradient-to-br from-white to-surface-container-lowest border border-outline-variant/15 rounded-[2.5rem] p-7 relative overflow-hidden shadow-sm">
+              <div className="relative z-10">
+                <h3 className="font-plus-jakarta-sans text-primary text-[10px] font-extrabold tracking-widest uppercase mb-4">
+                  Hasil Asesmen Awal
+                </h3>
+                <div className="flex items-end gap-1.5 mb-3.5">
+                  <span className="font-plus-jakarta-sans text-[52px] font-black text-primary leading-none tracking-tighter">
+                    {preTestScore}
+                  </span>
+                  <span className="text-sm text-on-surface-variant/75 pb-1 font-bold">/ 100</span>
+                </div>
+                <div className="w-full bg-surface-container-high rounded-full h-3.5 overflow-hidden mb-3.5 border border-outline-variant/5 p-0.5">
+                  <div
+                    className="bg-gradient-to-r from-primary via-[#4ade80] to-primary h-full rounded-full transition-all duration-1000 ease-out"
+                    style={{ width: `${preTestScore}%` }}
+                  ></div>
+                </div>
+                <p className="text-xs text-on-surface-variant/90 leading-relaxed font-inter">
+                  Skor pengetahuanmu sebelum memulai petualangan. Selesaikan kuis akhir untuk melihat kenaikan skormu!
+                </p>
+              </div>
+              {/* Decorative school emblem */}
+              <span
+                className="material-symbols-outlined absolute -right-6 -bottom-6 text-[120px] text-primary/[0.04] select-none font-variation-fill"
+                style={{ fontVariationSettings: "'FILL' 1" }}
+              >
+                school
+              </span>
+            </div>
+          </section>
+
+          {/* Status Kuis Retensi */}
+          <section className="fade-in-up" style={{ animationDelay: "0.7s" }}>
+            <h3 className="font-plus-jakarta-sans text-[16px] font-black text-on-surface tracking-tight mb-4">Kuis Evaluasi Lanjutan</h3>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
+              <RetentionStatusCard
+                label="H+7"
+                title="Kuis 1 Minggu"
+                date={h7DateFormatted}
+                status={retentionH7Status}
+                token={retention?.h7?.token}
+              />
+              <RetentionStatusCard
+                label="H+30"
+                title="Kuis 1 Bulan"
+                date={h30DateFormatted}
+                status={retentionH30Status}
+                token={retention?.h30?.token}
+              />
+            </div>
+          </section>
+        </div>
       </main>
 
       {/* Confirmation Modal */}

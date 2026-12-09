@@ -141,7 +141,7 @@ export function InfographicModal({ isOpen, onClose, exhibitName, imageUrl }: Inf
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
-          className="w-full aspect-[3/4] bg-neutral-950 rounded-2xl border border-surface-variant overflow-hidden relative select-none pinch-zoom-container touch-none"
+          className="mx-auto aspect-[3/4] w-full max-w-md max-h-[58dvh] bg-neutral-950 rounded-2xl border border-surface-variant overflow-hidden relative select-none pinch-zoom-container touch-none"
         >
           {imageUrl ? (
             <img

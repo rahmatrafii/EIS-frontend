@@ -35,11 +35,11 @@ export function MediaGrid({ exhibitId, interactionId, onMediaClick, className }:
   }
 
   return (
-    <div className={cn("grid grid-cols-2 gap-3.5 mb-8 fade-in-up stagger-2", className)}>
+    <div className={cn("grid grid-cols-2 gap-2.5 sm:gap-3.5", className)}>
       {/* Audio Card */}
       <button
         onClick={() => handleMediaClick("audio")}
-        className="bg-white/60 hover:bg-white p-4.5 rounded-2xl flex flex-col gap-3.5 items-start border border-outline-variant/15 hover:border-primary/25 hover:shadow-md transition-all duration-300 text-left cursor-pointer w-full select-none active:scale-[0.97]"
+        className="bg-white/60 hover:bg-white min-w-0 p-3 sm:p-4 rounded-2xl flex flex-col gap-2.5 items-start border border-outline-variant/15 hover:border-primary/25 hover:shadow-md transition-all duration-300 text-left cursor-pointer w-full select-none active:scale-[0.97]"
       >
         <div className="w-11 h-11 rounded-2xl bg-orange-100/50 flex items-center justify-center text-orange-600 shadow-inner shrink-0 border border-orange-200/20">
           <span className="material-symbols-outlined font-variation-fill" style={{ fontVariationSettings: "'FILL' 1" }}>
@@ -47,15 +47,15 @@ export function MediaGrid({ exhibitId, interactionId, onMediaClick, className }:
           </span>
         </div>
         <div>
-          <div className="font-plus-jakarta-sans text-[14px] text-on-surface font-black">Audio</div>
-          <div className="font-inter text-[11px] text-on-surface-variant font-medium mt-0.5">Dengar suaranya</div>
+          <div className="font-plus-jakarta-sans text-sm text-on-surface font-bold [overflow-wrap:anywhere]">Audio</div>
+          <div className="font-inter text-xs text-on-surface-variant font-medium mt-0.5">Dengar suaranya</div>
         </div>
       </button>
 
       {/* Video Card */}
       <button
         onClick={() => handleMediaClick("video")}
-        className="bg-white/60 hover:bg-white p-4.5 rounded-2xl flex flex-col gap-3.5 items-start border border-outline-variant/15 hover:border-primary/25 hover:shadow-md transition-all duration-300 text-left cursor-pointer w-full select-none active:scale-[0.97]"
+        className="bg-white/60 hover:bg-white min-w-0 p-3 sm:p-4 rounded-2xl flex flex-col gap-2.5 items-start border border-outline-variant/15 hover:border-primary/25 hover:shadow-md transition-all duration-300 text-left cursor-pointer w-full select-none active:scale-[0.97]"
       >
         <div className="w-11 h-11 rounded-2xl bg-blue-100/50 flex items-center justify-center text-blue-600 shadow-inner shrink-0 border border-blue-200/20">
           <span className="material-symbols-outlined font-variation-fill" style={{ fontVariationSettings: "'FILL' 1" }}>
@@ -63,15 +63,15 @@ export function MediaGrid({ exhibitId, interactionId, onMediaClick, className }:
           </span>
         </div>
         <div>
-          <div className="font-plus-jakarta-sans text-[14px] text-on-surface font-black">Video</div>
-          <div className="font-inter text-[11px] text-on-surface-variant font-medium mt-0.5">Tonton videonya</div>
+          <div className="font-plus-jakarta-sans text-sm text-on-surface font-bold [overflow-wrap:anywhere]">Video</div>
+          <div className="font-inter text-xs text-on-surface-variant font-medium mt-0.5">Tonton videonya</div>
         </div>
       </button>
 
       {/* Infographic Card */}
       <button
         onClick={() => handleMediaClick("infographic")}
-        className="bg-white/60 hover:bg-white p-4.5 rounded-2xl flex flex-col gap-3.5 items-start border border-outline-variant/15 hover:border-primary/25 hover:shadow-md transition-all duration-300 text-left cursor-pointer w-full select-none active:scale-[0.97]"
+        className="bg-white/60 hover:bg-white min-w-0 p-3 sm:p-4 rounded-2xl flex flex-col gap-2.5 items-start border border-outline-variant/15 hover:border-primary/25 hover:shadow-md transition-all duration-300 text-left cursor-pointer w-full select-none active:scale-[0.97]"
       >
         <div className="w-11 h-11 rounded-2xl bg-purple-100/50 flex items-center justify-center text-purple-600 shadow-inner shrink-0 border border-purple-200/20">
           <span className="material-symbols-outlined font-variation-fill" style={{ fontVariationSettings: "'FILL' 1" }}>
@@ -79,15 +79,15 @@ export function MediaGrid({ exhibitId, interactionId, onMediaClick, className }:
           </span>
         </div>
         <div>
-          <div className="font-plus-jakarta-sans text-[14px] text-on-surface font-black">Infografis</div>
-          <div className="font-inter text-[11px] text-on-surface-variant font-medium mt-0.5">Lihat faktanya</div>
+          <div className="font-plus-jakarta-sans text-sm text-on-surface font-bold [overflow-wrap:anywhere]">Infografis</div>
+          <div className="font-inter text-xs text-on-surface-variant font-medium mt-0.5">Lihat faktanya</div>
         </div>
       </button>
 
       {/* Interactive Lab Card */}
       <button
         onClick={() => handleMediaClick("lab")}
-        className="bg-white/60 hover:bg-white p-4.5 rounded-2xl flex flex-col gap-3.5 items-start border border-outline-variant/15 hover:border-primary/25 hover:shadow-md transition-all duration-300 text-left relative overflow-hidden cursor-pointer w-full select-none active:scale-[0.97]"
+        className="bg-white/60 hover:bg-white min-w-0 p-3 sm:p-4 rounded-2xl flex flex-col gap-2.5 items-start border border-outline-variant/15 hover:border-primary/25 hover:shadow-md transition-all duration-300 text-left relative overflow-hidden cursor-pointer w-full select-none active:scale-[0.97]"
       >
         <div className="absolute top-0 right-0 bg-primary-container text-on-primary-container font-plus-jakarta-sans text-[9px] px-2.5 py-1 rounded-bl-xl font-bold uppercase tracking-wider">
           3 GAME
@@ -98,8 +98,8 @@ export function MediaGrid({ exhibitId, interactionId, onMediaClick, className }:
           </span>
         </div>
         <div>
-          <div className="font-plus-jakarta-sans text-[14px] text-on-surface font-black">Lab Interaktif</div>
-          <div className="font-inter text-[11px] text-on-surface-variant font-medium mt-0.5">Mainkan gamenya</div>
+          <div className="font-plus-jakarta-sans text-sm text-on-surface font-bold [overflow-wrap:anywhere]">Lab Interaktif</div>
+          <div className="font-inter text-xs text-on-surface-variant font-medium mt-0.5">Mainkan gamenya</div>
         </div>
       </button>
     </div>

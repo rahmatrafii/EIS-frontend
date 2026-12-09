@@ -65,7 +65,7 @@
   --spacing-container-max: 430px;
   --spacing-stack-md: 16px;
   --spacing-gutter: 16px;
-  --spacing-edge-margin: 24px;
+  --spacing-edge-margin: clamp(1rem, 5vw, 1.5rem);
   --spacing-stack-sm: 8px;
 
   /* Fonts */
@@ -102,14 +102,16 @@ body {
   }
 }
 
-.animate-scanline {
-  animation: scanline 2.5s ease-in-out infinite;
+@utility pb-visitor-safe {
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+@utility animate-scanline {
+  animation: scanline 2.5s ease-in-out infinite alternate;
 }
 
 @keyframes scanline {
-  0% { transform: translateY(0); }
-  50% { transform: translateY(240px); }
-  100% { transform: translateY(0); }
+  to { transform: translateY(96%); }
 }
 
 /* Custom Typography Utilities based on Wilderness Discovery specifications */
@@ -274,10 +276,20 @@ body {
 
 /* Gaya Khusus Konten HTML Rich Text */
 .rich-text-content {
+  overflow-wrap: anywhere;
   font-family: var(--font-inter), sans-serif;
   color: var(--color-on-surface-variant); /* gray-600 equivalent */
   line-height: 1.6; /* leading-relaxed */
   font-size: 14px; /* text-sm */
+}
+
+.rich-text-content :where(img, video) {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+.rich-text-content iframe {
+  max-inline-size: 100%;
 }
 
 /* Paragraph spacing */

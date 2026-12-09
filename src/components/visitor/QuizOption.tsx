@@ -14,8 +14,9 @@ export function QuizOption({ label, text, isSelected, onSelect }: QuizOptionProp
     <button
       onClick={onSelect}
       type="button"
+      aria-pressed={isSelected}
       className={cn(
-        "w-full text-left bg-surface border-2 border-outline-variant rounded-xl p-4 flex items-center gap-4 transition-all duration-200 cursor-pointer select-none active:scale-[0.99]",
+        "flex min-h-12 w-full min-w-0 items-center gap-3 rounded-xl border border-outline-variant bg-white px-3 py-2.5 text-left sm:p-4 transition-all duration-200 cursor-pointer select-none active:scale-[0.99]",
         isSelected 
           ? "border-primary bg-primary/5 ring-1 ring-primary/20" 
           : "hover:border-primary/50"
@@ -30,7 +31,7 @@ export function QuizOption({ label, text, isSelected, onSelect }: QuizOptionProp
         {label}
       </div>
       <span className={cn(
-        "font-inter text-[14px] text-on-surface leading-normal",
+        "min-w-0 [overflow-wrap:anywhere] font-inter text-sm leading-relaxed text-on-surface",
         isSelected && "font-semibold text-primary"
       )}>
         {text}

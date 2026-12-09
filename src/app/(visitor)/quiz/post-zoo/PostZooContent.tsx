@@ -11,6 +11,7 @@ import { endSession } from "@/services/session.service";
 import { getQuizResult } from "@/services/quiz.service";
 import { ROUTES } from "@/constants/routes";
 import { Button } from "@/components/ui/Button";
+import { QuizOption } from "@/components/visitor/QuizOption";
 import { PageLoader } from "@/components/ui/PageLoader";
 import { clearActiveSessionId } from "@/lib/token";
 
@@ -194,13 +195,14 @@ export function PostZooContent() {
   const selectedOption = answers[currentQ.id];
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
+    <div className="flex flex-col min-h-dvh bg-background">
       {/* Header */}
       <header className="bg-primary-container text-on-primary sticky top-0 z-40 transition-all duration-300">
-        <div className="flex items-center justify-between px-edge-margin h-16 max-w-container-max mx-auto">
+        <div className="flex items-center justify-between px-edge-margin min-h-14 max-w-xl mx-auto">
           <button
             onClick={() => setShowExitModal(true)}
-            className="w-10 h-10 flex items-center justify-center rounded-full active:scale-95 transition-transform"
+            aria-label="Tutup kuis"
+            className="size-11 shrink-0 flex items-center justify-center rounded-full active:scale-95 transition-transform"
           >
             <X className="w-6 h-6 text-on-primary" />
           </button>
@@ -209,13 +211,13 @@ export function PostZooContent() {
             <span className="text-[10px] font-bold tracking-wider text-on-primary">POST-TEST</span>
           </div>
         </div>
-        <div className="pb-6 px-edge-margin text-center">
+        <div className="pb-3 px-edge-margin text-center">
           <p className="text-on-primary/70 text-sm font-medium">Seberapa banyak yang kamu pelajari hari ini?</p>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 pb-32">
+      <main className="flex-1 pb-5">
         <AnimatePresence mode="wait">
           {phase === "quiz" ? (
             <motion.div
@@ -224,10 +226,10 @@ export function PostZooContent() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
               transition={{ duration: 0.3 }}
-              className="px-edge-margin mt-6 space-y-6"
+              className="mx-auto mt-4 w-full max-w-xl space-y-4 px-edge-margin"
             >
               {/* Quiz Progress Header */}
-              <div className="flex justify-between items-center">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-plus-jakarta-sans text-xs font-bold text-on-surface-variant">
                   Soal {currentIndex + 1} dari {questions.length}
                 </span>
@@ -245,11 +247,11 @@ export function PostZooContent() {
               </div>
 
               {/* Question Card */}
-              <div className="bg-white rounded-2xl p-6 shadow-sm border border-outline-variant/30">
+              <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-outline-variant/30">
                 <span className="inline-block bg-primary/10 text-primary px-3 py-1 rounded-full text-[10px] font-bold mb-3 uppercase tracking-widest">
                   Soal {currentIndex + 1}
                 </span>
-                <h2 className="font-plus-jakarta-sans text-[16px] font-bold text-on-surface leading-snug">
+                <h2 className="font-plus-jakarta-sans text-lg font-bold text-on-surface leading-snug text-balance [overflow-wrap:anywhere]">
                   {currentQ.questionText}
                 </h2>
               </div>
@@ -266,35 +268,14 @@ export function PostZooContent() {
                       ? currentQ.optionC
                       : currentQ.optionD;
 
-                  const isSelected = selectedOption === opt;
-
                   return (
-                    <button
+                    <QuizOption
                       key={opt}
-                      onClick={() => selectAnswer(currentQ.id, opt)}
-                      className={`w-full flex items-center p-4 rounded-xl border-2 transition-all duration-200 active:scale-[0.98] ${
-                        isSelected
-                          ? "border-primary-container bg-primary-container/5"
-                          : "border-outline-variant bg-white"
-                      }`}
-                    >
-                      <div
-                        className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm mr-4 transition-colors ${
-                          isSelected
-                            ? "bg-primary-container text-on-primary"
-                            : "bg-surface-container-highest text-on-surface-variant"
-                        }`}
-                      >
-                        {opt}
-                      </div>
-                      <span
-                        className={`text-left text-sm font-medium ${
-                          isSelected ? "text-primary font-semibold" : "text-on-surface-variant"
-                        }`}
-                      >
-                        {optionText}
-                      </span>
-                    </button>
+                      label={opt}
+                      text={optionText}
+                      isSelected={selectedOption === opt}
+                      onSelect={() => selectAnswer(currentQ.id, opt)}
+                    />
                   );
                 })}
               </div>
@@ -306,10 +287,10 @@ export function PostZooContent() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
               transition={{ duration: 0.3 }}
-              className="px-edge-margin mt-6 space-y-6"
+              className="mx-auto mt-4 w-full max-w-xl space-y-4 px-edge-margin"
             >
               {/* Comparison Card */}
-              <div className="bg-white rounded-2xl p-6 shadow-sm border border-outline-variant/30 text-center overflow-hidden relative">
+              <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-outline-variant/30 text-center overflow-hidden relative">
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-secondary"></div>
                 <h3 className="font-plus-jakarta-sans text-sm font-bold text-on-surface mb-6">
                   Perkembangan Pengetahuanmu 📈
@@ -420,30 +401,32 @@ export function PostZooContent() {
 
       {/* Fixed Navigation Bottom */}
       {phase === "quiz" && (
-        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-container-max bg-surface/85 backdrop-blur-md px-edge-margin py-4 border-t border-outline-variant/30 flex gap-4 z-30">
-          <button
-            onClick={prevQuestion}
-            disabled={currentIndex === 0}
-            className={`flex-1 h-14 rounded-full font-bold transition-all text-sm ${
-              currentIndex === 0
-                ? "bg-surface-container-highest text-on-surface-variant/40 cursor-not-allowed"
-                : "bg-surface-container-high text-on-surface active:scale-95"
-            }`}
-          >
-            Kembali
-          </button>
-          <button
-            onClick={handleNextStep}
-            disabled={!selectedOption}
-            className={`flex-[1.5] h-14 rounded-full font-bold transition-all shadow-md flex items-center justify-center gap-2 text-sm ${
-              !selectedOption
-                ? "bg-primary-container/40 text-on-primary/60 cursor-not-allowed"
-                : "bg-primary-container text-on-primary active:scale-95"
-            }`}
-          >
-            {currentIndex === questions.length - 1 ? "Selesai" : "Selanjutnya"}
-            <ArrowRightIcon />
-          </button>
+        <div className="sticky bottom-0 w-full bg-surface/95 backdrop-blur-md px-edge-margin pt-3 pb-visitor-safe border-t border-outline-variant/30 z-30">
+          <div className="mx-auto flex w-full max-w-lg gap-2 sm:gap-4">
+            <button
+              onClick={prevQuestion}
+              disabled={currentIndex === 0}
+              className={`flex-1 min-h-12 min-w-0 px-3 rounded-full font-bold transition-all text-sm ${
+                currentIndex === 0
+                  ? "bg-surface-container-highest text-on-surface-variant/40 cursor-not-allowed"
+                  : "bg-surface-container-high text-on-surface active:scale-95"
+              }`}
+            >
+              Kembali
+            </button>
+            <button
+              onClick={handleNextStep}
+              disabled={!selectedOption}
+              className={`flex-[1.5] min-h-12 min-w-0 px-3 rounded-full font-bold transition-all shadow-md flex items-center justify-center gap-2 text-sm ${
+                !selectedOption
+                  ? "bg-primary-container/40 text-on-primary/60 cursor-not-allowed"
+                  : "bg-primary-container text-on-primary active:scale-95"
+              }`}
+            >
+              {currentIndex === questions.length - 1 ? "Selesai" : "Selanjutnya"}
+              <ArrowRightIcon />
+            </button>
+          </div>
         </div>
       )}
 

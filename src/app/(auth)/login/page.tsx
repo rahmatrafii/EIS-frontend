@@ -26,9 +26,9 @@ export default function LoginPage() {
 
   return (
     <MobileShell>
-      <PageTransition className="md:flex md:flex-row md:items-stretch md:min-h-full md:bg-surface">
+      <PageTransition className="sm:flex-row sm:items-stretch sm:bg-surface">
         {/* Header/Info Section (approx 40% width on tablet) */}
-        <section className="bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] pt-12 pb-16 px-edge-margin relative md:w-[40%] md:h-full md:pt-0 md:pb-0 md:px-10 md:flex md:flex-col md:justify-center md:rounded-r-[2.5rem] md:rounded-tl-none md:z-30 md:shadow-[6px_0_24px_rgba(0,0,0,0.06)] overflow-hidden">
+        <section className="bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] pt-4 pb-9 px-edge-margin relative sm:flex sm:w-2/5 sm:shrink-0 sm:flex-col sm:justify-center sm:rounded-r-3xl sm:px-6 sm:py-12 md:px-10 overflow-hidden">
           {/* Glow Effect */}
           <div
             aria-hidden="true"
@@ -36,11 +36,11 @@ export default function LoginPage() {
           ></div>
 
           <PageHeader 
-            className="mb-8 md:absolute md:top-8 md:left-8 md:mb-0" 
+            className="mb-3 sm:absolute sm:top-4 sm:left-edge-margin sm:mb-0 sm:w-auto"
             onBack={handleBack} 
           />
 
-          <div className="text-center md:text-left z-10 relative md:mt-8 select-none">
+          <div className="text-center sm:text-left z-10 relative sm:mt-8 select-none">
             <span className="block text-[10px] md:text-[12px] uppercase tracking-[0.25em] text-[#95f8a7] font-bold mb-2">
               Zoo Exploration
             </span>
@@ -56,8 +56,8 @@ export default function LoginPage() {
         </section>
 
         {/* Content Area / Form Canvas (approx 60% width on tablet) */}
-        <section className="flex-1 bg-surface-container-lowest rounded-t-[2.5rem] md:rounded-t-none px-edge-margin pt-8 pb-12 md:pt-16 md:px-12 z-20 relative min-h-[480px] md:min-h-full md:w-[60%] md:flex md:flex-col md:justify-center md:shadow-none md:rounded-t-none md:overflow-y-auto -mt-10 md:-mt-0">
-          <div className="w-full max-w-[400px] mx-auto flex flex-col justify-center h-full">
+        <section className="flex-1 bg-surface-container-lowest rounded-t-3xl sm:rounded-none px-edge-margin pt-6 pb-visitor-safe sm:px-6 sm:py-8 md:px-10 z-20 relative min-w-0 sm:flex sm:flex-col sm:justify-center -mt-5 sm:mt-0">
+          <div className="w-full max-w-[400px] mx-auto flex flex-col justify-center">
             <LoginForm 
               step={step} 
               setStep={setStep} 

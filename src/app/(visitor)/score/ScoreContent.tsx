@@ -221,16 +221,16 @@ export function ScoreContent() {
   const markerPosition = Math.min(100, Math.max(0, finalEisScore));
 
   return (
-    <div className="w-full min-h-screen bg-[#f7faf6] relative overflow-x-hidden pb-32 flex flex-col select-none">
+    <div className="w-full min-h-dvh bg-[#f7faf6] relative overflow-x-clip flex flex-col">
       {/* Decorative Ambient Background Blobs */}
       <div className="absolute right-[-100px] top-[150px] w-[350px] h-[350px] rounded-full bg-primary/5 blur-3xl z-0 pointer-events-none" />
       <div className="absolute left-[-100px] bottom-[200px] w-[300px] h-[300px] rounded-full bg-[#95f8a7]/10 blur-3xl z-0 pointer-events-none" />
 
       {/* Header Close Absolute */}
-      <header className="absolute top-0 left-0 right-0 z-50 flex items-center justify-between px-edge-margin h-20 bg-transparent">
+      <header className="absolute top-0 left-0 right-0 z-50 flex items-center justify-between px-edge-margin min-h-14 bg-transparent">
         <button
           onClick={handleClose}
-          className="w-10 h-10 flex items-center justify-center rounded-full bg-white/10 backdrop-blur-md border border-white/10 hover:bg-white/20 active:scale-90 transition-transform cursor-pointer"
+          className="size-11 shrink-0 flex items-center justify-center rounded-full bg-white/10 backdrop-blur-md border border-white/10 hover:bg-white/20 active:scale-90 transition-transform cursor-pointer"
           aria-label="Tutup"
         >
           <X className="w-5 h-5 text-white" />
@@ -238,11 +238,11 @@ export function ScoreContent() {
         <h1 className="font-plus-jakarta-sans text-[18px] font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-white via-[#95f8a7] to-white drop-shadow-md select-none uppercase">
           Rapor Belajar
         </h1>
-        <div className="w-10 h-10" />
+        <div aria-hidden="true" className="size-11 shrink-0" />
       </header>
 
       {/* HERO SECTION */}
-      <section className="relative bg-gradient-to-b from-gray-900 via-[#003d1c] to-[#00652c] pt-28 pb-16 px-edge-margin rounded-b-[2.5rem] overflow-hidden flex flex-col items-center shadow-lg">
+      <section className="relative bg-gradient-to-b from-gray-900 via-[#003d1c] to-[#00652c] pt-16 pb-11 sm:pt-24 sm:pb-16 px-edge-margin rounded-b-3xl overflow-hidden flex flex-col items-center shadow-lg">
         {/* Star Field Effect */}
         <div className="absolute inset-0 opacity-20 pointer-events-none" style={starFieldStyle}></div>
         
@@ -251,7 +251,7 @@ export function ScoreContent() {
         <div aria-hidden="true" className="absolute w-60 h-60 rounded-full bg-primary/25 blur-3xl -left-20 -bottom-20 z-0 pointer-events-none" />
 
         <div className="relative z-10 w-full max-w-4xl flex flex-col items-center">
-          <div className="w-full flex flex-col md:flex-row items-center justify-center gap-8 md:gap-16 text-center md:text-left">
+          <div className="w-full flex flex-col md:flex-row items-center justify-center gap-4 md:gap-16 text-center md:text-left">
             {/* Score Number Display */}
             <div className="flex flex-col items-center">
               <p className="text-secondary-fixed font-plus-jakarta-sans text-[10px] font-extrabold uppercase tracking-widest mb-2 opacity-85">
@@ -259,7 +259,7 @@ export function ScoreContent() {
               </p>
               <div className="relative">
                 <h1
-                  className="font-plus-jakarta-sans text-[110px] md:text-[140px] font-black text-primary-fixed-dim leading-none transition-all duration-300 select-none"
+                  className="font-plus-jakarta-sans text-[clamp(4rem,21vw,6rem)] md:text-[140px] font-black text-primary-fixed-dim leading-none transition-all duration-300 select-none"
                   style={glowScoreStyle}
                 >
                   {animatedScore}
@@ -269,12 +269,12 @@ export function ScoreContent() {
 
             {/* Badge & Grade Details */}
             <div className="flex flex-col items-center md:items-start max-w-sm">
-              <div className="flex items-center gap-4 bg-white/5 border border-white/10 p-4 rounded-3xl backdrop-blur-sm shadow-inner w-full md:w-auto">
-                <div className="w-16 h-16 bg-secondary-container text-on-secondary-container rounded-2xl flex items-center justify-center font-plus-jakarta-sans font-black text-4xl shadow-lg border-4 border-white/20 select-none shrink-0">
+              <div className="flex items-center gap-3 bg-white/5 border border-white/10 p-3 sm:p-4 rounded-2xl backdrop-blur-sm shadow-inner w-full md:w-auto">
+                <div className="size-12 sm:size-16 bg-secondary-container text-on-secondary-container rounded-2xl flex items-center justify-center font-plus-jakarta-sans font-black text-2xl sm:text-4xl shadow-lg border-4 border-white/20 select-none shrink-0">
                   {grade}
                 </div>
                 <div className="text-left">
-                  <h2 className="font-plus-jakarta-sans text-lg md:text-xl font-black text-white flex items-center gap-1.5 leading-none">
+                  <h2 className="font-plus-jakarta-sans text-lg md:text-xl font-bold text-white leading-snug [overflow-wrap:anywhere]">
                     🏆 {badge || gradeDetails.title}
                   </h2>
                   <p className="text-[#79db8d]/90 text-xs italic mt-1.5 leading-relaxed max-w-[240px]">
@@ -320,8 +320,8 @@ export function ScoreContent() {
       </section>
 
       {/* BREAKDOWN SECTION */}
-      <main className="px-edge-margin -mt-8 relative z-20 w-full max-w-4xl mx-auto flex-grow pb-12">
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-start">
+      <main className="px-edge-margin -mt-5 relative z-20 w-full max-w-2xl md:max-w-4xl mx-auto flex-grow pb-6">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 sm:gap-6 items-start">
           
           {/* Left Side: Score Breakdown (takes 3 of 5 cols on tablet) */}
           <div className="md:col-span-3 bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-[2.5rem] p-6 backdrop-blur-lg flex flex-col gap-6">
@@ -655,7 +655,7 @@ export function ScoreContent() {
         </div>
 
         {/* Sticky CTA Bottom Bar */}
-        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] md:max-w-[850px] lg:max-w-[960px] p-edge-margin bg-white/80 backdrop-blur-lg z-50 border-t border-outline-variant/30 flex justify-center">
+        <div className="sticky bottom-0 w-full px-edge-margin pt-3 pb-visitor-safe bg-white/95 backdrop-blur-lg z-50 border-t border-outline-variant/30 flex justify-center">
           <button
             onClick={handleGoHome}
             className="w-full max-w-md bg-gradient-to-r from-primary to-[#005c24] text-white py-4 rounded-full font-plus-jakarta-sans font-black tracking-widest uppercase flex items-center justify-center gap-2 shadow-lg shadow-primary/20 hover:brightness-105 active:scale-95 transition-transform transition-all text-xs cursor-pointer"

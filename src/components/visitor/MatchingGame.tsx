@@ -93,12 +93,12 @@ export function MatchingGame({ config, onComplete, onBack }: MatchingGameProps) 
 
   if (phase === "result") {
     return (
-      <div className="w-full min-h-screen bg-[#f7faf6] flex flex-col relative overflow-x-hidden select-none">
+      <div className="w-full min-h-dvh bg-[#f7faf6] flex flex-col relative overflow-x-clip select-none">
         {/* Decorative Ambient Background Blobs */}
         <div className="absolute right-[-100px] top-[150px] w-[350px] h-[350px] rounded-full bg-primary/5 blur-3xl z-0 pointer-events-none" />
         <div className="absolute left-[-100px] bottom-[200px] w-[300px] h-[300px] rounded-full bg-[#95f8a7]/10 blur-3xl z-0 pointer-events-none" />
 
-        <main className="flex-1 flex flex-col items-center justify-center px-edge-margin py-10 gap-6 fade-in-up relative z-10 pb-44">
+        <main className="flex-1 flex flex-col items-center justify-center px-edge-margin py-5 gap-4 fade-in-up relative z-10">
           <div className="w-24 h-24 bg-gradient-to-br from-primary to-[#005c24] rounded-[2rem] flex items-center justify-center mb-2 shadow-[0_0_50px_rgba(0,101,44,0.3)] border border-primary-fixed/20 relative animate-bounce">
             {/* Glow ring */}
             <div className="absolute inset-[-4px] rounded-[2.2rem] border-2 border-primary/30 animate-pulse pointer-events-none"></div>
@@ -150,17 +150,17 @@ export function MatchingGame({ config, onComplete, onBack }: MatchingGameProps) 
           </div>
 
           {/* Bottom Actions Fixed Centered */}
-          <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] md:max-w-[850px] lg:max-w-[960px] bg-white/85 backdrop-blur-lg border-t border-outline-variant/20 p-edge-margin flex flex-row gap-3 pb-8 z-20 shadow-md">
+          <div className="sticky bottom-0 w-full bg-white/95 backdrop-blur-lg border-t border-outline-variant/20 px-edge-margin pt-3 pb-visitor-safe flex gap-2 z-20 shadow-md">
             <button
               onClick={resetGame}
-              className="flex-1 py-4 rounded-full bg-white border border-outline-variant/35 text-primary font-plus-jakarta-sans text-[13px] font-black tracking-widest uppercase flex items-center justify-center gap-1.5 hover:bg-surface-container-low transition-all cursor-pointer active:scale-[0.98]"
+              className="flex-1 min-h-11 min-w-0 px-2 py-2 rounded-full bg-white border border-outline-variant/35 text-primary font-plus-jakarta-sans text-[13px] font-black tracking-widest uppercase flex items-center justify-center gap-1.5 hover:bg-surface-container-low transition-all cursor-pointer active:scale-[0.98]"
             >
               <RotateCcw className="w-4 h-4 text-primary" />
               Main Lagi
             </button>
             <button
               onClick={onBack}
-              className="flex-1 py-4 rounded-full bg-gradient-to-r from-primary to-[#005c24] text-white font-plus-jakarta-sans text-[13px] font-black tracking-widest uppercase flex items-center justify-center gap-1.5 hover:brightness-105 transition-all shadow-lg shadow-primary/25 cursor-pointer active:scale-[0.98]"
+              className="flex-1 min-h-11 min-w-0 px-2 py-2 rounded-full bg-gradient-to-r from-primary to-[#005c24] text-white font-plus-jakarta-sans text-[13px] font-black tracking-widest uppercase flex items-center justify-center gap-1.5 hover:brightness-105 transition-all shadow-lg shadow-primary/25 cursor-pointer active:scale-[0.98]"
             >
               <Check className="w-4 h-4 text-white stroke-[3]" />
               Ke Kandang
@@ -174,20 +174,21 @@ export function MatchingGame({ config, onComplete, onBack }: MatchingGameProps) 
   const progressPercent = config.pairs.length > 0 ? (matchedPairs.length / config.pairs.length) * 100 : 0;
 
   return (
-    <div className="flex flex-col h-full bg-[#f7faf6] min-h-screen relative overflow-x-hidden select-none">
+    <div className="flex flex-col h-full bg-[#f7faf6] min-h-dvh relative overflow-x-clip select-none">
       {/* Decorative Ambient Background Blobs */}
       <div className="absolute right-[-100px] top-[150px] w-[350px] h-[350px] rounded-full bg-primary/5 blur-3xl z-0 pointer-events-none" />
       <div className="absolute left-[-100px] bottom-[200px] w-[300px] h-[300px] rounded-full bg-[#95f8a7]/10 blur-3xl z-0 pointer-events-none" />
 
       {/* Header */}
-      <header className="bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] text-on-primary flex flex-col w-full sticky top-0 z-30 px-edge-margin pt-[50px] pb-6 rounded-b-[2.5rem] shadow-lg relative overflow-hidden shrink-0 select-none">
+      <header className="bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] text-on-primary flex flex-col w-full z-30 px-edge-margin pt-3 pb-4 rounded-b-3xl shadow-lg relative overflow-hidden shrink-0 select-none">
         {/* Glow Effects */}
         <div aria-hidden="true" className="absolute w-72 h-72 rounded-full bg-[#95f8a7]/10 blur-3xl -right-20 -top-20 z-0 pointer-events-none" />
         <div aria-hidden="true" className="absolute w-60 h-60 rounded-full bg-primary/20 blur-3xl -left-20 -bottom-20 z-0 pointer-events-none" />
 
         <button
           onClick={onBack}
-          className="flex items-center justify-center w-9 h-9 rounded-full bg-white/10 backdrop-blur-md border border-white/10 hover:bg-white/20 active:scale-90 transition-transform cursor-pointer relative z-10 mb-4"
+          aria-label="Kembali ke kandang"
+          className="flex items-center justify-center size-11 shrink-0 rounded-full bg-white/10 backdrop-blur-md border border-white/10 hover:bg-white/20 active:scale-90 transition-transform cursor-pointer relative z-10 mb-2"
         >
           <ArrowLeft className="w-5 h-5 text-white" />
         </button>
@@ -203,7 +204,7 @@ export function MatchingGame({ config, onComplete, onBack }: MatchingGameProps) 
       </header>
 
       {/* Progress Bar (Floating Deck) */}
-      <div className="bg-white/60 backdrop-blur-md px-edge-margin py-stack-md border-b border-outline-variant/10 flex flex-col gap-2 sticky top-[116px] z-10 shadow-xs select-none">
+      <div className="bg-white/60 backdrop-blur-md px-edge-margin py-3 border-b border-outline-variant/10 flex flex-col gap-2 z-10 shadow-xs select-none">
         <div className="flex justify-between items-center">
           <span className="font-plus-jakarta-sans text-[11px] font-extrabold uppercase tracking-widest text-[#00652c]/85">Terpasang:</span>
           <span className="font-plus-jakarta-sans text-sm font-black bg-primary/10 border border-primary/10 px-3 py-1 rounded-full text-primary leading-none">
@@ -228,9 +229,9 @@ export function MatchingGame({ config, onComplete, onBack }: MatchingGameProps) 
         </div>
 
         {/* Game Board */}
-        <div className="grid grid-cols-2 gap-4 mt-2 flex-1 pb-16 relative z-10">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 mt-2 flex-1 pb-6 relative z-10">
           {/* Left Column - Ancaman */}
-          <div className="flex flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-3">
             <h3 className="font-plus-jakarta-sans text-[11px] font-black text-outline text-center mb-1 uppercase tracking-widest">ANCAMAN</h3>
             {leftItems.map((item) => {
               const isSelected = selectedLeft === item.id;
@@ -238,10 +239,13 @@ export function MatchingGame({ config, onComplete, onBack }: MatchingGameProps) 
               const isWrong = wrongMatch && isSelected;
 
               return (
-                <div
+                <button
                   key={`left-${item.id}`}
+                  type="button"
+                  aria-pressed={isSelected}
+                  disabled={isMatched}
                   className={cn(
-                    "bg-white/60 rounded-2xl border-2 min-h-[90px] flex items-center justify-center p-4 text-center transition-all duration-200 cursor-pointer shadow-xs relative active:scale-[0.97]",
+                    "bg-white/60 rounded-2xl border-2 min-h-18 w-full min-w-0 flex items-center justify-center px-2.5 py-3 sm:p-4 text-center transition-all duration-200 cursor-pointer shadow-xs relative active:scale-[0.97]",
                     isMatched && "bg-[#7cf994]/20 border-[#7cf994] text-primary opacity-60 scale-95 pointer-events-none shadow-none",
                     isWrong && "bg-red-50/50 border-red-500 text-red-500 shake",
                     isSelected && !isWrong && "bg-primary/5 border-primary scale-102 shadow-md",
@@ -249,21 +253,21 @@ export function MatchingGame({ config, onComplete, onBack }: MatchingGameProps) 
                   )}
                   onClick={() => handleLeftClick(item.id)}
                 >
-                  <span className="font-plus-jakarta-sans text-[13px] font-black text-on-surface leading-tight uppercase tracking-wide">
+                  <span className="[overflow-wrap:anywhere] font-plus-jakarta-sans text-sm font-bold text-on-surface leading-snug">
                     {item.text}
                   </span>
                   {isMatched && (
-                    <div className="absolute -top-2 -right-2 w-6 h-6 bg-primary text-on-primary rounded-full flex items-center justify-center font-plus-jakarta-sans font-black text-[10px] shadow-sm select-none">
+                    <span aria-hidden="true" className="absolute -top-2 -right-2 w-6 h-6 bg-primary text-on-primary rounded-full flex items-center justify-center font-plus-jakarta-sans font-black text-[10px] shadow-sm select-none">
                       {matchedPairs.indexOf(item.id) + 1}
-                    </div>
+                    </span>
                   )}
-                </div>
+                </button>
               );
             })}
           </div>
 
           {/* Right Column - Solusi */}
-          <div className="flex flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-3">
             <h3 className="font-plus-jakarta-sans text-[11px] font-black text-outline text-center mb-1 uppercase tracking-widest">SOLUSI</h3>
             {rightItems.map((item) => {
               const isSelected = selectedRight === item.id;
@@ -271,10 +275,13 @@ export function MatchingGame({ config, onComplete, onBack }: MatchingGameProps) 
               const isWrong = wrongMatch && isSelected;
 
               return (
-                <div
+                <button
                   key={`right-${item.id}`}
+                  type="button"
+                  aria-pressed={isSelected}
+                  disabled={isMatched}
                   className={cn(
-                    "bg-white/60 rounded-2xl border-2 min-h-[90px] flex items-center justify-center p-4 text-center transition-all duration-200 cursor-pointer shadow-xs relative active:scale-[0.97]",
+                    "bg-white/60 rounded-2xl border-2 min-h-18 w-full min-w-0 flex items-center justify-center px-2.5 py-3 sm:p-4 text-center transition-all duration-200 cursor-pointer shadow-xs relative active:scale-[0.97]",
                     isMatched && "bg-[#7cf994]/20 border-[#7cf994] text-primary opacity-60 scale-95 pointer-events-none shadow-none",
                     isWrong && "bg-red-50/50 border-red-500 text-red-500 shake",
                     isSelected && !isWrong && "bg-primary/5 border-primary scale-102 shadow-md",
@@ -282,15 +289,15 @@ export function MatchingGame({ config, onComplete, onBack }: MatchingGameProps) 
                   )}
                   onClick={() => handleRightClick(item.id)}
                 >
-                  <span className="font-plus-jakarta-sans text-[13px] font-black text-on-surface leading-tight uppercase tracking-wide">
+                  <span className="[overflow-wrap:anywhere] font-plus-jakarta-sans text-sm font-bold text-on-surface leading-snug">
                     {item.text}
                   </span>
                   {isMatched && (
-                    <div className="absolute -top-2 -left-2 w-6 h-6 bg-primary text-on-primary rounded-full flex items-center justify-center font-plus-jakarta-sans font-black text-[10px] shadow-sm select-none">
+                    <span aria-hidden="true" className="absolute -top-2 -left-2 w-6 h-6 bg-primary text-on-primary rounded-full flex items-center justify-center font-plus-jakarta-sans font-black text-[10px] shadow-sm select-none">
                       {matchedPairs.indexOf(item.id) + 1}
-                    </div>
+                    </span>
                   )}
-                </div>
+                </button>
               );
             })}
           </div>

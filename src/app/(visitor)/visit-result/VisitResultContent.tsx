@@ -250,13 +250,13 @@ export function VisitResultContent() {
   }
 
   return (
-    <div className="w-full min-h-screen bg-[#f7faf6] relative overflow-x-hidden pb-48 flex flex-col select-none">
+    <div className="w-full min-h-dvh bg-[#f7faf6] relative overflow-x-clip flex flex-col">
       {/* Decorative Ambient Background Blobs */}
       <div className="absolute right-[-100px] top-[150px] w-[350px] h-[350px] rounded-full bg-primary/5 blur-3xl z-0 pointer-events-none" />
       <div className="absolute left-[-100px] bottom-[200px] w-[300px] h-[300px] rounded-full bg-[#95f8a7]/10 blur-3xl z-0 pointer-events-none" />
 
       {/* Header Section */}
-      <header className="bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] rounded-b-[2.5rem] pt-16 pb-24 px-edge-margin text-center relative text-on-primary shadow-lg overflow-hidden flex flex-col items-center">
+      <header className="bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] rounded-b-3xl pt-7 pb-16 sm:pt-10 sm:pb-20 px-edge-margin text-center relative text-on-primary shadow-lg overflow-hidden flex flex-col items-center">
         {/* Glow Effects inside header */}
         <div
           aria-hidden="true"
@@ -268,7 +268,7 @@ export function VisitResultContent() {
         ></div>
 
         <div className="relative z-10">
-          <div className="text-6xl mb-4 animate-bounce-once inline-block select-none">🎉</div>
+          <div className="text-4xl sm:text-6xl mb-2 animate-bounce-once inline-block select-none">🎉</div>
           <h1 className="font-plus-jakarta-sans text-[26px] font-black text-transparent bg-clip-text bg-gradient-to-r from-white via-[#95f8a7] to-white mb-2 tracking-tight drop-shadow-sm">
             Kunjungan Selesai!
           </h1>
@@ -282,8 +282,8 @@ export function VisitResultContent() {
       </header>
 
       {/* Main Content Area */}
-      <main className="px-edge-margin -mt-16 relative z-10 w-full max-w-4xl mx-auto flex-grow">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+      <main className="px-edge-margin -mt-9 relative z-10 w-full max-w-4xl mx-auto flex-grow pb-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6 items-start">
           
           {/* Left Column: EIS Score, Knowledge Gain, and Favorite Media */}
           <div className="flex flex-col gap-6 w-full">
@@ -292,7 +292,7 @@ export function VisitResultContent() {
               initial="hidden"
               animate="visible"
               variants={fadeInUp}
-              className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-[2rem] p-6 backdrop-blur-lg relative overflow-hidden"
+              className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-3xl p-4 sm:p-6 backdrop-blur-lg relative overflow-hidden"
             >
               <div className="flex justify-between items-start mb-4">
                 <div>
@@ -326,10 +326,10 @@ export function VisitResultContent() {
               initial="hidden"
               animate="visible"
               variants={fadeInUp}
-              className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-[2rem] p-6 backdrop-blur-lg relative overflow-hidden"
+              className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-3xl p-4 sm:p-6 backdrop-blur-lg relative overflow-hidden"
             >
               <h3 className="font-plus-jakarta-sans text-sm font-black mb-5 text-center text-on-surface uppercase tracking-wider">Knowledge Gain</h3>
-              <div className="flex items-center justify-center gap-8 relative">
+              <div className="flex items-center justify-center gap-2.5 sm:gap-6 relative">
                 <div className="text-center">
                   <p className="text-[9px] font-extrabold text-on-surface-variant/80 uppercase tracking-widest mb-1.5">Pre-Test</p>
                   <p className="text-3xl font-black text-on-surface">{analytics.preTestScore}</p>
@@ -381,7 +381,7 @@ export function VisitResultContent() {
               initial="hidden"
               animate="visible"
               variants={fadeInUp}
-              className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-[2rem] p-6 backdrop-blur-lg flex flex-col"
+              className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-3xl p-4 sm:p-6 backdrop-blur-lg flex flex-col"
             >
               <div className="flex justify-between items-center mb-5">
                 <h3 className="font-plus-jakarta-sans text-sm font-black text-on-surface tracking-tight">
@@ -404,7 +404,7 @@ export function VisitResultContent() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex justify-between items-center mb-1">
-                        <h4 className="font-bold text-sm text-on-surface truncate pr-2">{ex.name}</h4>
+                        <h4 className="font-bold text-sm text-on-surface [overflow-wrap:anywhere] pr-2">{ex.name}</h4>
                         <span className="text-[11px] text-on-surface-variant font-medium whitespace-nowrap">
                           ⏱ {ex.durationMinutes} menit
                         </span>
@@ -473,23 +473,25 @@ export function VisitResultContent() {
       </main>
 
       {/* Sticky Bottom Action Buttons */}
-      <div className="fixed bottom-0 left-0 right-0 max-w-[430px] sm:max-w-2xl md:max-w-4xl mx-auto bg-white/80 backdrop-blur-lg px-edge-margin py-5 flex flex-col sm:flex-row gap-3.5 shadow-[0_-10px_30px_rgba(0,0,0,0.06)] z-50 border-t border-outline-variant/20 rounded-t-[2rem]">
-        <button
-          onClick={handleGoHome}
-          className="w-full sm:flex-1 h-10 rounded-full border-2 border-primary text-primary font-plus-jakarta-sans font-black flex items-center justify-center gap-2 active:scale-95 transition-all text-xs cursor-pointer hover:bg-primary/5 uppercase tracking-widest"
-        >
-          <Home className="w-4 h-4 text-primary" />
-          Kembali ke Beranda
-        </button>
-        
-        <button
-          onClick={handleGoToScore}
-          className="w-full sm:flex-1 h-10 rounded-full bg-gradient-to-r from-primary to-[#005c24] text-white font-plus-jakarta-sans font-black flex items-center justify-center gap-2 active:scale-95 transition-all shadow-lg shadow-primary/25 text-xs cursor-pointer hover:brightness-105 uppercase tracking-widest"
-        >
-          <Award className="w-4 h-4 text-white" />
-          Lihat EIS Score
-          <ArrowRight className="w-4 h-4 text-white" />
-        </button>
+      <div className="sticky bottom-0 w-full bg-white/95 backdrop-blur-lg px-edge-margin pt-3 pb-visitor-safe shadow-[0_-10px_30px_rgba(0,0,0,0.06)] z-50 border-t border-outline-variant/20 rounded-t-[2rem]">
+        <div className="mx-auto flex w-full max-w-xl flex-col gap-2 sm:flex-row">
+          <button
+            onClick={handleGoHome}
+            className="w-full min-h-11 sm:flex-1 rounded-full border-2 border-primary text-primary font-plus-jakarta-sans font-black flex items-center justify-center gap-2 active:scale-95 transition-all text-xs cursor-pointer hover:bg-primary/5 uppercase tracking-widest"
+          >
+            <Home className="w-4 h-4 text-primary" />
+            Kembali ke Beranda
+          </button>
+
+          <button
+            onClick={handleGoToScore}
+            className="w-full min-h-11 sm:flex-1 rounded-full bg-gradient-to-r from-primary to-[#005c24] text-white font-plus-jakarta-sans font-black flex items-center justify-center gap-2 active:scale-95 transition-all shadow-lg shadow-primary/25 text-xs cursor-pointer hover:brightness-105 uppercase tracking-widest"
+          >
+            <Award className="w-4 h-4 text-white" />
+            Lihat Skor EIS
+            <ArrowRight className="w-4 h-4 text-white" />
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -150,9 +150,9 @@ export default function VerifyOtpPage() {
 
   return (
     <MobileShell>
-      <PageTransition className="md:flex md:flex-row md:items-stretch md:min-h-full md:bg-surface">
+      <PageTransition className="sm:flex-row sm:items-stretch sm:bg-surface">
         {/* Header Section (approx 40% width on tablet) */}
-        <section className="bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] pt-12 pb-16 px-edge-margin relative md:w-[40%] md:h-full md:pt-0 md:pb-0 md:px-10 md:flex md:flex-col md:justify-center md:rounded-r-[2.5rem] md:rounded-tl-none md:z-30 md:shadow-[6px_0_24px_rgba(0,0,0,0.06)] overflow-hidden">
+        <section className="bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] pt-4 pb-9 px-edge-margin relative sm:flex sm:w-2/5 sm:shrink-0 sm:flex-col sm:justify-center sm:rounded-r-3xl sm:px-6 sm:py-12 md:px-10 overflow-hidden">
           {/* Glow Effect */}
           <div
             aria-hidden="true"
@@ -161,10 +161,10 @@ export default function VerifyOtpPage() {
           
           <PageHeader
             backHref={ROUTES.register}
-            className="mb-8 md:absolute md:top-8 md:left-8 md:mb-0"
+            className="mb-3 sm:absolute sm:top-4 sm:left-edge-margin sm:mb-0 sm:w-auto"
           />
 
-          <div className="text-center md:text-left z-10 relative md:mt-8 select-none">
+          <div className="text-center sm:text-left z-10 relative sm:mt-8 select-none">
             <span className="block text-[10px] md:text-[12px] uppercase tracking-[0.25em] text-[#95f8a7] font-bold mb-2">
               Zoo Exploration
             </span>
@@ -178,11 +178,11 @@ export default function VerifyOtpPage() {
         </section>
 
         {/* Main Canvas Area (approx 60% width on tablet) */}
-        <main className="flex-1 bg-surface-container-lowest rounded-t-[2.5rem] md:rounded-t-none px-edge-margin pt-8 pb-12 md:pt-16 md:px-12 z-20 relative flex flex-col items-center min-h-[500px] md:min-h-full md:w-[60%] md:flex md:flex-col md:justify-center md:shadow-none md:rounded-t-none md:overflow-y-auto -mt-10 md:-mt-0">
-          <div className="w-full max-w-[400px] mx-auto flex flex-col justify-center h-full items-center">
+        <main className="flex-1 bg-surface-container-lowest rounded-t-3xl sm:rounded-none px-edge-margin pt-6 pb-visitor-safe sm:px-6 sm:py-8 md:px-10 z-20 relative flex min-w-0 flex-col items-center sm:justify-center -mt-5 sm:mt-0">
+          <div className="w-full max-w-[400px] mx-auto flex flex-col justify-center items-center">
             {/* Illustration envelope */}
-            <div className="w-24 h-24 bg-surface-container-high rounded-full flex items-center justify-center mb-6 shadow-sm">
-              <Mail className="h-12 w-12 text-primary stroke-[1.5]" />
+            <div className="size-16 sm:size-20 bg-surface-container-high rounded-full flex items-center justify-center mb-4 shadow-sm">
+              <Mail className="size-8 sm:size-10 text-primary stroke-[1.5]" />
             </div>
 
             {/* Instructions */}
@@ -192,7 +192,7 @@ export default function VerifyOtpPage() {
               </h2>
               <p className="font-inter text-[14px] text-on-surface-variant mb-2 leading-[1.6]">
                 Kami mengirim kode 6 digit ke<br />
-                <span className="font-bold text-primary">{email}</span>
+                <span className="font-bold text-primary [overflow-wrap:anywhere]">{email}</span>
               </p>
               <p className="font-plus-jakarta-sans text-[12px] font-bold tracking-wider uppercase text-outline">
                 Kode berlaku selama 10 menit
@@ -239,7 +239,7 @@ export default function VerifyOtpPage() {
                 size="lg"
                 isLoading={isVerifying}
                 disabled={otp.length < 6 || isVerifying}
-                className="w-full py-4 bg-primary text-on-primary rounded-full font-plus-jakarta-sans text-[20px] font-semibold flex items-center justify-center gap-2 active:scale-95 duration-100 shadow-lg cursor-pointer select-none"
+                className="min-h-12 w-full px-4 py-2.5 bg-primary text-on-primary rounded-full font-plus-jakarta-sans text-base font-semibold flex items-center justify-center gap-2 active:scale-95 duration-100 shadow-lg cursor-pointer select-none"
               >
                 <span>Verifikasi Sekarang</span>
                 {!isVerifying && <Check className="h-5 w-5 ml-1" />}
@@ -254,7 +254,7 @@ export default function VerifyOtpPage() {
                   type="button"
                   onClick={handleResend}
                   disabled={!canResend || isResending}
-                  className="text-primary font-bold disabled:text-outline disabled:cursor-not-allowed transition-colors select-none cursor-pointer"
+                  className="inline-flex min-h-11 items-center px-1 align-middle text-primary font-bold disabled:text-outline disabled:cursor-not-allowed transition-colors select-none cursor-pointer"
                 >
                   {isResending ? "Mengirim..." : "Kirim ulang"}
                 </button>
