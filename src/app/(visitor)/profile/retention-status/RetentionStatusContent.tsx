@@ -2,8 +2,9 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 
 import { getUserProfile } from "@/services/auth.service";
 import { getSessionHistory } from "@/services/session.service";
@@ -14,12 +15,13 @@ import { PageLoader } from "@/components/ui/PageLoader";
 
 import type { UserProfile } from "@/types/user.types";
 import type { VisitSession } from "@/types/session.types";
-import type { RetentionStatus, RetentionQuizStatus } from "@/types/quiz.types";
+import type { RetentionStatus, RetentionQuizStatus, RetentionScheduleDetail } from "@/types/quiz.types";
 
 interface QuizDetail {
   type: string;
   status: RetentionQuizStatus;
   scheduleDate: string;
+  scheduledAt: string;
   completionDate?: string;
   completionDateRaw?: string;
   score?: number;
@@ -36,6 +38,9 @@ interface VisitSessionData {
   grade?: string;
   quizzes: QuizDetail[];
 }
+
+const getTargetTime = (schedule: RetentionScheduleDetail) =>
+  Date.parse(schedule.status === "SENT" ? schedule.expiresAt ?? "" : schedule.scheduledAt);
 
 export function RetentionStatusContent() {
   const router = useRouter();
@@ -87,7 +92,8 @@ export function RetentionStatusContent() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    const timer = window.setTimeout(loadData, 0);
+    return () => window.clearTimeout(timer);
   }, [loadData]);
 
   // Find the next upcoming quiz schedule (either SENT or PENDING)
@@ -95,20 +101,13 @@ export function RetentionStatusContent() {
     if (!retention?.schedules || retention.schedules.length === 0) return null;
 
     // Filter schedules that are active (SENT) or future (PENDING)
-    const activeOrFuture = retention.schedules.filter(
-      (s: any) => s.status === "SENT" || s.status === "PENDING"
+    const activeOrFuture = retention.schedules.filter((schedule) =>
+      (schedule.status === "SENT" || schedule.status === "PENDING") && Number.isFinite(getTargetTime(schedule))
     );
 
     if (activeOrFuture.length === 0) return null;
 
-    const getTargetTime = (s: any) => {
-      if (s.status === "SENT") {
-        return new Date(s.sentAt).getTime() + 24 * 60 * 60 * 1000;
-      }
-      return new Date(s.scheduledAt).getTime();
-    };
-
-    activeOrFuture.sort((a: any, b: any) => {
+    activeOrFuture.sort((a, b) => {
       if (a.status === "SENT" && b.status !== "SENT") return -1;
       if (a.status !== "SENT" && b.status === "SENT") return 1;
       return getTargetTime(a) - getTargetTime(b);
@@ -119,25 +118,14 @@ export function RetentionStatusContent() {
 
   const nextQuiz = getNextUpcomingQuiz();
 
-  const getTargetDate = (s: any) => {
-    if (!s) return null;
-    if (s.status === "SENT") {
-      return new Date(new Date(s.sentAt).getTime() + 24 * 60 * 60 * 1000);
-    }
-    return new Date(s.scheduledAt);
-  };
-
-  const targetDate = getTargetDate(nextQuiz);
+  const targetTime = nextQuiz ? getTargetTime(nextQuiz) : null;
 
   // Real-time Countdown Timer effect
   useEffect(() => {
-    if (!targetDate) {
-      setTimeLeft({ days: 0, hours: 0, minutes: 0 });
-      return;
-    }
+    if (targetTime === null) return;
 
     const updateTimer = () => {
-      const difference = targetDate.getTime() - new Date().getTime();
+      const difference = targetTime - Date.now();
       if (difference <= 0) {
         setTimeLeft({ days: 0, hours: 0, minutes: 0 });
       } else {
@@ -149,11 +137,14 @@ export function RetentionStatusContent() {
       }
     };
 
-    updateTimer();
+    const initialTimer = setTimeout(updateTimer, 0);
     const timer = setInterval(updateTimer, 60000); // update every minute
 
-    return () => clearInterval(timer);
-  }, [targetDate]);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(timer);
+    };
+  }, [targetTime]);
 
   if (errorMsg) {
     return (
@@ -222,10 +213,10 @@ export function RetentionStatusContent() {
   const retentionDataList: VisitSessionData[] = sessions.map((session) => {
     // Find matching schedules for this session
     const h7 = retention?.schedules?.find(
-      (s: any) => s.sessionId === session.id && s.quizType === "RETENTION_1W"
+      (s) => s.sessionId === session.id && s.quizType === "RETENTION_1W"
     );
     const h30 = retention?.schedules?.find(
-      (s: any) => s.sessionId === session.id && s.quizType === "RETENTION_1M"
+      (s) => s.sessionId === session.id && s.quizType === "RETENTION_1M"
     );
 
     const quizzes: QuizDetail[] = [];
@@ -236,6 +227,7 @@ export function RetentionStatusContent() {
         type: "H+7",
         status: h7.status,
         scheduleDate: formatDate(h7.scheduledAt),
+        scheduledAt: h7.scheduledAt,
         completionDate: h7.completedAt ? formatDate(h7.completedAt) : undefined,
         completionDateRaw: h7.completedAt || undefined,
         score: h7.score !== null && h7.score !== undefined ? h7.score : undefined,
@@ -251,7 +243,7 @@ export function RetentionStatusContent() {
         type: "H+7",
         status: "PENDING",
         scheduleDate: formatDate(fallbackDate.toISOString()),
-        expiresAt: fallbackDate.toISOString(),
+        scheduledAt: fallbackDate.toISOString(),
       });
     }
 
@@ -261,6 +253,7 @@ export function RetentionStatusContent() {
         type: "H+30",
         status: h30.status,
         scheduleDate: formatDate(h30.scheduledAt),
+        scheduledAt: h30.scheduledAt,
         completionDate: h30.completedAt ? formatDate(h30.completedAt) : undefined,
         completionDateRaw: h30.completedAt || undefined,
         score: h30.score !== null && h30.score !== undefined ? h30.score : undefined,
@@ -276,7 +269,7 @@ export function RetentionStatusContent() {
         type: "H+30",
         status: "PENDING",
         scheduleDate: formatDate(fallbackDate.toISOString()),
-        expiresAt: fallbackDate.toISOString(),
+        scheduledAt: fallbackDate.toISOString(),
       });
     }
 
@@ -463,11 +456,9 @@ export function RetentionStatusContent() {
                             <p className="font-inter text-[12px] italic text-[#0051d5] font-semibold">
                               {quiz.countdown}
                             </p>
-                            {quiz.expiresAt && (
-                              <p className="font-inter text-[10px] text-[#4b5563] mt-1">
-                                Rencana Buka: {formatDateTime(quiz.expiresAt)}
-                              </p>
-                            )}
+                            <p className="font-inter text-[10px] text-[#4b5563] mt-1">
+                              Rencana Buka: {formatDateTime(quiz.scheduledAt)}
+                            </p>
                           </div>
                         )}
 
@@ -520,12 +511,17 @@ export function RetentionStatusContent() {
                       </div>
 
                       {quiz.status === "SENT" && (
-                        <button
-                          onClick={() => router.push(ROUTES.retention(quiz.token || ""))}
-                          className="mt-4 w-full bg-amber-800 hover:bg-amber-900 text-white font-plus-jakarta-sans text-sm font-semibold min-h-11 px-3 py-2 rounded-xl active:scale-[0.98] transition-all cursor-pointer select-none text-center shadow-md shadow-[#f59e0b]/10"
-                        >
-                          Buka Kuis →
-                        </button>
+                        quiz.token ? (
+                          <Link
+                            href={ROUTES.retention(encodeURIComponent(quiz.token))}
+                            aria-label={`Buka Kuis ${quiz.type}`}
+                            className="mt-4 flex w-full items-center justify-center bg-amber-800 hover:bg-amber-900 text-white font-plus-jakarta-sans text-sm font-semibold min-h-11 px-3 py-2 rounded-xl active:scale-[0.98] transition-all text-center shadow-md shadow-[#f59e0b]/10"
+                          >
+                            Buka Kuis <span aria-hidden="true">→</span>
+                          </Link>
+                        ) : (
+                          <p className="mt-4 text-sm text-[#4b5563]">Tautan kuis belum tersedia.</p>
+                        )
                       )}
                     </div>
                   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { MediaImage } from "@/components/ui/MediaImage";
 import { useState, useRef, useEffect } from "react";
 import { Check, Brain, Ruler } from "lucide-react";
 import { MediaBottomSheet } from "./MediaBottomSheet";
@@ -144,7 +145,7 @@ export function InfographicModal({ isOpen, onClose, exhibitName, imageUrl }: Inf
           className="mx-auto aspect-[3/4] w-full max-w-md max-h-[58dvh] bg-neutral-950 rounded-2xl border border-surface-variant overflow-hidden relative select-none pinch-zoom-container touch-none"
         >
           {imageUrl ? (
-            <img
+            <MediaImage fill sizes="(max-width: 640px) 100vw, 640px"
               src={imageUrl}
               alt={`Infografis ${exhibitName}`}
               className="absolute inset-0 w-full h-full object-contain pointer-events-auto"

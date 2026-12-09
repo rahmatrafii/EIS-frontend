@@ -1,6 +1,6 @@
 # SOP-14 — Spesifikasi Halaman Admin App (10 Halaman)
 
-> **Konteks**: Semua halaman admin adalah **Desktop Browser** (min-width 1024px). Layout menggunakan sidebar kiri + area konten kanan. Baca **SOP-15** untuk panduan layout sebelum mengerjakan halaman apapun di sini.
+> **Konteks**. Panel admin memakai sidebar di layar lebar dan navigasi ringkas di ponsel. Tabel lebar bisa digulir di area tabel. Lihat **SOP-15** untuk panduan layout.
 
 ---
 
@@ -10,11 +10,11 @@ Semua halaman admin (kecuali A-01 Login) menggunakan layout berikut:
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│  Topbar (tinggi 64px): Logo | breadcrumb | user info │
+│  Topbar (tinggi 72px): Logo | breadcrumb | user info │
 ├──────────────┬──────────────────────────────────────┤
 │              │                                        │
 │   Sidebar    │         Area Konten Utama              │
-│  (240px)     │         (flex-1, scroll)               │
+│  (260px)     │         (flex-1, scroll)               │
 │              │                                        │
 │  - Dashboard │                                        │
 │  - Analytics │                                        │
@@ -54,7 +54,7 @@ Semua halaman admin (kecuali A-01 Login) menggunakan layout berikut:
 **Flow setelah login sukses:**
 1. Simpan JWT token
 2. Set cookie `eis_auth=1` dan `eis_role=admin`
-3. Redirect ke `/admin/dashboard`
+3. Kembali ke rute admin yang diminta, termasuk query. Buka `/admin/dashboard` jika tujuan asal tidak valid atau tidak ada.
 
 **Validasi:**
 - Jika role bukan `admin` → tolak dengan pesan: *"Akun ini tidak memiliki akses admin"*
@@ -234,7 +234,7 @@ Komponen `VisitorTable.tsx` dengan kolom:
 
 ## A-06 — Daftar Kandang (`/admin/exhibits`)
 
-**API**: `GET /admin/exhibits`
+**API** `GET /admin/exhibits?page=1` memuat satu halaman dan pilihan zona.
 
 **Konten:**
 
@@ -254,7 +254,8 @@ Komponen `ExhibitTable.tsx` (versi full) dengan kolom:
 | Aksi | Edit (→ A-07) \| Nonaktifkan |
 
 **3. Aksi Nonaktifkan:**
-- Klik tombol "Nonaktifkan" → konfirmasi dialog (modal) → `DELETE /admin/exhibits/{id}` (soft delete)
+- Klik tombol "Nonaktifkan" untuk mengonfirmasi soft delete melalui `DELETE /admin/exhibits/{id}`.
+- Hapus permanen tersedia untuk kandang nonaktif tanpa relasi interaksi atau kuis.
 - Setelah nonaktif: baris berubah warna (gray-100) + badge "Nonaktif"
 
 **State**: `exhibits`, `filters`, `isLoading`, `deletingId`
@@ -267,8 +268,9 @@ Komponen `ExhibitTable.tsx` (versi full) dengan kolom:
 
 ## A-07 — Detail & Edit Kandang (`/admin/exhibits/[exhibit_id]`)
 
-**API**:
-- `GET /admin/exhibits` (ambil data exhibit)
+**API**
+- `GET /admin/exhibits/{id}` memuat detail kandang, materi, media, dan statistik.
+- `PUT /admin/exhibits/{id}` memperbarui informasi dan foto utama.
 - `POST /admin/content` (simpan materi teks)
 - `POST /admin/media` (tambah media)
 - `DELETE /admin/exhibits/{id}` (nonaktifkan)
@@ -277,12 +279,7 @@ Komponen `ExhibitTable.tsx` (versi full) dengan kolom:
 
 **Tab 1 — Informasi Kandang:**
 - Field: Nama Kandang, Nama Zona, Deskripsi
-- Tombol **"Simpan Perubahan"** (saat ini hanya display — backend belum ada endpoint update exhibit)
-- **QR Code Display:** komponen `QrCodeDisplay.tsx`
-  - Tampilkan QR Code dari `qr_code_identifier`
-  - Generate QR menggunakan library `qrcode.react`
-  - Tombol **"Unduh QR"** → download sebagai PNG
-  - Instruksi: *"Cetak QR Code ini dan tempel di depan kandang"*
+- Tombol **"Simpan Perubahan"** menyimpan informasi melalui PUT. Tombol menunggu unggah foto selesai.
 
 **Tab 2 — Materi Edukasi:**
 - 3 panel accordion per kategori usia (CHILD / TEEN / ADULT)
@@ -296,12 +293,19 @@ Komponen `ExhibitTable.tsx` (versi full) dengan kolom:
 - Setiap item: thumbnail/icon + judul + jenis media
 - Tombol **"+ Tambah Media"** → buka form `MediaUploader.tsx`:
   - Field: Judul, Jenis Media (AUDIO/VIDEO/IMAGE_INFOGRAPHIC/INTERACTIVE_LAB), Kategori Usia
-  - Field URL: input URL Cloudinary (bukan upload langsung — admin upload ke Cloudinary sendiri dulu, lalu paste URL di sini)
+  - File media bisa diunggah dari panel. Form menampilkan progres dan menangani kegagalan unggah.
   - Tombol **"Simpan"** → `POST /admin/media`
 
-**Tab 4 — Statistik Kandang:**
-- Mini dashboard: total kunjungan, rata-rata durasi, media terpopuler
-- Data dari `GET /analytics/dashboard` dengan filter exhibit_id
+**Tab 4 — Lab Interaktif:**
+- Lihat dan kelola permainan lab untuk kandang melalui `/admin/lab-games`.
+
+**Tab 5 — QR Code:**
+- Tampilkan QR berdasarkan `qr_code_identifier` dengan `qrcode.react`.
+- Tombol **"Unduh QR Code"** menyimpan QR sebagai PNG untuk dicetak.
+
+**Tab 6 — Statistik:**
+- Ringkasan jumlah sesi, durasi rata-rata, dan media terpopuler.
+- Metrik ringkas berasal dari detail kandang. Tren tujuh hari memakai `GET /analytics/exhibits/{id}/trend` dengan kalender WIB.
 
 **State**: `exhibit`, `activeTab`, `isLoadingContent`, `isSavingContent`, `isSavingMedia`
 
@@ -330,8 +334,8 @@ Komponen `ExhibitTable.tsx` (versi full) dengan kolom:
 
 **Flow setelah submit sukses:**
 1. Backend generate `qr_code_identifier` otomatis
-2. Redirect ke `/admin/exhibits/{id}` (halaman detail)
-3. Tampilkan toast: *"Kandang berhasil dibuat! QR Code sudah tersedia di tab Informasi."*
+2. Panel sukses menampilkan QR Code yang bisa diunduh.
+3. Admin dapat kembali ke daftar atau membuat kandang lain.
 
 **State**: `form`, `errors`, `isSubmitting`
 
@@ -343,9 +347,7 @@ Komponen `ExhibitTable.tsx` (versi full) dengan kolom:
 
 ## A-09 — Manajemen Kuis (`/admin/quizzes`)
 
-**API**: Tidak ada endpoint khusus list kuis — data dari `GET /admin/exhibits` yang include kuis
-
-> **Catatan implementasi**: Backend belum memiliki endpoint GET list kuis. Untuk sementara, tampilkan halaman dengan state kosong + tombol "Tambah Kuis Baru". Data kuis bisa diambil via context kandang.
+**API** `GET /admin/quizzes?page=1` mengembalikan ringkasan satu halaman. Pratinjau memuat soal dari `GET /admin/quizzes/{id}`. `DELETE /admin/quizzes/{id}` mengarsipkan kuis dan mempertahankan riwayat pengerjaan.
 
 **Konten:**
 
@@ -367,7 +369,7 @@ Komponen `QuizTable.tsx` dengan kolom:
 | Untuk | Badge usia: CHILD / TEEN / ADULT |
 | Scope | GLOBAL atau nama kandang |
 | Jumlah Soal | Angka |
-| Aksi | Edit (→ A-10) |
+| Aksi | Lihat Soal, Edit (→ A-10), Arsipkan |
 
 **State**: `quizzes`, `filters`, `isLoading`
 
@@ -375,7 +377,7 @@ Komponen `QuizTable.tsx` dengan kolom:
 
 ## A-10 — Tambah / Edit Kuis (`/admin/quizzes/[quiz_id]`)
 
-**API**: `POST /admin/quizzes` (create) — update belum tersedia di backend
+**API** `POST /admin/quizzes` membuat kuis dan `PUT /admin/quizzes/{id}` menyimpan perubahan. Edit judul mempertahankan versi soal. Perubahan struktur menerbitkan versi baru dan mengarsipkan versi lama.
 
 **Konten:**
 
@@ -388,7 +390,7 @@ Komponen `QuizForm.tsx`:
 | Jenis Kuis | select | PRE_ZOO / POST_ZOO / RETENTION_1W / RETENTION_1M |
 | Kategori Usia | select | CHILD / TEEN / ADULT |
 | Scope | radio | GLOBAL / EXHIBIT |
-| Kandang (jika EXHIBIT) | select | Dropdown daftar kandang aktif |
+| Kandang (jika EXHIBIT) | select | Daftar kandang aktif dan kandang nonaktif yang sudah terkait dengan kuis |
 
 **2. Builder Soal:**
 Komponen `QuestionBuilder.tsx`:
@@ -397,14 +399,12 @@ Komponen `QuestionBuilder.tsx`:
   - Textarea: teks pertanyaan
   - 4 input: Opsi A, B, C, D
   - Radio: Jawaban benar (A/B/C/D)
-  - Bobot poin (default 10)
+  - Soal baru berbobot 10 poin.
   - Tombol 🗑️ hapus soal
-- Soal bisa di-reorder dengan drag (opsional, bisa tanpa drag dulu)
 - Minimal 1 soal wajib ada
 
 **3. Tombol Aksi:**
-- **"Simpan Kuis"** → `POST /admin/quizzes` → redirect ke `/admin/quizzes`
-- **"Pratinjau"** → buka modal preview tampilan kuis seperti di visitor app
+- **"Simpan Kuis"** memakai POST saat membuat kuis dan PUT saat mengedit. Setelah berhasil, pilih **"Lihat Daftar Kuis"** untuk kembali ke daftar.
 - **"Batal"** → kembali ke `/admin/quizzes`
 
 **State**: `quizForm`, `questions: QuestionDraft[]`, `errors`, `isSubmitting`
@@ -429,6 +429,6 @@ interface QuestionDraft {
 - Jika scope EXHIBIT, kandang wajib dipilih
 
 **Catatan:**
-- `quiz_id` = `new` untuk mode create
-- Mode edit: tampilkan data soal yang sudah ada (saat ini backend belum support UPDATE, jadi mode edit disabled — tampilkan toast: *"Kuis tidak bisa diedit setelah dibuat. Buat kuis baru jika diperlukan."*)
+- `quiz_id` = `new` membuka form tambah.
+- ID kuis memuat data dan soal yang sudah ada. Editor menyediakan **"Coba lagi"** saat terjadi gangguan sementara dan tautan kembali ke daftar jika kuis tidak ditemukan.
 - Komponen `QuestionBuilder` harus support minimal 20 soal tanpa performa terganggu

@@ -9,6 +9,7 @@ import { validateEmail, validateOtpCode } from "@/lib/validators";
 import { OtpInput } from "@/components/auth/OtpInput";
 import { OtpCountdown } from "@/components/auth/OtpCountdown";
 import { ROUTES } from "@/constants/routes";
+import { adminReturnPath } from "@/lib/adminRedirect";
 import { Spinner } from "@/components/ui/Spinner";
 
 export default function AdminLoginPage() {
@@ -89,6 +90,9 @@ export default function AdminLoginPage() {
           ? "Akun ini tidak memiliki akses admin"
           : (result.error?.message || "Kode OTP salah.");
         setOtpError(errorMessage);
+        if (result.error && "code" in result.error && result.error.code === "OTP_ATTEMPTS_LIMIT") {
+          setCanResend(true);
+        }
         setShakeTrigger(true);
         setIsLoading(false);
         setTimeout(() => setShakeTrigger(false), 500);
@@ -100,9 +104,8 @@ export default function AdminLoginPage() {
       setStep("success");
 
       // Redirect to dashboard after success screen shows
-      setTimeout(() => {
-        router.push(ROUTES.admin.dashboard);
-      }, 1500);
+      const destination = new URLSearchParams(window.location.search).get("redirect");
+      router.replace(adminReturnPath(destination) ?? ROUTES.admin.dashboard);
     } catch {
       setOtpError("Terjadi kesalahan sistem. Silakan coba lagi.");
       toast.error("Terjadi kesalahan sistem saat verifikasi.");

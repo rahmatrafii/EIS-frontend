@@ -3,10 +3,9 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, RefreshCw, AlertTriangle } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
-import { useSession } from "@/hooks/useSession";
 import { getUserProfile } from "@/services/auth.service";
 import { getSessionHistory, startSession } from "@/services/session.service";
 import { getSessionAnalytics } from "@/services/analytics.service";
@@ -21,12 +20,11 @@ import { useToast } from "@/stores/ToastContext";
 
 import type { UserProfile } from "@/types/user.types";
 import type { VisitSession } from "@/types/session.types";
-import type { SessionAnalytics, VisitedExhibitDetail } from "@/types/analytics.types";
+import type { SessionAnalytics } from "@/types/analytics.types";
 import type { RetentionStatus } from "@/types/quiz.types";
 
 export function HomeContent() {
   const router = useRouter();
-  const { initializeSession, isLoading: isSessionLoading, error: sessionError } = useSession();
 
   // State bindings for fetched data
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -45,11 +43,7 @@ export function HomeContent() {
     setIsLoadingData(true);
     setErrorMsg(null);
 
-    // 1. Initialize visitor session (do not auto-create)
-    const sessionId = await initializeSession({ createIfMissing: false });
-
     try {
-      // 2. Fetch profiles, history, and retention in parallel
       const [profileRes, historyRes, retentionRes] = await Promise.all([
         getUserProfile(),
         getSessionHistory(),
@@ -61,7 +55,11 @@ export function HomeContent() {
         setProfile(profileRes.data);
       } else {
         setErrorMsg(profileRes.error.message || "Gagal memuat profil pengguna.");
-        setIsLoadingData(false);
+        return;
+      }
+
+      if (!historyRes.success) {
+        setErrorMsg(historyRes.error.message || "Gagal memuat riwayat kunjungan.");
         return;
       }
 
@@ -71,38 +69,29 @@ export function HomeContent() {
       }
 
       // Identify the session to display (active, or most recent completed)
-      let displaySession: VisitSession | null = null;
-      let displaySessionId = sessionId;
-
-      if (historyRes.success && historyRes.data.length > 0) {
-        const activeSes = historyRes.data.find((s) => !s.isCompleted);
-        if (activeSes) {
-          displaySession = activeSes;
-          displaySessionId = activeSes.id;
-        } else {
-          const sortedHistory = [...historyRes.data].sort((a, b) => b.id - a.id);
-          displaySession = sortedHistory[0];
-          displaySessionId = sortedHistory[0].id;
-        }
-        setActiveSession(displaySession);
+      const ongoingSession = historyRes.data.find((session) => !session.isCompleted);
+      const displaySession = ongoingSession ?? historyRes.data.toSorted((a, b) => b.id - a.id)[0] ?? null;
+      setActiveSession(displaySession);
+      if (ongoingSession) {
+        saveActiveSessionId(String(ongoingSession.id));
+      } else {
+        clearActiveSessionId();
       }
 
-      // Fetch analytics for display session
-      if (displaySessionId) {
-        const analyticsRes = await getSessionAnalytics(displaySessionId);
-        if (analyticsRes.success) {
-          setAnalytics(analyticsRes.data);
-        }
+      if (displaySession) {
+        const analyticsRes = await getSessionAnalytics(displaySession.id);
+        setAnalytics(analyticsRes.success ? analyticsRes.data : null);
       } else {
         setAnalytics(null);
       }
 
     } catch (err) {
       console.error("Dashboard error:", err);
+      setErrorMsg("Gagal memuat dashboard.");
     } finally {
       setIsLoadingData(false);
     }
-  }, [initializeSession]);
+  }, []);
 
   const handleStartNewVisit = async () => {
     setIsStartingNewVisit(true);
@@ -145,7 +134,31 @@ export function HomeContent() {
 
   const visitedExhibitsList = analytics?.visitedExhibits || [];
 
-  const preTestScore = analytics?.preTestScore !== undefined ? analytics.preTestScore : 60;
+  const preTestScore = activeSession?.preScore ?? analytics?.preTestScore ?? null;
+  const canScan = hasActiveVisit && preTestScore !== null;
+  const visitAction = canScan
+    ? {
+        icon: "qr_code_scanner",
+        title: "Scan QR Kandang",
+        description: "Scan kode QR di depan kandang untuk membuka fakta satwa, kuis, dan permainan.",
+        label: "Buka Kamera",
+        onClick: () => router.push(ROUTES.scan),
+      }
+    : hasActiveVisit
+      ? {
+          icon: "quiz",
+          title: "Kuis Awal",
+          description: "Kuis awal belum dikerjakan. Selesaikan untuk membuka pemindai QR.",
+          label: "Lanjutkan Kuis Awal",
+          onClick: () => router.push(ROUTES.quiz.preZoo),
+        }
+      : {
+          icon: "explore",
+          title: "Kunjungan Baru",
+          description: "Kerjakan kuis awal untuk memulai kunjungan barumu.",
+          label: isStartingNewVisit ? "Menyiapkan Sesi..." : "Mulai Kunjungan Baru",
+          onClick: handleStartNewVisit,
+        };
 
   // Retention status calculation H+7 / H+30
   const retentionH7Status: RetentionStatusType = retention?.h7?.status 
@@ -166,16 +179,16 @@ export function HomeContent() {
     });
   };
 
-  const h7DateFormatted = retention?.h7?.expiresAt
-    ? new Date(retention.h7.expiresAt).toLocaleDateString("id-ID", {
+  const h7DateFormatted = retention?.h7?.scheduledAt
+    ? new Date(retention.h7.scheduledAt).toLocaleDateString("id-ID", {
         day: "numeric",
         month: "short",
         year: "numeric",
       })
     : getFallbackDateStr(7);
 
-  const h30DateFormatted = retention?.h30?.expiresAt
-    ? new Date(retention.h30.expiresAt).toLocaleDateString("id-ID", {
+  const h30DateFormatted = retention?.h30?.scheduledAt
+    ? new Date(retention.h30.scheduledAt).toLocaleDateString("id-ID", {
         day: "numeric",
         month: "short",
         year: "numeric",
@@ -183,8 +196,7 @@ export function HomeContent() {
     : getFallbackDateStr(30);
 
   // Main page error boundary
-  const activeError = sessionError || errorMsg;
-  if (activeError) {
+  if (errorMsg) {
     return (
       <div className="flex-1 flex flex-col justify-center items-center bg-background p-6 text-center min-h-[600px]">
         <div className="p-4 bg-error-container/40 rounded-full mb-4">
@@ -193,8 +205,8 @@ export function HomeContent() {
         <h3 className="font-plus-jakarta-sans text-[18px] font-bold text-on-surface mb-2">
           Gagal Memuat Dashboard
         </h3>
-        <p className="font-inter text-sm text-on-surface-variant mb-6 max-w-[280px]">
-          {activeError}
+        <p role="alert" className="font-inter text-sm text-on-surface-variant mb-6 max-w-[280px]">
+          {errorMsg}
         </p>
         <button
           onClick={loadDashboardData}
@@ -207,7 +219,7 @@ export function HomeContent() {
   }
 
   // Dashboard Loader Skeleton
-  if (isSessionLoading || isLoadingData) {
+  if (isLoadingData) {
     return <PageLoader text="Menyiapkan petualanganmu..." minHeight="min-h-[600px]" />;
   }
 
@@ -268,7 +280,7 @@ export function HomeContent() {
               />
             )}
 
-            {hasActiveVisit && (
+            {canScan && (
               <div className="mt-3 fade-in-up" style={{ animationDelay: "0.35s" }}>
                 <button
                   onClick={() => setShowEndConfirm(true)}
@@ -289,26 +301,24 @@ export function HomeContent() {
             <div className="grid justify-items-center gap-3 text-center @min-[25rem]:grid-cols-[auto_minmax(0,1fr)] @min-[25rem]:justify-items-start @min-[25rem]:gap-x-4 @min-[25rem]:text-left">
               <div aria-hidden="true" className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary @min-[25rem]:row-span-2">
                 <span className="material-symbols-outlined text-3xl">
-                  {hasActiveVisit ? "qr_code_scanner" : "explore"}
+                  {visitAction.icon}
                 </span>
               </div>
               <div className="min-w-0">
                 <h2 className="text-balance font-plus-jakarta-sans text-xl font-extrabold text-on-surface">
-                  {hasActiveVisit ? "Scan QR Kandang" : "Kunjungan Baru"}
+                  {visitAction.title}
                 </h2>
                 <p className="mt-1.5 text-pretty text-sm leading-relaxed text-on-surface-variant">
-                  {hasActiveVisit
-                    ? "Scan kode QR di depan kandang untuk membuka fakta satwa, kuis, dan permainan."
-                    : "Kerjakan kuis awal untuk memulai kunjungan barumu."}
+                  {visitAction.description}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={hasActiveVisit ? () => router.push(ROUTES.scan) : handleStartNewVisit}
+                onClick={visitAction.onClick}
                 disabled={!hasActiveVisit && isStartingNewVisit}
                 className="group mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-center font-plus-jakarta-sans text-sm font-bold text-on-primary shadow-sm transition-colors hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 sm:max-w-64 @min-[25rem]:col-start-2 @min-[25rem]:w-fit"
               >
-                <span>{hasActiveVisit ? "Buka Kamera" : isStartingNewVisit ? "Menyiapkan Sesi..." : "Mulai Kunjungan Baru"}</span>
+                <span>{visitAction.label}</span>
                 <span aria-hidden="true" className="material-symbols-outlined shrink-0 text-sm transition-transform group-hover:translate-x-1">
                   {hasActiveVisit ? "arrow_forward" : "play_arrow"}
                 </span>
@@ -332,7 +342,7 @@ export function HomeContent() {
                     pets
                   </span>
                   <p className="font-inter text-xs text-on-surface-variant leading-relaxed max-w-[200px]">
-                    Belum ada kandang dikunjungi. Ayo scan QR pertamamu!
+                    Belum ada kandang dikunjungi.{canScan ? " Ayo scan QR pertamamu!" : ""}
                   </p>
                 </div>
               ) : (
@@ -368,38 +378,40 @@ export function HomeContent() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
-          {/* Skor Pre-Test */}
-          <section className="fade-in-up" style={{ animationDelay: "0.6s" }}>
-            <div className="bg-gradient-to-br from-white to-surface-container-lowest border border-outline-variant/15 rounded-[2.5rem] p-7 relative overflow-hidden shadow-sm">
-              <div className="relative z-10">
-                <h3 className="font-plus-jakarta-sans text-primary text-[10px] font-extrabold tracking-widest uppercase mb-4">
-                  Hasil Asesmen Awal
-                </h3>
-                <div className="flex items-end gap-1.5 mb-3.5">
-                  <span className="font-plus-jakarta-sans text-[52px] font-black text-primary leading-none tracking-tighter">
-                    {preTestScore}
-                  </span>
-                  <span className="text-sm text-on-surface-variant/75 pb-1 font-bold">/ 100</span>
+          {preTestScore !== null && (
+            <section className="fade-in-up" style={{ animationDelay: "0.6s" }}>
+              <div className="bg-gradient-to-br from-white to-surface-container-lowest border border-outline-variant/15 rounded-[2.5rem] p-7 relative overflow-hidden shadow-sm">
+                <div className="relative z-10">
+                  <h3 className="font-plus-jakarta-sans text-primary text-[10px] font-extrabold tracking-widest uppercase mb-4">
+                    Hasil Asesmen Awal
+                  </h3>
+                  <div className="flex items-end gap-1.5 mb-3.5">
+                    <span className="font-plus-jakarta-sans text-[52px] font-black text-primary leading-none tracking-tighter">
+                      {preTestScore}
+                    </span>
+                    <span className="text-sm text-on-surface-variant/75 pb-1 font-bold">/ 100</span>
+                  </div>
+                  <div className="w-full bg-surface-container-high rounded-full h-3.5 overflow-hidden mb-3.5 border border-outline-variant/5 p-0.5">
+                    <div
+                      className="bg-gradient-to-r from-primary via-[#4ade80] to-primary h-full rounded-full transition-all duration-1000 ease-out"
+                      style={{ width: `${preTestScore}%` }}
+                    ></div>
+                  </div>
+                  <p className="text-xs text-on-surface-variant/90 leading-relaxed font-inter">
+                    Skor pengetahuanmu sebelum memulai petualangan. Selesaikan kuis akhir untuk melihat kenaikan skormu!
+                  </p>
                 </div>
-                <div className="w-full bg-surface-container-high rounded-full h-3.5 overflow-hidden mb-3.5 border border-outline-variant/5 p-0.5">
-                  <div
-                    className="bg-gradient-to-r from-primary via-[#4ade80] to-primary h-full rounded-full transition-all duration-1000 ease-out"
-                    style={{ width: `${preTestScore}%` }}
-                  ></div>
-                </div>
-                <p className="text-xs text-on-surface-variant/90 leading-relaxed font-inter">
-                  Skor pengetahuanmu sebelum memulai petualangan. Selesaikan kuis akhir untuk melihat kenaikan skormu!
-                </p>
+                {/* Decorative school emblem */}
+                <span
+                  aria-hidden="true"
+                  className="material-symbols-outlined absolute -right-6 -bottom-6 text-[120px] text-primary/[0.04] select-none font-variation-fill"
+                  style={{ fontVariationSettings: "'FILL' 1" }}
+                >
+                  school
+                </span>
               </div>
-              {/* Decorative school emblem */}
-              <span
-                className="material-symbols-outlined absolute -right-6 -bottom-6 text-[120px] text-primary/[0.04] select-none font-variation-fill"
-                style={{ fontVariationSettings: "'FILL' 1" }}
-              >
-                school
-              </span>
-            </div>
-          </section>
+            </section>
+          )}
 
           {/* Status Kuis Retensi */}
           <section className="fade-in-up" style={{ animationDelay: "0.7s" }}>

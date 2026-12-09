@@ -50,7 +50,7 @@ export function useSession() {
       return null;
     }
 
-    let result = await startSessionApi();
+    const result = await startSessionApi();
 
     // Jika terjadi SESSION_ALREADY_ACTIVE (misal akibat race condition / double-mount di React 18 dev mode),
     // lakukan fallback recovery dari riwayat sesi di database.

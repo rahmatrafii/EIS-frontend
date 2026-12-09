@@ -1,7 +1,10 @@
 import { apiRequest } from "./api";
 import { API } from "@/constants/api-endpoints";
-import type { Quiz, QuizSubmitPayload, QuizAttemptResult, QuizResultComparison, RetentionStatus } from "@/types/quiz.types";
+import type { Quiz, QuizSubmitPayload, QuizAttemptResult, QuizResultComparison, RetentionScheduleDetail, RetentionStatus, QuizAttemptAnswer } from "@/types/quiz.types";
 import type { ApiResult } from "@/types/api.types";
+
+type RetentionScheduleResponse = Pick<RetentionScheduleDetail, "id" | "sessionId" | "quizType" | "status" | "scheduledAt">
+  & Partial<Pick<RetentionScheduleDetail, "sentAt" | "completedAt" | "token" | "score">>;
 
 export async function fetchQuiz(
   type: string,
@@ -37,67 +40,33 @@ export async function getQuizResult(
 }
 
 export async function getRetentionStatus(): Promise<ApiResult<RetentionStatus>> {
-  // GET /quizzes/retention-status
-  const res = await apiRequest<any[]>(API.quizzes.retentionStatus);
+  const res = await apiRequest<RetentionScheduleResponse[]>(API.quizzes.retentionStatus);
   if (!res.success) {
     return res;
   }
 
-  const schedules = res.data || [];
-
-  // Find schedules by their quiz types (latest first)
-  const h7Schedule = [...schedules].reverse().find((s: any) => s.quizType === "RETENTION_1W");
-  const h30Schedule = [...schedules].reverse().find((s: any) => s.quizType === "RETENTION_1M");
-
-  const mapScheduleDetail = (
-    schedule: any,
-    fallbackStatus: "PENDING" | "LOCKED",
-    fallbackOffsetDays: number
-  ) => {
-    if (!schedule) {
-      const fallbackDate = new Date();
-      fallbackDate.setDate(fallbackDate.getDate() + fallbackOffsetDays);
-      return {
-        status: fallbackStatus,
-        sentAt: null,
-        completedAt: null,
-        expiresAt: fallbackDate.toISOString(),
-        token: null,
-        score: null,
-      };
-    }
-
+  const schedules = (res.data ?? []).map((schedule): RetentionScheduleDetail => {
+    const sentTime = schedule.sentAt ? Date.parse(schedule.sentAt) : NaN;
     return {
-      status: schedule.status,
-      sentAt: schedule.sentAt || null,
-      completedAt: schedule.status === "COMPLETED" ? (schedule.sentAt || new Date().toISOString()) : null,
-      expiresAt: schedule.scheduledAt,
-      token: schedule.token || null,
-      score: schedule.score !== undefined && schedule.score !== null ? schedule.score : null,
+      ...schedule,
+      sentAt: schedule.sentAt ?? null,
+      completedAt: schedule.completedAt ?? null,
+      expiresAt: Number.isFinite(sentTime) ? new Date(sentTime + 24 * 60 * 60 * 1000).toISOString() : null,
+      token: schedule.token?.trim() || null,
+      score: schedule.score ?? null,
     };
-  };
-
-  const mappedStatus: RetentionStatus = {
-    h7: mapScheduleDetail(h7Schedule, "PENDING", 7),
-    h30: mapScheduleDetail(h30Schedule, "LOCKED", 30),
-    schedules: schedules.map((s: any) => ({
-      id: s.id,
-      userId: s.userId,
-      sessionId: s.sessionId,
-      quizType: s.quizType,
-      status: s.status,
-      sentAt: s.sentAt || null,
-      completedAt: s.status === "COMPLETED" ? (s.completedAt || s.sentAt || new Date().toISOString()) : null,
-      scheduledAt: s.scheduledAt,
-      expiresAt: s.status === "SENT" ? new Date(new Date(s.sentAt).getTime() + 24 * 60 * 60 * 1000).toISOString() : s.scheduledAt,
-      token: s.token || null,
-      score: s.score !== undefined && s.score !== null ? s.score : null,
-    })),
-  };
+  });
+  const newestFirst = [...schedules].sort((a, b) =>
+    Date.parse(b.scheduledAt) - Date.parse(a.scheduledAt) || b.id - a.id
+  );
 
   return {
     success: true,
-    data: mappedStatus,
+    data: {
+      h7: newestFirst.find((schedule) => schedule.quizType === "RETENTION_1W") ?? null,
+      h30: newestFirst.find((schedule) => schedule.quizType === "RETENTION_1M") ?? null,
+      schedules,
+    },
   };
 }
 
@@ -106,12 +75,17 @@ export async function fetchRetentionQuiz(token: string): Promise<ApiResult<Quiz>
   return apiRequest<Quiz>(API.retention.quiz(token), { isPublic: true });
 }
 
+interface RetentionSubmitResponse {
+  attempt: Pick<QuizAttemptResult, "correctAnswers" | "totalQuestions" | "finalScore">;
+  answers: (QuizAttemptAnswer & { correctOption: string })[];
+}
+
 export async function submitRetentionQuiz(
   token: string,
   answers: { questionId: number; chosenOption: string }[]
-): Promise<ApiResult<any>> {
+): Promise<ApiResult<RetentionSubmitResponse>> {
   // POST /retention/submit/{token}
-  return apiRequest<any>(API.retention.submit(token), {
+  return apiRequest<RetentionSubmitResponse>(API.retention.submit(token), {
     method: "POST",
     body: { answers },
     isPublic: true,

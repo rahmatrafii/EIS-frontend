@@ -3,35 +3,31 @@
 import { cn } from "@/lib/cn";
 import { recordInteraction } from "@/services/track.service";
 
+const mediaTypeMap = {
+  audio: "AUDIO",
+  video: "VIDEO",
+  infographic: "IMAGE_INFOGRAPHIC",
+  lab: "INTERACTIVE_LAB",
+} as const;
+
+type ExhibitMedia = keyof typeof mediaTypeMap;
+
 interface MediaGridProps {
-  exhibitId: string;
-  interactionId: number;
-  onMediaClick: (type: "audio" | "video" | "infographic" | "lab") => void;
+  interactionId: number | null;
+  onMediaClick: (type: ExhibitMedia) => void;
   className?: string;
 }
 
-export function MediaGrid({ exhibitId, interactionId, onMediaClick, className }: MediaGridProps) {
-  async function handleMediaClick(type: "audio" | "video" | "infographic" | "lab") {
-    // Determine the mapped mediaType expected by backend
-    const mediaTypeMap: Record<string, "AUDIO" | "VIDEO" | "IMAGE_INFOGRAPHIC" | "INTERACTIVE_LAB"> = {
-      audio: "AUDIO",
-      video: "VIDEO",
-      infographic: "IMAGE_INFOGRAPHIC",
-      lab: "INTERACTIVE_LAB",
-    };
-
-    // Fire interaction log to backend (safely in background, do not block transition)
-    try {
-      await recordInteraction({
-        interactionId,
-        mediaType: mediaTypeMap[type],
-      });
-    } catch (err) {
-      console.error("Gagal mencatat interaksi:", err);
-    }
-
-    // Call the parent callback to display the inline media player modal
+export function MediaGrid({ interactionId, onMediaClick, className }: MediaGridProps) {
+  function handleMediaClick(type: ExhibitMedia) {
     onMediaClick(type);
+    if (!interactionId) return;
+
+    void recordInteraction({ interactionId, mediaType: mediaTypeMap[type] })
+      .then((result) => {
+        if (!result.success) console.warn("Gagal mencatat interaksi:", result.error.message);
+      })
+      .catch((error) => console.warn("Gagal mencatat interaksi:", error));
   }
 
   return (

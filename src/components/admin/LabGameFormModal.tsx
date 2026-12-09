@@ -1,7 +1,8 @@
 // src/components/admin/LabGameFormModal.tsx
 "use client";
 
-import { useState, useEffect } from "react";
+import { MediaImage } from "@/components/ui/MediaImage";
+import { useState, useEffect, useId } from "react";
 import { uploadToCloudinary } from "@/services/cloudinary.service";
 import type {
   AdminLabGame,
@@ -10,20 +11,19 @@ import type {
   PictureChoiceConfig,
 } from "@/types/admin.types";
 import type { AgeCategory } from "@/types/exhibit.types";
+import { ModalDialog } from "@/components/ui/ModalDialog";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { cn } from "@/lib/cn";
 
 interface LabGameFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   game: AdminLabGame | null;
-  exhibitId: number;
   onCreate: (payload: {
     ageCategory: AgeCategory;
     gameType: "DRAG_DROP" | "MATCHING" | "PICTURE_CHOICE";
     title: string;
-    gameConfig: any;
+    gameConfig: AdminLabGame["gameConfig"];
   }) => Promise<boolean>;
   onUpdate: (
     gameId: number,
@@ -31,7 +31,7 @@ interface LabGameFormModalProps {
       ageCategory?: AgeCategory;
       gameType?: "DRAG_DROP" | "MATCHING" | "PICTURE_CHOICE";
       title?: string;
-      gameConfig?: any;
+      gameConfig?: AdminLabGame["gameConfig"];
     }
   ) => Promise<boolean>;
 }
@@ -55,8 +55,8 @@ function ImageFieldUploader({ value, onChange, label }: ImageFieldUploaderProps)
     try {
       const url = await uploadToCloudinary(file, "IMAGE_INFOGRAPHIC", (p) => setProgress(p));
       onChange(url);
-    } catch (err: any) {
-      alert(err?.message || "Gagal mengunggah gambar");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal mengunggah gambar");
     } finally {
       setUploading(false);
     }
@@ -67,7 +67,7 @@ function ImageFieldUploader({ value, onChange, label }: ImageFieldUploaderProps)
       <span className="text-xs font-semibold text-on-surface-variant ml-1">{label}</span>
       {value ? (
         <div className="relative group w-32 h-32 rounded-2xl overflow-hidden border border-outline-variant/30 shadow-sm shrink-0">
-          <img src={value} alt="Preview" className="w-full h-full object-cover" />
+          <MediaImage fill sizes="128px" src={value} alt="Preview" className="w-full h-full object-cover" />
           <button
             type="button"
             onClick={() => onChange("")}
@@ -101,7 +101,6 @@ export default function LabGameFormModal({
   isOpen,
   onClose,
   game,
-  exhibitId,
   onCreate,
   onUpdate,
 }: LabGameFormModalProps) {
@@ -130,14 +129,15 @@ export default function LabGameFormModal({
 
   // Sync / Reset on Open
   useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) return;
+    const timer = window.setTimeout(() => {
       setValidationError(null);
       if (game) {
         setTitle(game.title);
         setAgeCategory(game.ageCategory);
         setGameType(game.gameType);
         if (game.gameType === "DRAG_DROP") {
-          const config = game.gameConfig as any;
+          const config = game.gameConfig as DragDropConfig;
           setDragDropConfig({
             target: {
               label: config?.target?.label || "",
@@ -169,9 +169,11 @@ export default function LabGameFormModal({
           ],
         });
       }
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [game, isOpen]);
 
+  const titleId = useId();
   if (!isOpen) return null;
 
   // ─── Drag Drop Helpers ──────────────────────────────────────────
@@ -314,14 +316,8 @@ export default function LabGameFormModal({
     setValidationError(null);
     setIsSubmitting(true);
 
-    let gameConfig: any = {};
-    if (gameType === "DRAG_DROP") {
-      gameConfig = dragDropConfig;
-    } else if (gameType === "MATCHING") {
-      gameConfig = matchingConfig;
-    } else if (gameType === "PICTURE_CHOICE") {
-      gameConfig = pictureChoiceConfig;
-    }
+    const gameConfig = gameType === "DRAG_DROP" ? dragDropConfig
+      : gameType === "MATCHING" ? matchingConfig : pictureChoiceConfig;
 
     const payload = {
       title: title.trim(),
@@ -344,12 +340,9 @@ export default function LabGameFormModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto"
-      style={{ backgroundColor: "rgba(25,28,29,0.4)", backdropFilter: "blur(4px)" }}
-    >
+    <ModalDialog isOpen={isOpen} onClose={onClose} labelledBy={titleId} isBusy={isSubmitting} className="max-w-2xl">
       <div
-        className="w-full max-w-2xl overflow-hidden rounded-3xl flex flex-col max-h-[90vh]"
+        className="w-full max-w-2xl overflow-hidden rounded-3xl flex flex-col max-h-[90dvh]"
         style={{
           backgroundColor: "var(--color-surface-container-lowest)",
           boxShadow: "0px 12px 40px rgba(0,0,0,0.12)",
@@ -358,11 +351,14 @@ export default function LabGameFormModal({
       >
         {/* Header */}
         <div className="px-6 py-5 flex items-center justify-between border-b border-outline-variant/30 bg-surface-container-low">
-          <h3 className="text-headline-sm font-bold text-on-surface flex items-center gap-2">
+          <h3 id={titleId} className="text-headline-sm font-bold text-on-surface flex items-center gap-2">
             <span className="material-symbols-outlined text-[24px] text-primary">science</span>
             {game ? "Edit Game Lab" : "Tambah Game Lab Baru"}
           </h3>
           <button
+            type="button"
+            aria-label="Tutup form game lab"
+            disabled={isSubmitting}
             onClick={onClose}
             className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container-high transition-colors cursor-pointer text-on-surface-variant"
           >
@@ -398,7 +394,7 @@ export default function LabGameFormModal({
               <div className="relative">
                 <select
                   value={ageCategory}
-                  onChange={(e) => setAgeCategory(e.target.value as any)}
+                  onChange={(e) => setAgeCategory(e.target.value as AgeCategory)}
                   disabled={isSubmitting}
                   className="w-full px-4 py-3 rounded-xl border border-outline-variant bg-surface-container-lowest text-on-surface outline-none appearance-none cursor-pointer"
                 >
@@ -420,7 +416,7 @@ export default function LabGameFormModal({
               <div className="relative">
                 <select
                   value={gameType}
-                  onChange={(e) => setGameType(e.target.value as any)}
+                  onChange={(e) => setGameType(e.target.value as AdminLabGame["gameType"])}
                   disabled={isSubmitting || !!game} // Tipe game tidak boleh diubah saat edit
                   className="w-full px-4 py-3 rounded-xl border border-outline-variant bg-surface-container-lowest text-on-surface outline-none appearance-none cursor-pointer disabled:bg-surface-container-low disabled:cursor-not-allowed"
                 >
@@ -720,6 +716,6 @@ export default function LabGameFormModal({
           </Button>
         </div>
       </div>
-    </div>
+    </ModalDialog>
   );
 }

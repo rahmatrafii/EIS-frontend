@@ -1,34 +1,18 @@
 // src/components/layout/admin/Topbar.tsx
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { removeToken } from "@/lib/token";
-import { getUserProfile } from "@/services/auth.service";
 import { useToast } from "@/stores/ToastContext";
 import { ROUTES } from "@/constants/routes";
 import type { UserProfile } from "@/types/user.types";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 
-export default function Topbar() {
+export default function Topbar({ adminUser }: { adminUser: UserProfile }) {
   const router = useRouter();
   const { toast } = useToast();
-  const [adminUser, setAdminUser] = useState<UserProfile | null>(null);
   const [isConfirmLogoutOpen, setIsConfirmLogoutOpen] = useState(false);
-
-  useEffect(() => {
-    async function loadProfile() {
-      try {
-        const result = await getUserProfile();
-        if (result.success) {
-          setAdminUser(result.data);
-        }
-      } catch {
-        // silently fail — topbar still renders
-      }
-    }
-    loadProfile();
-  }, []);
 
   const handleLogout = () => {
     removeToken();
@@ -40,7 +24,7 @@ export default function Topbar() {
 
   return (
     <header
-      className="sticky top-0 w-full z-45 flex h-[72px] justify-between items-center px-6 py-0 transition-all duration-300"
+      className="sticky top-0 w-full z-45 flex h-[72px] justify-between items-center gap-2 px-3 sm:px-6 py-0 transition-all duration-300"
       style={{
         backgroundColor: "var(--color-surface-container-lowest)",
         borderBottom: "1px solid rgba(189,201,193,0.15)",
@@ -48,20 +32,20 @@ export default function Topbar() {
       }}
     >
       {/* Left: Breadcrumbs Page Indicator */}
-      <div className="flex items-center gap-2 text-on-surface-variant/75">
-        <span className="font-label-sm text-[11px] uppercase tracking-wider font-semibold select-none">
+      <div className="flex min-w-0 items-center gap-1 text-on-surface-variant/75 sm:gap-2">
+        <span className="font-label-sm text-[11px] hidden uppercase tracking-wider font-semibold select-none sm:inline">
           ZooLogix
         </span>
-        <span className="material-symbols-outlined text-[14px] select-none">
+        <span className="material-symbols-outlined hidden text-[14px] select-none sm:inline">
           chevron_right
         </span>
-        <span className="font-label-sm text-[12px] font-bold text-primary select-none">
+        <span className="font-label-sm truncate text-[12px] font-bold text-primary select-none">
           Overview
         </span>
       </div>
 
       {/* Right: Profile & Actions */}
-      <div className="flex items-center gap-4">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-4">
         {/* Profile Section */}
         <div className="flex items-center gap-3">
           <div className="flex flex-col items-end hidden sm:flex">

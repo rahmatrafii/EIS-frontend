@@ -84,17 +84,24 @@ export function useAdminAuth() {
     removeToken();
     clearAuthCookies();
     setAdminUser(null);
-    router.replace(ROUTES.admin.login);
+    const { pathname, search } = window.location;
+    router.replace(pathname === ROUTES.admin.login ? ROUTES.admin.login :
+      `${ROUTES.admin.login}?redirect=${encodeURIComponent(pathname + search)}`);
   }, [router]);
 
   // 4. Validate current auth token and load profile
   const checkAuth = useCallback(async () => {
     await Promise.resolve(); // force async execution to prevent synchronous state updates in useEffect
+    setError(null);
     const token = getToken();
     if (!token) {
       clearAuthCookies();
       setAdminUser(null);
       setIsLoading(false);
+      if (window.location.pathname !== ROUTES.admin.login) {
+        const { pathname, search } = window.location;
+        router.replace(`${ROUTES.admin.login}?redirect=${encodeURIComponent(pathname + search)}`);
+      }
       return null;
     }
 
@@ -111,16 +118,17 @@ export function useAdminAuth() {
           // If token belongs to non-admin, clean up and redirect
           logout();
         }
-      } else {
-        // Token is invalid/expired
+      } else if (result.error.statusCode === 401 || result.error.statusCode === 403) {
         logout();
+      } else {
+        setError(result.error.message || "Sesi belum bisa diperiksa. Coba lagi.");
       }
     } catch {
-      logout();
+      setError("Sesi belum bisa diperiksa. Coba lagi.");
     }
     setIsLoading(false);
     return null;
-  }, [logout]);
+  }, [logout, router]);
 
   // Check auth on mount
   useEffect(() => {

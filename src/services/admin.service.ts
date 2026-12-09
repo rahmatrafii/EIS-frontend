@@ -1,42 +1,76 @@
 // src/services/admin.service.ts
 import { apiRequest } from "./api";
 import { API } from "@/constants/api-endpoints";
-import type { AdminExhibit, AdminExhibitDetail, AdminExhibitMedia, AdminLearningContent, AdminQuiz, AdminLabGame } from "@/types/admin.types";
+import type { AdminExhibit, AdminExhibitDetail, AdminExhibitMedia, AdminQuiz, AdminLabGame, ExhibitFilters, QuizFilters } from "@/types/admin.types";
 import type { ApiResult } from "@/types/api.types";
 
 
 
-/** Mengambil semua exhibit (admin) — GET /admin/exhibits */
-export async function getAdminExhibits(): Promise<ApiResult<AdminExhibit[]>> {
-  const result = await apiRequest<any[]>(API.admin.exhibits);
-  if (!result.success) return result;
+type ExhibitResponse = {
+  id: number;
+  name: string;
+  zoneName?: string;
+  zone_name?: string;
+  description?: string;
+  imageUrl?: string | null;
+  image_url?: string | null;
+  qrCodeIdentifier?: string;
+  qr_code_identifier?: string;
+  isActive?: boolean;
+  is_active?: boolean;
+  createdAt?: string;
+  created_at?: string;
+  content_status?: Partial<Record<"CHILD" | "TEEN" | "ADULT", { text: boolean; media: boolean }>>;
+};
 
-  const mapped: AdminExhibit[] = result.data.map((item) => ({
+function mapExhibit(item: ExhibitResponse): AdminExhibit {
+  const status = (age: "CHILD" | "TEEN" | "ADULT") => ({
+    hasText: item.content_status?.[age]?.text ?? false,
+    hasMedia: item.content_status?.[age]?.media ?? false,
+  });
+  return {
     id: item.id,
     name: item.name,
-    zone_name: item.zoneName ?? item.zone_name,
+    zone_name: item.zoneName ?? item.zone_name ?? "",
     description: item.description ?? "",
     image_url: item.imageUrl ?? item.image_url ?? null,
-    qr_code_identifier: item.qrCodeIdentifier ?? item.qr_code_identifier,
-    is_active: item.isActive ?? item.is_active,
-    created_at: item.createdAt ?? item.created_at,
-    content_status: {
-      CHILD: {
-        hasText: item.content_status?.CHILD?.text ?? false,
-        hasMedia: item.content_status?.CHILD?.media ?? false,
-      },
-      TEEN: {
-        hasText: item.content_status?.TEEN?.text ?? false,
-        hasMedia: item.content_status?.TEEN?.media ?? false,
-      },
-      ADULT: {
-        hasText: item.content_status?.ADULT?.text ?? false,
-        hasMedia: item.content_status?.ADULT?.media ?? false,
-      },
-    },
-  }));
+    qr_code_identifier: item.qrCodeIdentifier ?? item.qr_code_identifier ?? "",
+    is_active: item.isActive ?? item.is_active ?? false,
+    created_at: item.createdAt ?? item.created_at ?? "",
+    content_status: { CHILD: status("CHILD"), TEEN: status("TEEN"), ADULT: status("ADULT") },
+  };
+}
 
-  return { success: true, data: mapped };
+interface AdminPage<T> {
+  items: T[];
+  page: number;
+  totalCount: number;
+}
+
+export async function getAdminExhibits(): Promise<ApiResult<AdminExhibit[]>> {
+  const result = await apiRequest<ExhibitResponse[]>(API.admin.exhibits);
+  if (!result.success) return result;
+  return { success: true, data: result.data.map(mapExhibit) };
+}
+
+export async function getAdminExhibitPage(filters: ExhibitFilters, page: number) {
+  const params = new URLSearchParams({ page: String(page), search: filters.search, zone_name: filters.zone });
+  if (filters.status !== "all") params.set("is_active", String(filters.status === "active"));
+  const result = await apiRequest<AdminPage<ExhibitResponse> & { zones: string[] }>(`${API.admin.exhibits}?${params}`);
+  if (!result.success) return result;
+  return { success: true as const, data: { ...result.data, items: result.data.items.map(mapExhibit) } };
+}
+
+export function getAdminQuizPage(filters: QuizFilters, page: number) {
+  const params = new URLSearchParams({
+    ...filters,
+    ageCategory: filters.ageCategory === "all" ? "all" : filters.ageCategory.toUpperCase(),
+    scope: filters.scope === "all" ? "all" : filters.scope.toUpperCase(),
+    page: String(page),
+  });
+  return apiRequest<AdminPage<AdminQuiz> & { stats: Partial<Record<AdminQuiz["quizType"], number>> }>(
+    `${API.admin.quizzes}?${params}`,
+  );
 }
 
 /** Nonaktifkan exhibit (soft delete) — DELETE /admin/exhibits/{id} */
@@ -97,7 +131,7 @@ export async function createExhibit(payload: {
   description: string;
   image_url?: string | null;
 }): Promise<ApiResult<AdminExhibit>> {
-  const result = await apiRequest<any>(API.admin.exhibits, {
+  const result = await apiRequest<ExhibitResponse>(API.admin.exhibits, {
     method: "POST",
     body: {
       name: payload.name,
@@ -109,25 +143,7 @@ export async function createExhibit(payload: {
 
   if (!result.success) return result;
 
-  const data = result.data;
-  return {
-    success: true,
-    data: {
-      id: data.id,
-      name: data.name,
-      zone_name: data.zoneName || data.zone_name,
-      description: data.description,
-      image_url: data.imageUrl ?? data.image_url ?? null,
-      qr_code_identifier: data.qrCodeIdentifier || data.qr_code_identifier,
-      is_active: data.isActive !== undefined ? data.isActive : data.is_active,
-      created_at: data.createdAt || data.created_at,
-      content_status: data.content_status || {
-        CHILD: { hasText: false, hasMedia: false },
-        TEEN: { hasText: false, hasMedia: false },
-        ADULT: { hasText: false, hasMedia: false },
-      },
-    },
-  };
+  return { success: true, data: mapExhibit(result.data) };
 }
 
 /** Create content — POST /admin/content */
@@ -158,7 +174,7 @@ export async function updateExhibitDetail(
   exhibitId: number,
   payload: { name: string; zone_name: string; description: string; image_url?: string | null }
 ): Promise<ApiResult<AdminExhibit>> {
-  const result = await apiRequest<any>(
+  const result = await apiRequest<ExhibitResponse>(
     API.admin.exhibitById(String(exhibitId)),
     {
       method: "PUT",
@@ -172,33 +188,7 @@ export async function updateExhibitDetail(
   );
   if (!result.success) return result;
 
-  const item = result.data;
-  const mapped: AdminExhibit = {
-    id: item.id,
-    name: item.name,
-    zone_name: item.zoneName ?? item.zone_name,
-    description: item.description ?? "",
-    image_url: item.imageUrl ?? item.image_url ?? null,
-    qr_code_identifier: item.qrCodeIdentifier ?? item.qr_code_identifier,
-    is_active: item.isActive ?? item.is_active,
-    created_at: item.createdAt ?? item.created_at,
-    content_status: {
-      CHILD: {
-        hasText: item.content_status?.CHILD?.text ?? false,
-        hasMedia: item.content_status?.CHILD?.media ?? false,
-      },
-      TEEN: {
-        hasText: item.content_status?.TEEN?.text ?? false,
-        hasMedia: item.content_status?.TEEN?.media ?? false,
-      },
-      ADULT: {
-        hasText: item.content_status?.ADULT?.text ?? false,
-        hasMedia: item.content_status?.ADULT?.media ?? false,
-      },
-    },
-  };
-
-  return { success: true, data: mapped };
+  return { success: true, data: mapExhibit(result.data) };
 }
 
 /** Menyimpan/Membuat konten edukasi baru — POST /admin/content */
@@ -275,8 +265,8 @@ export async function createAdminQuiz(payload: {
     correctOption: "A" | "B" | "C" | "D";
     points: number;
   }[];
-}): Promise<ApiResult<AdminQuiz>> {
-  return apiRequest<AdminQuiz>(API.admin.quizzes, {
+}): Promise<ApiResult<{ quizId: number; totalQuestionsAdded: number }>> {
+  return apiRequest<{ quizId: number; totalQuestionsAdded: number }>(API.admin.quizzes, {
     method: "POST",
     body: payload,
   });
@@ -311,8 +301,8 @@ export async function updateAdminQuiz(
   );
 }
 
-/** Menghapus kuis — DELETE /admin/quizzes/{id} */
-export async function deleteAdminQuiz(
+/** Mengarsipkan kuis — DELETE /admin/quizzes/{id} */
+export async function archiveAdminQuiz(
   quizId: number
 ): Promise<ApiResult<{ message: string }>> {
   return apiRequest<{ message: string }>(
@@ -338,7 +328,7 @@ export async function createLabGame(payload: {
   ageCategory: "CHILD" | "TEEN" | "ADULT" | "ALL";
   gameType: "DRAG_DROP" | "MATCHING" | "PICTURE_CHOICE";
   title: string;
-  gameConfig: any;
+  gameConfig: AdminLabGame["gameConfig"];
 }): Promise<ApiResult<AdminLabGame>> {
   return apiRequest<AdminLabGame>(API.admin.labGames, {
     method: "POST",

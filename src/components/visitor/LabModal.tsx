@@ -24,17 +24,27 @@ export function LabModal({ isOpen, onClose, exhibitName }: LabModalProps) {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (isOpen && exhibitId) {
+    if (!isOpen || !exhibitId) return;
+
+    let active = true;
+    const timer = window.setTimeout(() => {
       setLoading(true);
       getVisitorLabGames(Number(exhibitId))
         .then((res) => {
-          if (res.success) {
+          if (active && res.success) {
             setGames(res.data);
           }
         })
         .catch((err) => console.error("Gagal mengambil game lab visitor:", err))
-        .finally(() => setLoading(false));
-    }
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, 0);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [isOpen, exhibitId]);
 
   const customHeader = (
@@ -54,7 +64,7 @@ export function LabModal({ isOpen, onClose, exhibitName }: LabModalProps) {
   );
 
   return (
-    <MediaBottomSheet isOpen={isOpen} onClose={onClose} customHeader={customHeader}>
+    <MediaBottomSheet isOpen={isOpen} onClose={onClose} title={`Interactive Lab ${exhibitName}`} customHeader={customHeader}>
       <div className="space-y-stack-md pt-6">
         <p className="font-body-main text-body-main text-on-surface-variant mb-4 select-none">
           Pilih jenis game untuk memulai.

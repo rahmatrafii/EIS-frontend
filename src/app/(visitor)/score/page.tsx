@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { PageTransition } from "@/components/layout/PageTransition";
+import { PageLoader } from "@/components/ui/PageLoader";
 import { ScoreContent } from "./ScoreContent";
 
 export const metadata = {
@@ -9,7 +11,9 @@ export const metadata = {
 export default function ScorePage() {
   return (
     <PageTransition>
-      <ScoreContent />
+      <Suspense fallback={<PageLoader text="Menghitung nilai rapor belajarmu..." minHeight="min-h-[60vh]" />}>
+        <ScoreContent />
+      </Suspense>
     </PageTransition>
   );
 }

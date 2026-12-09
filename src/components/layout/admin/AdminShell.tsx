@@ -5,25 +5,26 @@ import { useState } from "react";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import type { ReactNode } from "react";
+import type { UserProfile } from "@/types/user.types";
 
 interface AdminShellProps {
   children: ReactNode;
+  adminUser: UserProfile;
 }
 
-export default function AdminShell({ children }: AdminShellProps) {
+export default function AdminShell({ children, adminUser }: AdminShellProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-dvh">
       <Sidebar isCollapsed={isCollapsed} onToggle={() => setIsCollapsed(!isCollapsed)} />
       <div
-        className="flex-1 flex flex-col h-screen transition-[margin] duration-300 ease-in-out"
-        style={{ marginLeft: isCollapsed ? "78px" : "260px" }}
+        className={`ml-14 flex h-dvh min-w-0 flex-1 flex-col transition-[margin] duration-300 ease-in-out ${isCollapsed ? "md:ml-[78px]" : "md:ml-[260px]"}`}
         id="main-content"
       >
-        <Topbar />
+        <Topbar adminUser={adminUser} />
         <main
-          className="flex-1 overflow-y-auto p-6"
+          className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-6"
           style={{ backgroundColor: "var(--color-surface-container-low)" }}
         >
           <div className="max-w-[1440px] mx-auto">{children}</div>

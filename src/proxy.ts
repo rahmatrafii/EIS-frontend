@@ -40,7 +40,7 @@ export function proxy(request: NextRequest) {
   if (!isPublicRoute && !authCookie) {
     const isUnderAdmin = pathname.startsWith("/admin");
     const loginUrl = new URL(isUnderAdmin ? ROUTES.admin.login : ROUTES.login, request.url);
-    loginUrl.searchParams.set("redirect", pathname);
+    loginUrl.searchParams.set("redirect", pathname + request.nextUrl.search);
     return NextResponse.redirect(loginUrl);
   }
 

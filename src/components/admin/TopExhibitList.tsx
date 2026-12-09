@@ -1,6 +1,7 @@
 // src/components/admin/TopExhibitList.tsx
 "use client";
 
+import { MediaImage } from "@/components/ui/MediaImage";
 import type { TopExhibit } from "@/types/admin.types";
 
 interface TopExhibitListProps {
@@ -62,7 +63,7 @@ export default function TopExhibitList({ exhibits }: TopExhibitListProps) {
           className="font-headline-sm text-headline-sm"
           style={{ color: "var(--color-on-surface)" }}
         >
-          Top Kandang Terpopuler
+          Kandang dengan Durasi Rata-rata Terlama
         </h3>
         <button
           className="font-label-sm text-label-sm font-semibold hover:underline"
@@ -82,7 +83,7 @@ export default function TopExhibitList({ exhibits }: TopExhibitListProps) {
             {/* Image with Rank Badge */}
             <div className="relative shrink-0">
               <div className="overflow-hidden rounded-xl w-14 h-14 shadow-sm border border-outline-variant/10">
-                <img
+                <MediaImage width={56} height={56}
                   src={getExhibitImage(exhibit.exhibit_name)}
                   alt={exhibit.exhibit_name}
                   className="w-full h-full object-cover transition-transform duration-500 group-hover/item:scale-110"

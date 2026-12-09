@@ -17,6 +17,7 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
+  type TooltipContentProps,
 } from "recharts";
 import { getEisScore } from "@/services/analytics.service";
 import { useToast } from "@/stores/ToastContext";
@@ -63,8 +64,8 @@ interface VisitorDetailData {
   engagementExhibitsCount: number;
   engagementFavMedia: string;
   retentionScore: number;
-  retentionH7: number;
-  retentionH30: number;
+  retentionH7: number | null;
+  retentionH30: number | null;
   calculationFormula: string;
   // Visit history
   history: VisitHistoryItem[];
@@ -72,63 +73,7 @@ interface VisitorDetailData {
   progressionData: { date: string; score: number }[];
 }
 
-// Helper to calculate score for each visit session
-const calculateSessionScore = (session: any) => {
-  // 1. Knowledge Gain
-  const preScore = session.quizAttempts?.find((q: any) => q.quiz?.quizType === "PRE_ZOO")?.finalScore ?? 0;
-  const postScore = session.quizAttempts?.find((q: any) => q.quiz?.quizType === "POST_ZOO")?.finalScore ?? 0;
-  const knowledgeGain = Math.max(0, postScore - preScore);
-
-  // 2. Engagement
-  const duration = session.interactions?.reduce((sum: number, i: any) => sum + (i.durationSeconds || 0), 0) ?? 0;
-  const exhibitsVisited = new Set(session.interactions?.map((i: any) => i.exhibitId)).size;
-  
-  let mediaClickedCount = 0;
-  let hasLab = false;
-  session.interactions?.forEach((i: any) => {
-    if (i.clickedAudio) mediaClickedCount++;
-    if (i.clickedVideo) mediaClickedCount++;
-    if (i.clickedVisual) mediaClickedCount++;
-    if (i.clickedInteractive) {
-      mediaClickedCount++;
-      hasLab = true;
-    }
-  });
-  
-  const durationPoints = Math.min(50, Math.floor(duration / 300));
-  const exhibitPoints = Math.min(20, exhibitsVisited * 2);
-  const mediaPoints = Math.min(20, mediaClickedCount * 5);
-  const labBonus = hasLab ? 10 : 0;
-  const engagementScore = Math.min(100, durationPoints + exhibitPoints + mediaPoints + labBonus);
-
-  // 3. Retention
-  const score1w = session.quizAttempts?.find((q: any) => q.quiz?.quizType === "RETENTION_1W")?.finalScore ?? null;
-  const score1m = session.quizAttempts?.find((q: any) => q.quiz?.quizType === "RETENTION_1M")?.finalScore ?? null;
-  
-  let retentionScore = 0;
-  if (score1w !== null && score1m !== null) {
-    retentionScore = Math.round((score1w + score1m) / 2);
-  } else if (score1w !== null) {
-    retentionScore = Math.round(score1w * 0.5);
-  }
-
-  // Final EIS
-  const finalEis = Math.round((knowledgeGain * 0.40) + (engagementScore * 0.35) + (retentionScore * 0.25));
-  return {
-    preScore,
-    postScore,
-    knowledgeGain,
-    engagementScore,
-    retentionScore,
-    finalEis,
-    duration,
-    exhibitsVisited,
-    score1w,
-    score1m
-  };
-};
-
-const mapMediaName = (media: string | null) => {
+const mapMediaName = (media: string | null | undefined) => {
   if (!media) return "-";
   if (media === "INTERACTIVE_LAB") return "Interactive Lab";
   if (media === "VIDEO") return "Video";
@@ -141,6 +86,22 @@ interface VisitorDetailContentProps {
   userId: string;
 }
 
+const CustomTooltip = ({ active, payload, label }: Pick<TooltipContentProps, "active" | "payload" | "label">) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="bg-slate-900/95 text-white p-3 rounded-xl shadow-xl border border-slate-800 text-xs font-sans space-y-1 backdrop-blur-sm">
+        <p className="font-semibold text-slate-300">{label}</p>
+        <div className="flex items-center gap-2 mt-1">
+          <span className="w-2 h-2 rounded-full bg-primary" />
+          <span className="text-slate-400">EIS Score:</span>
+          <span className="font-bold text-white text-sm">{payload[0].value}</span>
+        </div>
+      </div>
+    );
+  }
+  return null;
+};
+
 export default function VisitorDetailContent({ userId }: VisitorDetailContentProps) {
   const [isMounted, setIsMounted] = useState(false);
   const [visitorData, setVisitorData] = useState<VisitorDetailData | null>(null);
@@ -150,7 +111,8 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
   const { toast } = useToast();
 
   useEffect(() => {
-    setIsMounted(true);
+    const timer = window.setTimeout(() => setIsMounted(true), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -165,7 +127,7 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
           return;
         }
 
-        const backendData = result.data as any;
+        const backendData = result.data;
         const user = backendData.user;
 
         if (!user) {
@@ -179,72 +141,64 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
           : "U";
 
         const joinDate = user.registeredAt
-          ? new Date(user.registeredAt).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
+          ? new Date(user.registeredAt).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })
           : "-";
 
         const latestCalculationDate = backendData.calculatedAt
-          ? new Date(backendData.calculatedAt).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
+          ? new Date(backendData.calculatedAt).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })
           : "-";
 
         const sessions = user.visitSessions || [];
         
-        const history = sessions.map((session: any) => {
-          const computed = calculateSessionScore(session);
-          const formattedDate = new Date(session.visitDate).toLocaleDateString("id-ID", {
+        const history = sessions.map((session) => {
+          const computed = session.eis;
+          const formattedDate = new Date(session.checkInAt ?? session.visitDate).toLocaleDateString("id-ID", {
             day: "numeric",
             month: "short",
-            year: "numeric"
+            year: "numeric", timeZone: "Asia/Jakarta"
           });
           
           let timeRange = undefined;
           if (session.checkInAt) {
-            const checkIn = new Date(session.checkInAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+            const checkIn = new Date(session.checkInAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
             const checkOut = session.checkOutAt 
-              ? new Date(session.checkOutAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) 
+              ? new Date(session.checkOutAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })
               : null;
             timeRange = checkOut ? `${checkIn} - ${checkOut}` : `${checkIn} - Sekarang`;
           }
 
-          const exhibits = Array.from(new Set(session.interactions?.map((i: any) => i.exhibit?.name || "Kandang"))).filter(Boolean) as string[];
+          const exhibits = Array.from(new Set(session.interactions?.map(i => i.exhibit?.name || "Kandang"))).filter(Boolean) as string[];
 
-          const r7 = session.retentionSchedules?.find((r: any) => r.quizType === "RETENTION_1W");
-          const r30 = session.retentionSchedules?.find((r: any) => r.quizType === "RETENTION_1M");
-
-          const getGrade = (score: number) => {
-            if (score >= 90) return "S";
-            if (score >= 75) return "A";
-            if (score >= 60) return "B";
-            if (score >= 45) return "C";
-            return "D";
-          };
+          const r7 = session.retentionSchedules?.find(r => r.quizType === "RETENTION_1W");
+          const r30 = session.retentionSchedules?.find(r => r.quizType === "RETENTION_1M");
 
           return {
             date: formattedDate,
             timeRange,
-            grade: getGrade(computed.finalEis),
-            score: computed.finalEis,
+            grade: computed.grade,
+            score: computed.finalEisScore,
             exhibits: exhibits.length > 0 ? exhibits : ["Belum ada kandang dikunjungi"],
-            knowledgePre: computed.preScore,
-            knowledgePost: computed.postScore,
-            retentionH7Status: r7?.status || "PENDING",
-            retentionH7Score: computed.score1w ?? undefined,
-            retentionH30Status: r30?.status || "PENDING",
-            retentionH30Score: computed.score1m ?? undefined,
+            knowledgePre: computed.preZooScore,
+            knowledgePost: computed.postZooScore,
+            retentionH7Status: r7?.status === "SENT" ? "PENDING" : r7?.status ?? "PENDING",
+            retentionH7Score: computed.retention1wScore ?? undefined,
+            retentionH30Status: r30?.status === "SENT" ? "PENDING" : r30?.status ?? "PENDING",
+            retentionH30Score: computed.retention1mScore ?? undefined,
           };
         });
 
         const sortedSessions = [...sessions].sort(
-          (a: any, b: any) => new Date(a.visitDate).getTime() - new Date(b.visitDate).getTime()
+          (a, b) => new Date(a.checkInAt ?? a.visitDate).getTime() - new Date(b.checkInAt ?? b.visitDate).getTime()
         );
-        const progressionData = sortedSessions.map((session: any) => {
-          const computed = calculateSessionScore(session);
-          const formattedDate = new Date(session.visitDate).toLocaleDateString("id-ID", {
+        const progressionData = sortedSessions.map((session) => {
+          const computed = session.eis;
+          const formattedDate = new Date(session.checkInAt ?? session.visitDate).toLocaleDateString("id-ID", {
             day: "numeric",
-            month: "short"
+            month: "short", timeZone: "Asia/Jakarta"
           });
           return {
             date: formattedDate,
-            score: computed.finalEis
+            score: computed.finalEisScore
           };
         });
 
@@ -275,15 +229,15 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
           engagementExhibitsCount: backendData.totalExhibitsVisited,
           engagementFavMedia: mapMediaName(backendData.favoriteMedia),
           retentionScore: backendData.retentionScore,
-          retentionH7: backendData.retention1wScore ?? 0,
-          retentionH30: backendData.retention1mScore ?? 0,
+          retentionH7: backendData.retention1wScore ?? null,
+          retentionH30: backendData.retention1mScore ?? null,
           calculationFormula: `(${backendData.knowledgeGainScore} × 40%) + (${backendData.engagementScore} × 35%) + (${backendData.retentionScore} × 25%) = ${backendData.finalEisScore}`,
           history,
           progressionData: progressionData.length > 0 ? progressionData : [{ date: joinDate, score: 0 }]
         };
 
         setVisitorData(mappedData);
-      } catch (err: any) {
+      } catch (err) {
         console.error("Error fetching visitor detail data:", err);
         setError("Terjadi kesalahan koneksi sistem.");
         toast.error("Terjadi kesalahan koneksi sistem.");
@@ -344,21 +298,7 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
     );
   };
 
-  const CustomTooltip = ({ active, payload, label }: any) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="bg-slate-900/95 text-white p-3 rounded-xl shadow-xl border border-slate-800 text-xs font-sans space-y-1 backdrop-blur-sm">
-          <p className="font-semibold text-slate-300">{label}</p>
-          <div className="flex items-center gap-2 mt-1">
-            <span className="w-2 h-2 rounded-full bg-primary" />
-            <span className="text-slate-400">EIS Score:</span>
-            <span className="font-bold text-white text-sm">{payload[0].value}</span>
-          </div>
-        </div>
-      );
-    }
-    return null;
-  };
+
 
   if (isLoading) {
     return (
@@ -439,7 +379,7 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
         className="flex font-label-sm text-label-sm"
         style={{ color: "var(--color-on-surface-variant)" }}
       >
-        <ol className="inline-flex items-center gap-2">
+        <ol className="flex min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
           <li className="inline-flex items-center">
             <Link href={ROUTES.admin.dashboard} className="hover:text-primary transition-colors font-semibold">
               ZooLogix Admin
@@ -656,7 +596,7 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
                 <p
                   className="font-body-sm text-body-sm text-outline/80"
                 >
-                  Evaluasi H+7: {data.retentionH7} / 100, Evaluasi H+30: {data.retentionH30} / 100
+                  Evaluasi H+7: {data.retentionH7 ?? "?"} / 100, Evaluasi H+30: {data.retentionH30 ?? "?"} / 100
                 </p>
               </div>
             </div>
@@ -918,7 +858,7 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
                     axisLine={false}
                     tickLine={false}
                   />
-                  <Tooltip content={<CustomTooltip />} />
+                  <Tooltip content={CustomTooltip} />
                   <Line
                     type="monotone"
                     dataKey="score"

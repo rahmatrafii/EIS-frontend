@@ -23,9 +23,11 @@ export interface SessionAnalytics {
   totalDurationSeconds: number;
   totalExhibitsVisited: number;
   favoriteMedia: string | null;
-  preTestScore: number;
+  preTestScore: number | null;
   postTestScore: number | null;
   knowledgeGain: number | null;
+  eisScore: EisScore | null;
+  eisPreview: { score: number; grade: EisScore["grade"] } | null;
   visitedExhibits: VisitedExhibitDetail[];
   mediaEngagement: {
     audioCount: number;
@@ -33,6 +35,16 @@ export interface SessionAnalytics {
     infographicCount: number;
     labCount: number;
   };
+}
+
+interface EisVisitHistory {
+  id: number;
+  visitDate: string;
+  checkInAt: string;
+  checkOutAt?: string | null;
+  interactions: { exhibit?: { name: string } }[];
+  retentionSchedules: { quizType: string; status: "PENDING" | "SENT" | "COMPLETED" | "EXPIRED" }[];
+  eis: Pick<EisScore, "finalEisScore" | "preZooScore" | "postZooScore" | "retention1wScore" | "retention1mScore" | "grade">;
 }
 
 export interface EisScore {
@@ -50,4 +62,15 @@ export interface EisScore {
   finalEisScore: number;
   grade: "S" | "A" | "B" | "C" | "D";
   badge: string;
+  favoriteMedia?: string | null;
+  calculatedAt?: string | null;
+  user?: {
+    id: number;
+    name: string;
+    email: string;
+    age: number;
+    ageCategory: "CHILD" | "TEEN" | "ADULT";
+    registeredAt: string;
+    visitSessions: EisVisitHistory[];
+  };
 }

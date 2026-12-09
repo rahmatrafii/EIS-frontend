@@ -12,10 +12,6 @@ export function OtpCountdown({ duration = 60, onComplete }: OtpCountdownProps) {
   const [timeLeft, setTimeLeft] = useState(duration);
 
   useEffect(() => {
-    setTimeLeft(duration);
-  }, [duration]);
-
-  useEffect(() => {
     if (timeLeft <= 0) {
       onComplete();
       return;

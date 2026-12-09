@@ -2,9 +2,10 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Loader2, RefreshCw, Mail, Calendar, User, ShieldAlert, LogOut, ChevronRight, ArrowLeft } from "lucide-react";
+import { RefreshCw, Mail, Calendar, User, LogOut, ChevronRight, ArrowLeft } from "lucide-react";
 
 import { getUserProfile } from "@/services/auth.service";
 import { getSessionHistory } from "@/services/session.service";
@@ -20,7 +21,7 @@ import { PageLoader } from "@/components/ui/PageLoader";
 
 import type { UserProfile } from "@/types/user.types";
 import type { VisitSession } from "@/types/session.types";
-import type { RetentionStatus } from "@/types/quiz.types";
+import type { RetentionScheduleDetail, RetentionStatus } from "@/types/quiz.types";
 import type { EisScore } from "@/types/analytics.types";
 
 type ActiveTab = "profil" | "riwayat" | "retensi";
@@ -29,10 +30,10 @@ interface HistoricVisit {
   id: number;
   visitDate: string;
   name: string;
-  grade: string;
+  grade: string | null;
   preScore: number;
   postScore: number;
-  eisScore: number;
+  eisScore: number | null;
   durationMinutes: number;
 }
 
@@ -94,7 +95,8 @@ export function ProfileContent() {
   }, []);
 
   useEffect(() => {
-    loadProfileData();
+    const timer = window.setTimeout(loadProfileData, 0);
+    return () => window.clearTimeout(timer);
   }, [loadProfileData]);
 
   // Action: Logout
@@ -189,7 +191,7 @@ export function ProfileContent() {
       year: "numeric",
     });
 
-    const sessionEisScore = s.eisScore ?? s.postScore ?? 0;
+    const sessionEisScore = s.eisScore ?? null;
     const sessionPreScore = s.preScore ?? 0;
     const sessionPostScore = s.postScore ?? 0;
 
@@ -197,7 +199,7 @@ export function ProfileContent() {
       id: s.id,
       visitDate: dateFormatted,
       name: `Petualangan ZOO #${sessions.length - index}`,
-      grade: getGradeFromScore(sessionEisScore),
+      grade: sessionEisScore === null ? null : getGradeFromScore(sessionEisScore),
       preScore: sessionPreScore,
       postScore: sessionPostScore,
       eisScore: sessionEisScore,
@@ -207,56 +209,38 @@ export function ProfileContent() {
     };
   });
 
-  // Retention dynamic calculations
-  const h7Status = retention?.h7?.status || "SENT";
-  const h30Status = retention?.h30?.status || "PENDING";
+  const renderRetentionCard = (
+    label: "H+7" | "H+30",
+    schedule: RetentionScheduleDetail | null | undefined
+  ) => {
+    const title = `Kuis Retensi ${label}`;
+    if (!schedule) {
+      return (
+        <div className="rounded-[2rem] border border-outline-variant/10 bg-white/50 p-5 shadow-sm">
+          <h4 className="font-plus-jakarta-sans text-[15px] font-bold text-on-surface">{title}</h4>
+          <p className="mt-1.5 text-xs text-on-surface-variant">
+            {retention ? "Belum ada jadwal kuis retensi." : "Jadwal kuis retensi belum bisa dimuat."}
+          </p>
+        </div>
+      );
+    }
 
-  const h7Schedule = retention?.schedules?.find((s: any) => s.quizType === "RETENTION_1W");
-  const h30Schedule = retention?.schedules?.find((s: any) => s.quizType === "RETENTION_1M");
-
-  const h7Session = h7Schedule ? sessions.find((s) => s.id === h7Schedule.sessionId) : null;
-  const h30Session = h30Schedule ? sessions.find((s) => s.id === h30Schedule.sessionId) : null;
-
-  const formatVisitDate = (dateString?: string | null) => {
-    if (!dateString) return "";
-    return new Date(dateString).toLocaleDateString("id-ID", {
+    const { status, token } = schedule;
+    const visit = sessions.find((session) => session.id === schedule.sessionId);
+    const visitDate = visit ? new Date(visit.visitDate).toLocaleDateString("id-ID", {
       day: "numeric",
       month: "short",
-    });
-  };
+      timeZone: "Asia/Jakarta",
+    }) : null;
 
-  const h7VisitDate = h7Session ? formatVisitDate(h7Session.visitDate) : (sessions[0] ? formatVisitDate(sessions[0].visitDate) : "");
-  const h30VisitDate = h30Session ? formatVisitDate(h30Session.visitDate) : (sessions[0] ? formatVisitDate(sessions[0].visitDate) : "");
-
-  const getH7Countdown = () => {
-    if (!h7Schedule || h7Schedule.status !== "SENT") return "0J 0M";
-    
-    const limitTime = new Date(h7Schedule.sentAt).getTime() + 24 * 60 * 60 * 1000;
-    const diffMs = limitTime - Date.now();
-    
-    if (diffMs <= 0) return "0J 0M";
-    
-    const hours = Math.floor(diffMs / (1000 * 60 * 60));
-    const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-    
-    return `${hours}J ${minutes}M`;
-  };
-
-  const renderRetentionCard = (
-    status: string,
-    schedule: any,
-    visitDate: string,
-    label: string,
-    title: string
-  ) => {
-    const formatDateTime = (dateString?: string | null) => {
-      if (!dateString) return "";
+    const formatDateTime = (dateString: string) => {
       return new Date(dateString).toLocaleDateString("id-ID", {
         day: "numeric",
         month: "short",
         year: "numeric",
         hour: "2-digit",
-        minute: "2-digit"
+        minute: "2-digit",
+        timeZone: "Asia/Jakarta",
       }) + " WIB";
     };
 
@@ -268,10 +252,10 @@ export function ProfileContent() {
           
           <div className="flex justify-between items-center mb-4 relative z-10">
             <span className="bg-white/10 text-[#95f8a7] px-3 py-1 rounded-full text-[9px] font-extrabold uppercase tracking-wider border border-white/10">
-              Tersedia
+              {token ? "Tersedia" : "Terkirim"}
             </span>
             <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-white/70">
-              Kunjungan {visitDate || "ZOO"}
+              {visitDate && `Kunjungan ${visitDate}`}
             </span>
           </div>
           
@@ -280,7 +264,7 @@ export function ProfileContent() {
           </h4>
           <p className="font-inter text-xs text-white/85 mb-5 relative z-10 leading-relaxed">
             Uji ingatanmu tentang satwa di Safari Explorer!
-            {schedule?.sentAt && (
+            {schedule.sentAt && (
               <span className="block mt-1 text-[10px] text-[#95f8a7] font-semibold">
                 Dibuka: {formatDateTime(schedule.sentAt)}
               </span>
@@ -288,21 +272,25 @@ export function ProfileContent() {
           </p>
           
           <div className="flex flex-col gap-3 relative z-10">
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-3 flex justify-between items-center backdrop-blur-sm">
-              <div className="flex items-center gap-2 text-white/95">
-                <span className="material-symbols-outlined text-sm text-[#95f8a7] font-bold">timer</span>
-                <span className="font-plus-jakarta-sans text-[10px] font-extrabold tracking-wider uppercase">Sisa Waktu:</span>
+            {schedule.expiresAt && (
+              <div className="bg-white/5 border border-white/10 rounded-2xl p-3 flex flex-wrap gap-2 justify-between items-center backdrop-blur-sm">
+                <span className="font-plus-jakarta-sans text-[10px] font-extrabold tracking-wider uppercase">Batas Waktu:</span>
+                <span className="font-plus-jakarta-sans text-xs font-bold text-[#95f8a7]">{formatDateTime(schedule.expiresAt)}</span>
               </div>
-              <span className="font-plus-jakarta-sans text-sm font-black text-[#95f8a7] tracking-wider">{label === "H+7" ? getH7Countdown() : "24J 0M"}</span>
-            </div>
-            
-            <button
-              onClick={() => router.push(ROUTES.retention(schedule?.token || ""))}
-              className="bg-gradient-to-r from-[#95f8a7] to-[#00ff73] text-[#003d16] hover:brightness-105 active:scale-[0.98] transition-all py-3.5 rounded-full font-plus-jakarta-sans text-xs font-black tracking-widest uppercase flex items-center justify-center gap-2 shadow-lg shadow-black/10 cursor-pointer"
-            >
-              <span>Mulai Kuis</span>
-              <span className="material-symbols-outlined text-xs font-black">arrow_forward</span>
-            </button>
+            )}
+
+            {token ? (
+              <Link
+                href={ROUTES.retention(encodeURIComponent(token))}
+                aria-label={`Mulai Kuis ${label}`}
+                className="bg-gradient-to-r from-[#95f8a7] to-[#00ff73] text-[#003d16] hover:brightness-105 active:scale-[0.98] transition-all py-3.5 rounded-full font-plus-jakarta-sans text-xs font-black tracking-widest uppercase flex items-center justify-center gap-2 shadow-lg shadow-black/10"
+              >
+                <span>Mulai Kuis</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-xs font-black">arrow_forward</span>
+              </Link>
+            ) : (
+              <p className="text-sm text-white/85">Tautan kuis belum tersedia.</p>
+            )}
           </div>
         </div>
       );
@@ -317,13 +305,13 @@ export function ProfileContent() {
                 <span className="material-symbols-outlined text-[10px] font-bold">check_circle</span> Selesai
               </span>
               <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-outline/80">
-                Kunjungan {visitDate || "ZOO"}
+                {visitDate && `Kunjungan ${visitDate}`}
               </span>
             </div>
             <h4 className="font-plus-jakarta-sans text-[15px] font-bold text-on-surface">{title}</h4>
             <p className="font-inter text-xs text-on-surface-variant mt-1.5 font-medium">
-              Skor: <span className="text-primary font-black">{schedule?.score !== undefined && schedule?.score !== null ? schedule.score : 0}/100</span>
-              {schedule?.completedAt && (
+              Skor: <span className="text-primary font-black">{schedule.score === null ? "–" : `${schedule.score}/100`}</span>
+              {schedule.completedAt && (
                 <span className="block mt-1 text-[10px] text-on-surface-variant/80 font-normal">
                   Dikerjakan: {formatDateTime(schedule.completedAt)}
                 </span>
@@ -348,13 +336,13 @@ export function ProfileContent() {
                 <span className="material-symbols-outlined text-[10px] font-bold">cancel</span> Kadaluarsa
               </span>
               <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-outline/80">
-                Kunjungan {visitDate || "ZOO"}
+                {visitDate && `Kunjungan ${visitDate}`}
               </span>
             </div>
             <h4 className="font-plus-jakarta-sans text-[15px] font-bold text-on-surface">{title}</h4>
             <p className="font-inter text-xs text-on-surface-variant mt-1.5 font-medium">
               Batas waktu pengisian kuis telah habis.
-              {schedule?.expiresAt && (
+              {schedule.expiresAt && (
                 <span className="block mt-1 text-[10px] text-error/80 font-semibold">
                   Batas Waktu: {formatDateTime(schedule.expiresAt)}
                 </span>
@@ -370,62 +358,28 @@ export function ProfileContent() {
       );
     }
 
-    if (status === "PENDING") {
-      return (
-        <div className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-md rounded-[2rem] p-5 backdrop-blur-lg flex items-center justify-between">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="bg-amber-500/10 text-amber-700 border border-amber-500/15 px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase tracking-wider flex items-center gap-1 select-none">
-                <span className="material-symbols-outlined text-[10px] font-bold">hourglass_empty</span> Menunggu
-              </span>
-              <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-outline/80">
-                Kunjungan {visitDate || "ZOO"}
-              </span>
-            </div>
-            <h4 className="font-plus-jakarta-sans text-[15px] font-bold text-on-surface">{title}</h4>
-            <p className="font-inter text-xs text-on-surface-variant mt-1.5 font-medium">
-              Menunggu jadwal pengiriman kuis oleh sistem.
-              {schedule?.expiresAt && (
-                <span className="block mt-1 text-[10px] text-amber-600 font-semibold">
-                  Rencana Buka: {formatDateTime(schedule.expiresAt)}
-                </span>
-              )}
-            </p>
-          </div>
-          <div className="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-600 shrink-0 ml-4 border border-amber-100">
-            <span className="material-symbols-outlined font-variation-fill text-xl" style={{ fontVariationSettings: "'FILL' 1" }}>
-              hourglass_empty
-            </span>
-          </div>
-        </div>
-      );
-    }
-
-    // Default: LOCKED status
     return (
-      <div className="bg-white/50 border border-outline-variant/10 shadow-sm rounded-[2rem] p-5 flex items-center justify-between opacity-70">
+      <div className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-md rounded-[2rem] p-5 backdrop-blur-lg flex items-center justify-between">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-2">
-            <span className="bg-surface-container-high text-on-surface-variant/70 border border-outline-variant/10 px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase tracking-wider flex items-center gap-1 select-none">
-              <span className="material-symbols-outlined text-[10px] font-bold">lock</span> Terkunci
+            <span className="bg-amber-500/10 text-amber-700 border border-amber-500/15 px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase tracking-wider flex items-center gap-1 select-none">
+              <span className="material-symbols-outlined text-[10px] font-bold">hourglass_empty</span> Menunggu
             </span>
             <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-outline/80">
-              Kunjungan {visitDate || "ZOO"}
+              {visitDate && `Kunjungan ${visitDate}`}
             </span>
           </div>
           <h4 className="font-plus-jakarta-sans text-[15px] font-bold text-on-surface">{title}</h4>
           <p className="font-inter text-xs text-on-surface-variant mt-1.5 font-medium">
-            Terbuka pada {schedule?.expiresAt ? new Date(schedule.expiresAt).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "Waktu yang dijadwalkan"}
-            {schedule?.expiresAt && (
-              <span className="block mt-1 text-[10px] text-on-surface-variant/70 font-semibold">
-                Rencana Buka: {formatDateTime(schedule.expiresAt)}
-              </span>
-            )}
+            Menunggu jadwal pengiriman kuis oleh sistem.
+            <span className="block mt-1 text-[10px] text-amber-600 font-semibold">
+              Rencana Buka: {formatDateTime(schedule.scheduledAt)}
+            </span>
           </p>
         </div>
-        <div className="w-12 h-12 rounded-2xl bg-surface-container-high flex items-center justify-center text-on-surface-variant/60 shrink-0 ml-4">
+        <div className="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-600 shrink-0 ml-4 border border-amber-100">
           <span className="material-symbols-outlined font-variation-fill text-xl" style={{ fontVariationSettings: "'FILL' 1" }}>
-            lock
+            hourglass_empty
           </span>
         </div>
       </div>
@@ -686,9 +640,11 @@ export function ProfileContent() {
                           {visit.name}
                         </h4>
                       </div>
-                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-surface to-surface-container-highest flex items-center justify-center text-primary shadow-inner border border-outline-variant/10 shrink-0">
-                        <span className="font-plus-jakarta-sans text-[18px] font-black leading-none">{visit.grade}</span>
-                      </div>
+                      {visit.grade && (
+                        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-surface to-surface-container-highest flex items-center justify-center text-primary shadow-inner border border-outline-variant/10 shrink-0">
+                          <span className="font-plus-jakarta-sans text-[18px] font-black leading-none">{visit.grade}</span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex gap-2.5 items-center bg-white/60 border border-outline-variant/5 p-3 rounded-2xl shadow-xs">
@@ -718,7 +674,7 @@ export function ProfileContent() {
                           EIS
                         </span>
                         <span className="font-plus-jakarta-sans text-2xl font-black text-primary leading-none mt-1">
-                          {visit.eisScore}
+                          {visit.eisScore ?? "–"}
                         </span>
                       </div>
                     </div>
@@ -752,8 +708,8 @@ export function ProfileContent() {
 
               </div>
 
-              {renderRetentionCard(h7Status, h7Schedule, h7VisitDate, "H+7", "Kuis Retensi H+7")}
-              {renderRetentionCard(h30Status, h30Schedule, h30VisitDate, "H+30", "Kuis Retensi H+30")}
+              {renderRetentionCard("H+7", retention?.h7)}
+              {renderRetentionCard("H+30", retention?.h30)}
             </motion.div>
           )}
         </AnimatePresence>

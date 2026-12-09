@@ -38,19 +38,19 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
 
   return (
     <nav
-      className="fixed left-0 top-0 h-screen flex flex-col overflow-visible border-r border-outline-variant/30 shadow-[4px_0_24px_rgba(0,0,0,0.02)] z-50 transition-[width] duration-300 ease-in-out"
+      className={`fixed left-0 top-0 z-50 flex h-dvh w-14 flex-col border-r border-outline-variant/30 transition-[width] duration-300 ease-in-out ${isCollapsed ? "md:w-[78px]" : "md:w-[260px]"}`}
       style={{
-        width: isCollapsed ? "78px" : "260px",
         backgroundColor: "var(--color-surface-container-lowest)",
         color: "var(--color-on-surface)",
         fontFamily: "var(--font-work-sans), sans-serif",
       }}
       id="sidenav"
+      aria-label="Navigasi admin"
     >
       {/* Collapse/Expand Toggle Button */}
       <button
         onClick={onToggle}
-        className="absolute right-[-14px] top-6 w-7 h-7 bg-surface-container-lowest border border-outline-variant/30 rounded-full flex items-center justify-center shadow-md cursor-pointer hover:bg-surface-container-low hover:text-primary transition-all z-[60]"
+        className="absolute right-[-14px] top-6 hidden w-7 h-7 bg-surface-container-lowest border border-outline-variant/30 rounded-full md:flex items-center justify-center shadow-md cursor-pointer hover:bg-surface-container-low hover:text-primary transition-all z-[60]"
         aria-label={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
       >
         <span className="material-symbols-outlined text-[16px] select-none">
@@ -60,7 +60,7 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
 
       {/* Logo Section */}
       <div
-        className="p-5 flex items-center h-[72px]"
+        className="flex h-[72px] items-center px-2 md:px-5"
         style={{ borderBottom: "1px solid rgba(189,201,193,0.15)" }}
       >
         <div className="flex items-center gap-3 overflow-hidden">
@@ -69,7 +69,7 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
               pets
             </span>
           </div>
-          <div className={`flex flex-col transition-all duration-300 ease-in-out whitespace-nowrap overflow-hidden ${isCollapsed ? "opacity-0 max-w-0" : "opacity-100 max-w-[150px]"}`}>
+          <div className={`hidden flex-col whitespace-nowrap ${isCollapsed ? "" : "md:flex"}`}>
             <span className="font-headline-sm text-[16px] font-bold text-on-surface leading-tight">
               ZooLogix
             </span>
@@ -82,7 +82,7 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
 
       {/* Main Navigation */}
       <div className="flex-1 py-4 overflow-y-auto">
-        <ul className="flex flex-col gap-1.5 px-3">
+        <ul className="flex flex-col gap-1.5 px-1 md:px-3">
           {mainNavItems.map((item) => {
             const active = isActive(item.href);
             return (
@@ -90,7 +90,7 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
                 <Link
                   href={item.href}
                   className={`group relative flex items-center h-11 rounded-xl transition-all duration-200 ${
-                    isCollapsed ? "justify-center px-0 w-11 mx-auto" : "px-4 w-full"
+                    isCollapsed ? "mx-auto w-11 justify-center" : "w-full justify-center md:justify-start md:px-4"
                   }`}
                   style={{
                     color: active ? "var(--color-primary)" : "var(--color-on-surface-variant)",
@@ -99,15 +99,18 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
                       ? "rgba(0, 101, 44, 0.08)"
                       : "transparent",
                   }}
-                  title={isCollapsed ? item.label : undefined}
+                  title={item.label}
+                  aria-label={item.label}
+                  aria-current={active ? "page" : undefined}
                 >
                   <span
+                    aria-hidden="true"
                     className={`material-symbols-outlined ${active ? "fill-icon" : ""} text-[22px] transition-transform duration-200 group-hover:scale-105 select-none`}
                   >
                     {item.icon}
                   </span>
-                  <span className={`font-label-sm text-[13px] transition-all duration-300 ease-in-out whitespace-nowrap overflow-hidden ${
-                    isCollapsed ? "opacity-0 max-w-0 ml-0" : "opacity-100 max-w-[150px] ml-3"
+                  <span className={`hidden font-label-sm text-[13px] whitespace-nowrap ${
+                    isCollapsed ? "" : "ml-3 md:block"
                   }`}>
                     {item.label}
                   </span>

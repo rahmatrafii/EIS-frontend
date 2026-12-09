@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, X, Loader2, RefreshCw, Trophy, Sparkles, TrendingUp, AlertTriangle } from "lucide-react";
+import { Check, X, RefreshCw, TrendingUp, AlertTriangle } from "lucide-react";
 
 import { useSession } from "@/hooks/useSession";
 import { useQuiz } from "@/hooks/useQuiz";
@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { QuizOption } from "@/components/visitor/QuizOption";
 import { PageLoader } from "@/components/ui/PageLoader";
 import { clearActiveSessionId } from "@/lib/token";
+import type { QuizResultComparison } from "@/types/quiz.types";
 
 // Peta jawaban benar statis untuk seluruh 37 pertanyaan di database.
 // Digunakan untuk menampilkan review detail jawaban benar/salah secara instan di Phase 2.
@@ -33,7 +34,6 @@ export function PostZooContent() {
     currentQuestion,
     answers,
     isLoading: isQuizLoading,
-    isSubmitting,
     error: quizError,
     submittedResult,
     loadQuiz,
@@ -41,7 +41,6 @@ export function PostZooContent() {
     nextQuestion,
     prevQuestion,
     submitAnswers,
-    reset,
   } = useQuiz("POST_ZOO");
 
   const [activeSessionId, setActiveSessionId] = useState<number | null>(null);
@@ -49,32 +48,40 @@ export function PostZooContent() {
   const [showExitModal, setShowExitModal] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
   const [isVerifying, setIsVerifying] = useState(true);
-
-  // State untuk perbandingan hasil kuis
-  const [preTestScore, setPreTestScore] = useState(40);
-  const [postTestScore, setPostTestScore] = useState(0);
-  const [knowledgeGain, setKnowledgeGain] = useState(0);
+  const [finishError, setFinishError] = useState<string | null>(null);
+  const [comparison, setComparison] = useState<QuizResultComparison | null>(null);
+  const finishingRef = useRef(false);
 
   // Inisialisasi sesi kunjungan di awal load halaman
-  useEffect(() => {
-    async function start() {
-      try {
-        const sId = await initializeSession({ createIfMissing: false });
-        if (sId) {
-          setActiveSessionId(sId);
-          await loadQuiz(sId);
-        }
-      } catch (err) {
-        console.error("Initial load error:", err);
-      } finally {
-        setIsVerifying(false);
+  const loadVisitQuiz = useCallback(async () => {
+    try {
+      const sessionId = await initializeSession({ createIfMissing: false });
+      if (!sessionId) return;
+
+      setActiveSessionId(sessionId);
+      const result = await getQuizResult(sessionId);
+      if (result.success && result.data.hasPostZoo) {
+        setComparison(result.data);
+      } else {
+        await loadQuiz(sessionId);
       }
+    } catch (err) {
+      console.error("Initial load error:", err);
+    } finally {
+      setIsVerifying(false);
     }
-    start();
   }, [initializeSession, loadQuiz]);
 
-  const activeError = sessionError || quizError;
+  useEffect(() => {
+    const timer = window.setTimeout(loadVisitQuiz, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadVisitQuiz]);
+
+  const activeError = sessionError || (!quiz ? quizError : null);
   const isLoading = isSessionLoading || isQuizLoading;
+  const preTestScore = comparison?.hasPreZoo === false ? null : comparison?.preZooScore ?? null;
+  const postTestScore = comparison?.postZooScore ?? submittedResult?.finalScore;
+  const knowledgeGain = preTestScore === null ? null : comparison?.knowledgeGain ?? null;
 
   // Fungsi dinamis untuk memetakan nama kandang dan emoji berdasarkan teks soal
   const getExhibitBadge = (questionText: string): string => {
@@ -90,62 +97,66 @@ export function PostZooContent() {
     return "🐾 Satwa ZOO";
   };
 
-  // Handler interaksi tombol "Selanjutnya / Selesai"
-  async function handleNextStep() {
-    if (!currentQuestion || !activeSessionId) return;
+  async function handleFinishVisit() {
+    if (!activeSessionId || finishingRef.current) return;
 
-    const hasSelected = answers[currentQuestion.id] !== undefined;
-    if (!hasSelected) return;
+    finishingRef.current = true;
+    setIsFinishing(true);
+    setFinishError(null);
 
-    const isLastQuestion = quiz && currentIndex === quiz.questions.length - 1;
-
-    if (isLastQuestion) {
-      setIsFinishing(true);
-      try {
-        // 1. Submit quiz answers
-        const submitResult = await submitAnswers(activeSessionId);
-        
-        // 2. End visit session
-        await endSession(activeSessionId);
-        clearActiveSessionId();
-
-        // 3. Fetch comparison scores
-        const comparisonRes = await getQuizResult(activeSessionId);
-        if (comparisonRes.success) {
-          setPreTestScore(comparisonRes.data.preZooScore);
-          setPostTestScore(comparisonRes.data.postZooScore);
-          setKnowledgeGain(comparisonRes.data.knowledgeGain);
-        } else {
-          // Fallback if comparison API fails
-          const totalQuestions = quiz.questions.length;
-          let correctCount = 0;
-          quiz.questions.forEach((q) => {
-            const correctOpt = CORRECT_OPTIONS_MAP[q.id] || "A";
-            if (answers[q.id] === correctOpt) correctCount++;
-          });
-          const calculatedScore = Math.round((correctCount / totalQuestions) * 100);
-          setPreTestScore(40);
-          setPostTestScore(submitResult ? submitResult.finalScore : calculatedScore);
-          setKnowledgeGain(Math.max(0, (submitResult ? submitResult.finalScore : calculatedScore) - 40));
+    try {
+      let attempt = submittedResult;
+      if (!attempt && !comparison?.hasPostZoo) {
+        attempt = await submitAnswers(activeSessionId);
+        if (!attempt) {
+          // The server may have saved the answers before the response was lost.
+          const result = await getQuizResult(activeSessionId);
+          if (!result.success || !result.data.hasPostZoo) return;
+          setComparison(result.data);
         }
-
-        setPhase("result");
-        window.scrollTo(0, 0);
-      } catch (err) {
-        console.error("Gagal menyelesaikan kuis:", err);
-      } finally {
-        setIsFinishing(false);
       }
-    } else {
-      nextQuestion();
+
+      const closure = await endSession(activeSessionId);
+      if (!closure.success && closure.error.code !== "SESSION_ALREADY_ENDED") {
+        setFinishError(closure.error.message);
+        return;
+      }
+
+      clearActiveSessionId();
+
+      if (!attempt) {
+        router.replace(`${ROUTES.visitResult}?session_id=${activeSessionId}`);
+        return;
+      }
+
+      const result = await getQuizResult(activeSessionId);
+      if (result.success && result.data.hasPostZoo) setComparison(result.data);
+
+      setPhase("result");
+      window.scrollTo(0, 0);
+    } catch (err) {
+      console.error("Gagal menyelesaikan kuis:", err);
+      setFinishError("Terjadi kesalahan. Silakan coba lagi.");
+    } finally {
+      finishingRef.current = false;
+      setIsFinishing(false);
     }
   }
 
+  async function handleNextStep() {
+    if (!quiz || !currentQuestion || !answers[currentQuestion.id]) return;
+    if (currentIndex < quiz.questions.length - 1) {
+      nextQuestion();
+      return;
+    }
+    await handleFinishVisit();
+  }
+
   // State: Loading
-  if ((isLoading || isFinishing || isVerifying) && !activeError) {
+  if (isLoading || isFinishing || isVerifying) {
     return (
       <PageLoader
-        text={isFinishing ? "Menyimpan jawaban dan mengakhiri sesi..." : "Menyiapkan kuis untuk Anda..."}
+        text={isFinishing ? "Menyelesaikan kunjungan..." : "Menyiapkan kuis untuk Anda..."}
         minHeight="min-h-[60vh]"
       />
     );
@@ -165,19 +176,33 @@ export function PostZooContent() {
           {activeError}
         </p>
         <Button
-          onClick={async () => {
-            reset();
-            const sId = await initializeSession({ createIfMissing: false });
-            if (sId) {
-              setActiveSessionId(sId);
-              loadQuiz(sId);
-            }
+          onClick={() => {
+            setIsVerifying(true);
+            void loadVisitQuiz();
           }}
           className="bg-primary text-on-primary px-6 rounded-full"
         >
           Coba Lagi
         </Button>
       </div>
+    );
+  }
+
+  if (phase === "quiz" && (submittedResult || comparison?.hasPostZoo)) {
+    return (
+      <main className="flex min-h-[60vh] flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+        <h1 className="text-lg font-bold text-on-surface">Jawaban kuis akhir sudah tersimpan</h1>
+        <div className="max-w-sm text-sm text-on-surface-variant">
+          {finishError ? (
+            <p role="alert" className="text-error">Kunjungan belum berhasil diakhiri. {finishError}</p>
+          ) : (
+            <p>Akhiri kunjungan untuk melihat ringkasan.</p>
+          )}
+        </div>
+        <Button onClick={handleFinishVisit} className="min-h-12 rounded-full px-6">
+          {finishError ? "Coba Lagi Akhiri Kunjungan" : "Akhiri Kunjungan"}
+        </Button>
+      </main>
     );
   }
 
@@ -302,13 +327,13 @@ export function PostZooContent() {
                       Sebelum
                     </span>
                     <div className="text-3xl font-extrabold text-on-surface-variant/40">
-                      {preTestScore}
+                      {preTestScore ?? "–"}
                     </div>
                   </div>
                   <div className="flex flex-col items-center">
                     <TrendingUp className="text-secondary w-10 h-10 font-bold" />
                     <span className="text-secondary font-bold text-xs mt-1">
-                      +{knowledgeGain}%
+                      {knowledgeGain === null ? "–" : `+${knowledgeGain}%`}
                     </span>
                   </div>
                   <div className="flex flex-col items-center">
@@ -321,7 +346,7 @@ export function PostZooContent() {
                   </div>
                 </div>
 
-                {knowledgeGain > 0 && (
+                {knowledgeGain !== null && knowledgeGain > 0 && (
                   <div className="bg-secondary-container/30 text-on-secondary-container px-4 py-3 rounded-xl inline-flex items-center gap-2">
                     <span className="text-xl">🚀</span>
                     <span className="font-bold text-xs">
@@ -389,7 +414,7 @@ export function PostZooContent() {
 
               {/* Results CTA */}
               <button
-                onClick={() => router.push(ROUTES.visitResult || "/visit-result")}
+                onClick={() => router.push(`${ROUTES.visitResult}?session_id=${activeSessionId}`)}
                 className="w-full bg-primary-container text-on-primary py-4 rounded-full font-bold flex items-center justify-center gap-2 shadow-lg active:scale-95 transition-all text-sm"
               >
                 Lihat Ringkasan Kunjungan 📊
@@ -402,6 +427,11 @@ export function PostZooContent() {
       {/* Fixed Navigation Bottom */}
       {phase === "quiz" && (
         <div className="sticky bottom-0 w-full bg-surface/95 backdrop-blur-md px-edge-margin pt-3 pb-visitor-safe border-t border-outline-variant/30 z-30">
+          {(finishError || quizError) && (
+            <p role="alert" className="mx-auto mb-2 max-w-lg text-sm text-error">
+              {finishError || quizError} Pilih Selesai untuk mencoba lagi.
+            </p>
+          )}
           <div className="mx-auto flex w-full max-w-lg gap-2 sm:gap-4">
             <button
               onClick={prevQuestion}

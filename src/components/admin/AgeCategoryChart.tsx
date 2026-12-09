@@ -4,7 +4,6 @@
 import {
   ComposedChart,
   Bar,
-  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -22,7 +21,6 @@ export default function AgeCategoryChart({ data }: AgeCategoryChartProps) {
   // Transform data for the chart
   const chartData = data.map((item) => ({
     name: item.age_category,
-    count: item.avg_eis_score > 0 ? Math.round(item.avg_eis_score * 5) : 0, // scale for bar visualization
     eis: item.avg_eis_score,
   }));
 
@@ -78,13 +76,9 @@ export default function AgeCategoryChart({ data }: AgeCategoryChartProps) {
                     >
                       <p className="font-label-sm text-on-surface-variant font-bold mb-1.5 uppercase tracking-wide">{label}</p>
                       <div className="space-y-1">
-                        <p className="font-body-sm text-secondary flex items-center gap-1.5 font-semibold">
-                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "var(--color-secondary-container)" }} />
-                          Populasi: {payload[0]?.value}
-                        </p>
                         <p className="font-body-sm text-primary flex items-center gap-1.5 font-semibold">
                           <span className="w-2 h-2 rounded-full bg-primary" />
-                          Rata-rata EIS: {payload[1]?.value}%
+                          Rata-rata EIS: {payload[0]?.value}
                         </p>
                       </div>
                     </div>
@@ -98,20 +92,11 @@ export default function AgeCategoryChart({ data }: AgeCategoryChartProps) {
               wrapperStyle={{ fontSize: "12px", paddingTop: "20px" }}
             />
             <Bar
-              dataKey="count"
-              name="Total Populasi"
-              fill="var(--color-secondary-container)"
-              radius={[0, 6, 6, 0]}
-              barSize={20}
-            />
-            <Line
               dataKey="eis"
               name="Rata-rata EIS"
-              type="monotone"
-              stroke="var(--color-primary)"
-              strokeWidth={3}
-              dot={{ r: 5, strokeWidth: 2, fill: "var(--color-surface-container-lowest)", stroke: "var(--color-primary)" }}
-              activeDot={{ r: 7, strokeWidth: 0, fill: "var(--color-primary)" }}
+              fill="var(--color-primary)"
+              radius={[0, 6, 6, 0]}
+              barSize={20}
             />
           </ComposedChart>
         </ResponsiveContainer>

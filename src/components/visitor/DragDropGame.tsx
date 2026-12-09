@@ -1,8 +1,9 @@
 // src/components/visitor/DragDropGame.tsx
 "use client";
 
-import { useState, useRef, useCallback, useEffect } from "react";
-import { ArrowLeft, Beaker, Trophy, Info, Sparkles, Lightbulb, CheckCircle2, XCircle, Check, RotateCcw } from "lucide-react";
+import { MediaImage } from "@/components/ui/MediaImage";
+import { useState, useRef, useCallback, useEffect, type ReactNode } from "react";
+import { ArrowLeft, Beaker, Trophy, Info, Lightbulb, CheckCircle2, XCircle } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { DragDropConfig } from "@/types/admin.types";
 
@@ -13,6 +14,7 @@ interface DragDropGameProps {
   config: DragDropConfig;
   onComplete: (score: number) => void;
   onBack: () => void;
+  resultActions: ReactNode;
 }
 
 type GamePhase = "playing" | "result";
@@ -30,13 +32,13 @@ function shuffleArray<T>(arr: readonly T[]): T[] {
 
 // ─── Component ──────────────────────────────────────────
 
-export function DragDropGame({ exhibitName, config, onComplete, onBack }: DragDropGameProps) {
+export function DragDropGame({ config, onComplete, onBack, resultActions }: DragDropGameProps) {
   const TOTAL_CORRECT = config.items.filter((i) => i.isCorrect).length;
 
   const [phase, setPhase] = useState<GamePhase>("playing");
   const [currentScore, setCurrentScore] = useState(0);
   const [droppedItems, setDroppedItems] = useState<Set<string>>(new Set());
-  const [shuffledItems, setShuffledItems] = useState<any[]>([]);
+  const [shuffledItems, setShuffledItems] = useState<DragDropConfig["items"]>([]);
   const [shakingItem, setShakingItem] = useState<string | null>(null);
   const [feedbackType, setFeedbackType] = useState<"correct" | "wrong" | null>(null);
   const [dropZoneActive, setDropZoneActive] = useState(false);
@@ -50,7 +52,8 @@ export function DragDropGame({ exhibitName, config, onComplete, onBack }: DragDr
 
   // Initialize shuffled items
   useEffect(() => {
-    setShuffledItems(shuffleArray(config.items));
+    const timer = window.setTimeout(() => setShuffledItems(shuffleArray(config.items)), 0);
+    return () => window.clearTimeout(timer);
   }, [config.items]);
 
   // ─── Game Logic ──────────────────────────────────
@@ -216,18 +219,6 @@ export function DragDropGame({ exhibitName, config, onComplete, onBack }: DragDr
     draggedRef.current = null;
   }
 
-  // ─── Reset Game ──────────────────────────────────
-
-  function handleResetGame() {
-    setPhase("playing");
-    setCurrentScore(0);
-    setDroppedItems(new Set());
-    setShuffledItems(shuffleArray(config.items));
-    setShakingItem(null);
-    setFeedbackType(null);
-    setDropZoneActive(false);
-  }
-
   // ─── Progress ────────────────────────────────────
 
   const progressPercent = TOTAL_CORRECT > 0 ? (currentScore / TOTAL_CORRECT) * 100 : 0;
@@ -280,23 +271,7 @@ export function DragDropGame({ exhibitName, config, onComplete, onBack }: DragDr
             </div>
           </div>
 
-          {/* Bottom Actions Fixed Centered */}
-          <div className="sticky bottom-0 w-full bg-white/95 backdrop-blur-lg border-t border-outline-variant/20 px-edge-margin pt-3 pb-visitor-safe flex gap-2 z-20 shadow-md">
-            <button
-              onClick={handleResetGame}
-              className="flex-1 min-h-11 min-w-0 px-2 py-2 rounded-full bg-white border border-outline-variant/35 text-primary font-plus-jakarta-sans text-[13px] font-black tracking-widest uppercase flex items-center justify-center gap-1.5 hover:bg-surface-container-low transition-all cursor-pointer active:scale-[0.98]"
-            >
-              <RotateCcw className="w-4 h-4 text-primary" />
-              Main Lagi
-            </button>
-            <button
-              onClick={onBack}
-              className="flex-1 min-h-11 min-w-0 px-2 py-2 rounded-full bg-gradient-to-r from-primary to-[#005c24] text-white font-plus-jakarta-sans text-[13px] font-black tracking-widest uppercase flex items-center justify-center gap-1.5 hover:brightness-105 transition-all shadow-lg shadow-primary/25 cursor-pointer active:scale-[0.98]"
-            >
-              <Check className="w-4 h-4 text-white stroke-[3]" />
-              Ke Kandang
-            </button>
-          </div>
+          {resultActions}
         </main>
       </div>
     );
@@ -369,7 +344,7 @@ export function DragDropGame({ exhibitName, config, onComplete, onBack }: DragDr
           )}
         >
           {config.target.imageUrl ? (
-            <img
+            <MediaImage width={96} height={96}
               src={config.target.imageUrl}
               alt={config.target.label}
               className="size-16 sm:size-24 object-contain rounded-2xl border border-outline-variant/10 bg-white/50 p-1"
@@ -423,7 +398,7 @@ export function DragDropGame({ exhibitName, config, onComplete, onBack }: DragDr
                 )}
               >
                 {item.imageUrl ? (
-                  <img
+                  <MediaImage width={64} height={64}
                     src={item.imageUrl}
                     alt={item.label}
                     className="size-12 sm:size-16 object-contain pointer-events-none rounded-xl"

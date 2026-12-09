@@ -1,6 +1,7 @@
 // src/app/(admin)/admin/exhibits/[id]/ExhibitDetailContent.tsx
 "use client";
 
+import { MediaImage } from "@/components/ui/MediaImage";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeCanvas } from "qrcode.react";
@@ -17,6 +18,7 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
+  type TooltipContentProps,
   ResponsiveContainer,
 } from "recharts";
 import { Input } from "@/components/ui/Input";
@@ -37,11 +39,7 @@ interface ExhibitDetailContentProps {
   id: number;
 }
 
-interface CustomTooltipProps {
-  active?: boolean;
-  payload?: any[];
-  label?: string;
-}
+type CustomTooltipProps = Pick<TooltipContentProps<number, string>, "active" | "payload" | "label">;
 
 function CustomChartTooltip({ active, payload, label }: CustomTooltipProps) {
   if (active && payload && payload.length) {
@@ -51,7 +49,7 @@ function CustomChartTooltip({ active, payload, label }: CustomTooltipProps) {
           {label}
         </p>
         <div className="space-y-1.5">
-          {payload.map((item: any, index: number) => (
+          {payload.map((item, index) => (
             <div key={index} className="flex items-center justify-between gap-6">
               <span className="flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant">
                 <span
@@ -106,7 +104,6 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
   const {
     labGames,
     isLoading: isLoadingLab,
-    isSaving: isSavingLab,
     isDeleting: isDeletingLab,
     isDuplicating,
     createGame,
@@ -199,17 +196,13 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
 
   // Initialize Info Form once exhibit details are loaded
   useEffect(() => {
-    if (exhibit) {
-      const isPredefined = zonesList.includes(exhibit.zone_name);
-      setInfoForm({
-        name: exhibit.name,
-        zone: isPredefined ? exhibit.zone_name : "Lainnya",
-        customZone: isPredefined ? "" : exhibit.zone_name,
-        description: exhibit.description || "",
-      });
+    if (!exhibit) return;
+    const timer = window.setTimeout(() => {
+      setInfoForm({ name: exhibit.name, zone: exhibit.zone_name, customZone: "", description: exhibit.description || "" });
       setMainPhotoUrl(exhibit.image_url || null);
-    }
-  }, [exhibit, zonesList]);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [exhibit]);
 
 
   // --- Derived Engagement Statistics ---
@@ -332,6 +325,7 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
 
   async function handleInfoSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isUploadingPhoto || isSavingInfo) return;
     if (!validateInfoForm()) return;
 
     const finalZone = infoForm.zone === "Lainnya" ? infoForm.customZone.trim() : infoForm.zone;
@@ -363,9 +357,9 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
       });
       setMainPhotoUrl(secureUrl);
       toast.success("Foto utama berhasil diunggah! Klik Simpan Perubahan untuk menyimpan.");
-    } catch (err: any) {
+    } catch (err) {
       console.error("Cloudinary upload error:", err);
-      toast.error(err.message || "Gagal mengunggah foto utama.");
+      toast.error(err instanceof Error ? err.message : "Gagal mengunggah foto utama.");
     } finally {
       setIsUploadingPhoto(false);
       if (fileInputRef.current) {
@@ -391,7 +385,7 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
       {/* --- Breadcrumbs --- */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
         <nav aria-label="Breadcrumb" className="flex font-label-sm text-label-sm text-on-surface-variant">
-          <ol className="inline-flex items-center gap-2">
+          <ol className="flex min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
             <li>
               <button
                 onClick={() => router.push(ROUTES.admin.dashboard)}
@@ -533,7 +527,7 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
                         <option value="" disabled>
                           Pilih Zona
                         </option>
-                        {zonesList.map((z) => (
+                        {Array.from(new Set([...zonesList, exhibit.zone_name].filter(Boolean))).map((z) => (
                           <option key={z} value={z}>
                             {z}
                           </option>
@@ -581,6 +575,7 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
                     type="submit" 
                     variant="primary" 
                     isLoading={isSavingInfo} 
+                    disabled={isUploadingPhoto || isSavingInfo}
                     className="rounded-xl px-6 font-semibold shadow-sm active:scale-95 transition-all"
                   >
                     Simpan Perubahan
@@ -620,7 +615,7 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
                   ) : mainPhotoUrl ? (
                     <div className="group relative bg-surface-container-low rounded-2xl overflow-hidden border border-outline-variant/30 shadow-sm transition-all duration-200 hover:shadow-md">
                       <div className="aspect-video w-full bg-surface-container-highest overflow-hidden relative">
-                        <img
+                        <MediaImage fill sizes="(max-width: 768px) 100vw, 320px"
                           src={mainPhotoUrl}
                           alt="Foto Utama Kandang"
                           className="w-full h-full object-cover"
@@ -815,7 +810,7 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
                           {/* Media Preview Area */}
                           <div className="h-40 bg-surface-container-low flex items-center justify-center relative overflow-hidden border-b border-outline-variant/10">
                             {media.mediaType === "IMAGE_INFOGRAPHIC" && (
-                              <img
+                              <MediaImage fill sizes="(max-width: 768px) 100vw, 320px"
                                 src={media.fileUrl}
                                 alt={media.title}
                                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -865,7 +860,7 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
                               type="button"
                               onClick={() => media.id && handleDeleteMedia(media.id)}
                               disabled={isDeletingMedia !== null}
-                              className={`absolute top-2.5 right-2.5 bg-red-600 text-white p-2 rounded-xl shadow-md opacity-0 group-hover:opacity-100 transition-all active:scale-90 duration-200 ${
+                              className={`absolute top-2.5 right-2.5 bg-red-600 text-white p-2 rounded-xl shadow-md md:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all active:scale-90 duration-200 ${
                                 isDeletingMedia === media.id
                                   ? "cursor-wait"
                                   : "hover:bg-red-700 cursor-pointer"
@@ -988,12 +983,12 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
             {/* Stats Cards Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               
-              {/* Total Kunjungan */}
+              {/* Sesi Kunjungan */}
               <div className="group relative overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
                 <div className="flex justify-between items-start">
                   <div>
                     <span className="font-label-sm text-label-sm text-outline font-semibold uppercase tracking-wider select-none">
-                      Total Kunjungan
+                      Sesi Kunjungan
                     </span>
                     <h3 className="font-headline-lg text-headline-lg font-bold text-on-surface mt-1.5">
                       {exhibit.stats?.totalVisitors ?? "0"}
@@ -1012,7 +1007,7 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
                   </div>
                 </div>
                 {/* Glow */}
-                <div className="absolute -bottom-8 -right-8 w-24 h-24 rounded-full bg-primary/5 filter blur-xl opacity-0 group-hover:opacity-100 transition-opacity" />
+                <div className="absolute -bottom-8 -right-8 w-24 h-24 rounded-full bg-primary/5 filter blur-xl md:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity" />
               </div>
 
               {/* Rata-rata Durasi */}
@@ -1039,7 +1034,7 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
                   </div>
                 </div>
                 {/* Glow */}
-                <div className="absolute -bottom-8 -right-8 w-24 h-24 rounded-full bg-secondary/5 filter blur-xl opacity-0 group-hover:opacity-100 transition-opacity" />
+                <div className="absolute -bottom-8 -right-8 w-24 h-24 rounded-full bg-secondary/5 filter blur-xl md:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity" />
               </div>
 
               {/* Media Favorit */}
@@ -1051,7 +1046,7 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
                     </span>
                     <h3
                       className="font-headline-lg text-headline-lg font-bold text-on-surface mt-1.5 truncate"
-                      title={exhibit.stats?.favoriteMedia}
+                      title={exhibit.stats?.favoriteMedia ?? undefined}
                     >
                       {exhibit.stats?.favoriteMedia ?? "-"}
                     </h3>
@@ -1069,7 +1064,7 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
                   </div>
                 </div>
                 {/* Glow */}
-                <div className="absolute -bottom-8 -right-8 w-24 h-24 rounded-full bg-tertiary/5 filter blur-xl opacity-0 group-hover:opacity-100 transition-opacity" />
+                <div className="absolute -bottom-8 -right-8 w-24 h-24 rounded-full bg-tertiary/5 filter blur-xl md:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity" />
               </div>
 
               {/* Knowledge Gain */}
@@ -1080,7 +1075,7 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
                       Knowledge Gain
                     </span>
                     <h3 className="font-headline-lg text-headline-lg font-bold text-on-surface mt-1.5">
-                      +{exhibit.stats?.knowledgeGainPercent ?? "0"}%
+                      {exhibit.stats?.knowledgeGainPercent == null ? "—" : `${exhibit.stats.knowledgeGainPercent}%`}
                     </h3>
                   </div>
                   <div
@@ -1096,7 +1091,7 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
                   </div>
                 </div>
                 {/* Glow */}
-                <div className="absolute -bottom-8 -right-8 w-24 h-24 rounded-full bg-sky-500/5 filter blur-xl opacity-0 group-hover:opacity-100 transition-opacity" />
+                <div className="absolute -bottom-8 -right-8 w-24 h-24 rounded-full bg-sky-500/5 filter blur-xl md:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity" />
               </div>
             </div>
 
@@ -1175,7 +1170,7 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
                           tickLine={false}
                           tick={{ fill: "#6e7a73", fontSize: 11 }}
                         />
-                        <Tooltip content={<CustomChartTooltip />} />
+                        <Tooltip content={CustomChartTooltip} />
                         <Bar
                           yAxisId="left"
                           dataKey="visitors"
@@ -1352,7 +1347,7 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
               </div>
             ) : (
               <div className="overflow-hidden rounded-xl border border-outline-variant/20 shadow-sm bg-white">
-                <div className="overflow-x-auto">
+                <div className="max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel permainan lab">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="bg-surface-container-low/50 border-b border-outline-variant/20 font-label-sm text-label-sm text-on-surface-variant">
@@ -1518,7 +1513,6 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
           setSelectedGame(null);
         }}
         game={selectedGame}
-        exhibitId={id}
         onCreate={createGame}
         onUpdate={updateGame}
       />

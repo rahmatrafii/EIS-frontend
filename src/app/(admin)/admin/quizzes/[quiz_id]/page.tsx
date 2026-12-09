@@ -63,6 +63,11 @@ export default function QuizBuilderPage() {
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [exhibits, setExhibits] = useState<AdminExhibit[]>([]);
+  const [quizAttempt, retryQuiz] = useState(0);
+  const [exhibitAttempt, retryExhibits] = useState(0);
+  const [loadError, setLoadError] = useState<{ message: string; missing: boolean } | null>(null);
+  const [exhibitError, setExhibitError] = useState<string | null>(null);
+  const [isLoadingExhibits, setIsLoadingExhibits] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   
   const [isReadOnly, setIsReadOnly] = useState(false);
@@ -73,68 +78,70 @@ export default function QuizBuilderPage() {
   // Stepper ref for scroll alignment
   const stepperRef = useRef<HTMLDivElement>(null);
 
-  // --- Fetch Exhibits List ---
   useEffect(() => {
+    let current = true;
     async function loadExhibits() {
-      const res = await getAdminExhibits();
-      if (res.success && res.data) {
-        setExhibits(res.data.filter((ex) => ex.is_active));
-      }
-    }
-    loadExhibits();
-  }, []);
-
-  // --- Load Quiz details in view/edit mode ---
-  useEffect(() => {
-    if (!quiz_id) return;
-    
-    if (isNew) {
-      setIsReadOnly(false);
-      setIsLoading(false);
-      return;
-    }
-
-    async function loadQuizDetail() {
-      setIsLoading(true);
       try {
-        const res = await getAdminQuizDetail(Number(quiz_id));
+        const res = await getAdminExhibits();
+        if (!current) return;
         if (res.success) {
-          const quiz = res.data;
-          setForm({
-            title: quiz.title,
-            quizType: quiz.quizType,
-            ageCategory: quiz.ageCategory,
-            scope: quiz.scope,
-            exhibitId: quiz.exhibitId !== null ? String(quiz.exhibitId) : "",
-          });
-
-          const mappedQuestions = quiz.questions.map((q) => ({
-            id: String(q.id),
-            questionText: q.questionText,
-            optionA: q.optionA,
-            optionB: q.optionB,
-            optionC: q.optionC,
-            optionD: q.optionD,
-            correctOption: q.correctOption,
-            points: q.points,
-          }));
-
-          setQuestions(mappedQuestions);
-          setIsReadOnly(false);
+          setExhibits(res.data);
+          setExhibitError(null);
         } else {
-          toast.error(res.error?.message || "Gagal memuat detail kuis.");
-          router.push(ROUTES.admin.quizzes);
+          setExhibitError(res.error.message);
         }
-      } catch (err) {
-        toast.error("Gagal memuat detail kuis.");
-        router.push(ROUTES.admin.quizzes);
+      } catch {
+        if (current) setExhibitError("Daftar kandang gagal dimuat.");
       } finally {
-        setIsLoading(false);
+        if (current) setIsLoadingExhibits(false);
       }
     }
+    void loadExhibits();
+    return () => { current = false; };
+  }, [exhibitAttempt]);
 
-    loadQuizDetail();
-  }, [quiz_id, isNew, router, toast]);
+  useEffect(() => {
+    let current = true;
+    async function loadQuizDetail() {
+      await Promise.resolve();
+      if (!current) return;
+      setLoadError(null);
+      setIsLoading(!isNew);
+      if (isNew) return;
+      try {
+        const id = Number(quiz_id);
+        if (!Number.isInteger(id) || id < 1) {
+          setLoadError({ message: "ID kuis tidak valid.", missing: true });
+          return;
+        }
+
+        const res = await getAdminQuizDetail(id);
+        if (!current) return;
+        if (!res.success) {
+          setLoadError({ message: res.error.message, missing: res.error.statusCode === 404 });
+          return;
+        }
+
+        const quiz = res.data;
+        setForm({
+          title: quiz.title,
+          quizType: quiz.quizType,
+          ageCategory: quiz.ageCategory,
+          scope: quiz.scope,
+          exhibitId: quiz.exhibitId == null ? "" : String(quiz.exhibitId),
+        });
+        setQuestions(quiz.questions.map(q => ({ ...q, id: String(q.id) })));
+        setActiveIndex(0);
+        setIsReadOnly(false);
+      } catch {
+        if (current) setLoadError({ message: "Gagal memuat detail kuis.", missing: false });
+      } finally {
+        if (current) setIsLoading(false);
+      }
+    }
+    void loadQuizDetail();
+    return () => { current = false; };
+  }, [quiz_id, isNew, quizAttempt]);
 
   // Scroll active stepper item into view
   useEffect(() => {
@@ -147,7 +154,7 @@ export default function QuizBuilderPage() {
   }, [activeIndex]);
 
   // --- Form Handlers ---
-  function handleFormChange(field: keyof QuizFormState, value: any) {
+  function handleFormChange<K extends keyof QuizFormState>(field: K, value: QuizFormState[K]) {
     if (isReadOnly) return;
     setForm((prev) => {
       const updated = { ...prev, [field]: value };
@@ -163,7 +170,7 @@ export default function QuizBuilderPage() {
     }
   }
 
-  function handleQuestionChange(field: keyof QuestionDraft, value: any) {
+  function handleQuestionChange<K extends keyof QuestionDraft>(field: K, value: QuestionDraft[K]) {
     if (isReadOnly) return;
     setQuestions((prev) => {
       const updated = [...prev];
@@ -235,7 +242,7 @@ export default function QuizBuilderPage() {
   // --- Submit ---
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (isReadOnly) return;
+    if (isReadOnly || isSubmitting || (form.scope === "EXHIBIT" && (isLoadingExhibits || !!exhibitError))) return;
 
     // Build validator payload
     const validatorPayload = {
@@ -302,11 +309,14 @@ export default function QuizBuilderPage() {
 
       if (result.success) {
         toast.success(isNew ? "Kuis berhasil disimpan!" : "Kuis berhasil diperbarui!");
+        if (!isNew && result.data.quizId !== Number(quiz_id)) {
+          router.replace(ROUTES.admin.quizBuilder(result.data.quizId));
+        }
         setShowSuccessOverlay(true);
       } else {
         toast.error(result.error.message);
       }
-    } catch (err) {
+    } catch {
       setIsSubmitting(false);
       toast.error("Terjadi kesalahan sistem saat menyimpan kuis.");
     }
@@ -349,10 +359,23 @@ export default function QuizBuilderPage() {
     );
   }
 
+  if (loadError) {
+    return (
+      <section role="alert" className="space-y-3 rounded-2xl border border-outline-variant/30 p-6">
+        <h1 className="text-xl font-semibold">{loadError.missing ? "Kuis tidak ditemukan" : "Detail kuis gagal dimuat"}</h1>
+        <p>{loadError.message}</p>
+        <div className="flex flex-wrap gap-2">
+          {!loadError.missing && <Button type="button" onClick={() => retryQuiz(value => value + 1)}>Coba lagi</Button>}
+          <Button type="button" variant="ghost" onClick={() => router.push(ROUTES.admin.quizzes)}>Kembali ke daftar kuis</Button>
+        </div>
+      </section>
+    );
+  }
+
   const currentQ = questions[activeIndex];
 
   return (
-    <div className="space-y-6 flex flex-col h-[calc(100vh-120px)]">
+    <div className="space-y-6 flex flex-col lg:h-[calc(100dvh-120px)]">
       {/* ────────────── CSS Helpers ────────────── */}
       <style
         dangerouslySetInnerHTML={{
@@ -372,10 +395,10 @@ export default function QuizBuilderPage() {
       <div className="shrink-0 flex items-center justify-between">
         <nav
           aria-label="Breadcrumb"
-          className="flex font-label-sm text-label-sm"
+          className="flex min-w-0 font-label-sm text-label-sm"
           style={{ color: "var(--color-on-surface-variant)" }}
         >
-          <ol className="inline-flex items-center gap-2">
+          <ol className="flex min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
             <li>
               <button
                 onClick={() => router.push(ROUTES.admin.dashboard)}
@@ -408,12 +431,12 @@ export default function QuizBuilderPage() {
       </div>
 
       {/* ────────────── Split Layout Canvas ────────────── */}
-      <div className="flex-1 flex flex-col lg:flex-row gap-6 overflow-hidden min-h-0 relative">
+      <div className="flex-1 flex flex-col lg:flex-row gap-4 lg:gap-6 lg:overflow-hidden min-h-0 relative">
         
         {/* Left Panel: Quiz Information */}
         <div className="w-full lg:w-[35%] flex flex-col gap-4 min-h-0">
           <div
-            className="bg-surface-container-lowest rounded-2xl p-6 flex-1 overflow-y-auto"
+            className="bg-surface-container-lowest rounded-2xl p-3 sm:p-6 flex-1 lg:overflow-y-auto"
             style={{
               border: "1px solid rgba(189,201,193,0.3)",
               boxShadow: "0px 4px 20px rgba(0,0,0,0.02)",
@@ -443,7 +466,7 @@ export default function QuizBuilderPage() {
                 <div className="relative">
                   <select
                     value={form.quizType}
-                    onChange={(e) => handleFormChange("quizType", e.target.value)}
+                    onChange={(e) => handleFormChange("quizType", e.target.value as QuizFormState["quizType"])}
                     disabled={isReadOnly}
                     className="w-full px-4 py-3 rounded-xl border bg-white text-on-surface transition-all cursor-pointer appearance-none focus:outline-none border-outline-variant/60 hover:border-outline-variant focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:cursor-not-allowed disabled:bg-surface-container-low"
                   >
@@ -531,22 +554,33 @@ export default function QuizBuilderPage() {
                     <select
                       value={form.exhibitId}
                       onChange={(e) => handleFormChange("exhibitId", e.target.value)}
-                      disabled={isReadOnly}
+                      disabled={isReadOnly || isLoadingExhibits || !!exhibitError}
+                      aria-label="Pilih kandang"
                       className={cn(
                         "w-full px-4 py-3 rounded-xl border bg-white text-on-surface transition-all cursor-pointer appearance-none focus:outline-none border-outline-variant/60 hover:border-outline-variant focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:cursor-not-allowed disabled:bg-surface-container-low",
                         errors.exhibitId ? "border-error focus:border-error focus:ring-error" : "border-outline-variant/60"
                       )}
                     >
-                      <option value="">Pilih Kandang...</option>
-                      {exhibits.map((ex) => (
+                      <option value="">{isLoadingExhibits ? "Memuat kandang…" : "Pilih Kandang…"}</option>
+                      {exhibits.filter(ex => ex.is_active || String(ex.id) === form.exhibitId).map((ex) => (
                         <option key={ex.id} value={ex.id}>
-                          {ex.name}
+                          {ex.name}{ex.is_active ? "" : " (nonaktif)"}
                         </option>
                       ))}
                     </select>
                     <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-outline pointer-events-none select-none">
                       arrow_drop_down
                     </span>
+                    {exhibitError && (
+                      <div role="alert" className="mt-2 text-sm text-error">
+                        <p>Daftar kandang gagal dimuat. {exhibitError}</p>
+                        <button type="button" className="font-semibold underline" onClick={() => {
+                          setIsLoadingExhibits(true);
+                          setExhibitError(null);
+                          retryExhibits(value => value + 1);
+                        }}>Coba lagi</button>
+                      </div>
+                    )}
                     {errors.exhibitId && (
                       <span className="text-error text-xs ml-1 mt-1 block">{errors.exhibitId}</span>
                     )}
@@ -607,6 +641,7 @@ export default function QuizBuilderPage() {
               <Button
                 onClick={handleSubmit}
                 isLoading={isSubmitting}
+                disabled={form.scope === "EXHIBIT" && (isLoadingExhibits || !!exhibitError)}
                 className="w-full h-12 rounded-xl text-sm font-bold shadow-sm cursor-pointer"
                 id="submit-quiz-button"
               >
@@ -634,7 +669,7 @@ export default function QuizBuilderPage() {
         >
           
           {/* Header */}
-          <div className="px-6 py-4 border-b border-outline/10 flex justify-between items-center bg-surface-container-low/30 shrink-0">
+          <div className="px-3 sm:px-6 py-4 border-b border-outline/10 flex flex-wrap gap-2 justify-between items-center bg-surface-container-low/30 shrink-0">
             <h2 className="text-headline-sm font-headline-sm font-bold text-on-surface">
               Soal {activeIndex + 1} dari {questions.length}
             </h2>
@@ -685,7 +720,7 @@ export default function QuizBuilderPage() {
           </div>
 
           {/* Question Form Area (Scrollable) */}
-          <div className="flex-1 overflow-y-auto p-6 min-h-0 bg-surface-container-lowest">
+          <div className="flex-1 lg:overflow-y-auto p-3 sm:p-6 min-h-0 bg-surface-container-lowest">
             {currentQ ? (
               <div className="border border-outline-variant/40 rounded-2xl p-6 bg-surface-container-lowest/50 space-y-6">
                 
@@ -804,7 +839,7 @@ export default function QuizBuilderPage() {
           </div>
 
           {/* Builder Footer (Navigation & Delete Question) */}
-          <div className="px-6 py-4 border-t border-outline/10 bg-surface-container-low/20 flex justify-between items-center shrink-0">
+          <div className="px-3 sm:px-6 py-4 border-t border-outline/10 bg-surface-container-low/20 flex flex-wrap gap-2 justify-between items-center shrink-0">
             {!isReadOnly ? (
               <button
                 onClick={handleDeleteQuestion}

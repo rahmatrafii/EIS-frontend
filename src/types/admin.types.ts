@@ -18,7 +18,12 @@ export interface DashboardSummary {
 export interface TopExhibit {
   exhibit_id: number;
   exhibit_name: string;
+  zone_name?: string;
   avg_duration: number;
+  total_visits?: number;
+  avg_knowledge_gain?: number;
+  age_breakdown?: { anak: number; remaja: number; dewasa: number };
+  media_breakdown?: { audio: number; video: number; infographic: number; interactive: number };
 }
 
 export interface MediaEffectiveness {
@@ -29,6 +34,8 @@ export interface MediaEffectiveness {
 export interface AgeCategoryPerformance {
   age_category: "CHILD" | "TEEN" | "ADULT";
   avg_eis_score: number;
+  avg_knowledge_gain?: number;
+  favorite_media?: string | null;
 }
 
 export interface TrendItem {
@@ -104,8 +111,8 @@ export interface AdminExhibitDetail extends AdminExhibit {
   stats?: {
     totalVisitors: number;
     avgDurationMinutes: number;
-    favoriteMedia: string;
-    knowledgeGainPercent: number;
+    favoriteMedia?: string | null;
+    knowledgeGainPercent?: number | null;
   };
 }
 
@@ -119,6 +126,7 @@ export interface AdminQuiz {
   exhibitId: number | null;
   exhibitName?: string;
   createdAt: string;
+  questionCount?: number;
   questions: {
     id: number;
     quizId: number;

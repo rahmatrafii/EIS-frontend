@@ -35,15 +35,18 @@ export default function VerifyOtpPage() {
 
   // Ambil e-mail dari sessionStorage saat mount
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const storedEmail = sessionStorage.getItem("email");
-      if (!storedEmail) {
-        toast.warning("Silakan isi registrasi terlebih dahulu.");
-        router.replace(ROUTES.register);
-        return;
+    const timer = window.setTimeout(() => {
+      if (typeof window !== "undefined") {
+        const storedEmail = sessionStorage.getItem("email");
+        if (!storedEmail) {
+          toast.warning("Silakan isi registrasi terlebih dahulu.");
+          router.replace(ROUTES.register);
+          return;
+        }
+        setEmail(storedEmail);
       }
-      setEmail(storedEmail);
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [router, toast]);
 
   // Callback dari OtpCountdown saat timer habis (00:00)

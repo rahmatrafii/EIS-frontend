@@ -30,11 +30,14 @@ export function OtpInput({
 
   // Efek untuk reset/clear input jika terjadi error
   useEffect(() => {
-    if (hasError) {
-      setValues(Array(length).fill(""));
-      // Fokus kembali ke input pertama
-      inputRefs.current[0]?.focus();
-    }
+    const timer = window.setTimeout(() => {
+      if (hasError) {
+        setValues(Array(length).fill(""));
+        // Fokus kembali ke input pertama
+        inputRefs.current[0]?.focus();
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [hasError, length]);
 
   // Menangani perubahan input karakter per kotak

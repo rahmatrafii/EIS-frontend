@@ -1,6 +1,8 @@
 // src/components/admin/QuizPreviewModal.tsx
 "use client";
 
+import { useId } from "react";
+import { ModalDialog } from "@/components/ui/ModalDialog";
 import { useRouter } from "next/navigation";
 import type { AdminQuiz } from "@/types/admin.types";
 import { ROUTES } from "@/constants/routes";
@@ -17,6 +19,7 @@ export default function QuizPreviewModal({
   quiz,
 }: QuizPreviewModalProps) {
   const router = useRouter();
+  const titleId = useId();
 
   if (!isOpen || !quiz) return null;
 
@@ -73,16 +76,10 @@ export default function QuizPreviewModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-[#191c1d]/40 backdrop-blur-sm transition-opacity"
-        onClick={onClose}
-      />
-
+    <ModalDialog isOpen={isOpen} onClose={onClose} labelledBy={titleId} className="max-w-[600px]">
       {/* Modal Container */}
       <div
-        className="relative bg-surface-container-lowest w-full max-w-[600px] max-h-[90vh] rounded-[24px] shadow-[0px_10px_30px_rgba(0,0,0,0.08)] flex flex-col m-4 overflow-hidden"
+        className="relative bg-surface-container-lowest w-full max-w-[600px] max-h-[90dvh] rounded-[24px] shadow-[0px_10px_30px_rgba(0,0,0,0.08)] flex flex-col overflow-hidden"
         style={{
           animation: "modalFadeIn 0.2s ease-out forwards",
         }}
@@ -99,7 +96,7 @@ export default function QuizPreviewModal({
         <div className="px-6 py-4 border-b border-surface-container-high flex items-start justify-between bg-surface-bright sticky top-0 z-10">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <h3 className="text-headline-sm font-headline-sm text-on-surface font-bold leading-snug">
+              <h3 id={titleId} className="text-headline-sm font-headline-sm text-on-surface font-bold leading-snug">
                 {quiz.title}
               </h3>
               {getQuizTypeBadge(quiz.quizType)}
@@ -129,6 +126,9 @@ export default function QuizPreviewModal({
           </div>
           <button
             className="p-1 text-on-surface-variant hover:bg-surface-container-high rounded-full transition-colors"
+            type="button"
+            autoFocus
+            aria-label="Tutup pratinjau kuis"
             onClick={onClose}
           >
             <span className="material-symbols-outlined block">close</span>
@@ -284,6 +284,6 @@ export default function QuizPreviewModal({
           </button>
         </div>
       </div>
-    </div>
+    </ModalDialog>
   );
 }

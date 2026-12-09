@@ -8,7 +8,7 @@ import QuizTable from "@/components/admin/QuizTable";
 import QuizPreviewModal from "@/components/admin/QuizPreviewModal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import { Spinner } from "@/components/ui/Spinner";
-import { deleteAdminQuiz } from "@/services/admin.service";
+import { archiveAdminQuiz, getAdminQuizDetail } from "@/services/admin.service";
 import { useToast } from "@/stores/ToastContext";
 import { ROUTES } from "@/constants/routes";
 import type { AdminQuiz } from "@/types/admin.types";
@@ -35,9 +35,14 @@ export default function QuizListPage() {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [selectedQuiz, setSelectedQuiz] = useState<AdminQuiz | null>(null);
 
-  function handleOpenPreview(quiz: AdminQuiz) {
-    setSelectedQuiz(quiz);
-    setIsPreviewOpen(true);
+  async function handleOpenPreview(quiz: AdminQuiz) {
+    const result = await getAdminQuizDetail(quiz.id);
+    if (result.success) {
+      setSelectedQuiz(result.data);
+      setIsPreviewOpen(true);
+    } else {
+      toast.error(result.error.message);
+    }
   }
 
   function handleClosePreview() {
@@ -64,16 +69,16 @@ export default function QuizListPage() {
     if (!quizToDelete) return;
     setIsDeleting(true);
     try {
-      const result = await deleteAdminQuiz(quizToDelete.id);
+      const result = await archiveAdminQuiz(quizToDelete.id);
       if (result.success) {
-        toast.success(result.data.message || "Kuis berhasil dihapus.");
+        toast.success(result.data.message || "Kuis berhasil diarsipkan.");
         handleCloseDelete();
         refetch();
       } else {
-        toast.error(result.error.message || "Gagal menghapus kuis.");
+        toast.error(result.error.message || "Gagal mengarsipkan kuis.");
       }
-    } catch (err: any) {
-      toast.error(err?.message || "Terjadi kesalahan saat menghapus kuis.");
+    } catch {
+      toast.error("Terjadi kesalahan saat mengarsipkan kuis.");
     } finally {
       setIsDeleting(false);
     }
@@ -370,9 +375,9 @@ export default function QuizListPage() {
         isOpen={isDeleteOpen}
         onClose={handleCloseDelete}
         onConfirm={handleConfirmDelete}
-        title="Hapus Kuis"
-        description={`Apakah Anda yakin ingin menghapus kuis <strong>"${quizToDelete?.title}"</strong>? Semua data soal dalam kuis ini serta riwayat pengerjaan terkait akan dihapus secara permanen.`}
-        confirmLabel="Hapus"
+        title="Arsipkan Kuis"
+        description={<>Kuis <strong>{quizToDelete?.title}</strong> akan dikeluarkan dari daftar aktif. Riwayat pengerjaan tetap tersimpan.</>}
+        confirmLabel="Arsipkan"
         cancelLabel="Batal"
         variant="danger"
         isLoading={isDeleting}

@@ -63,19 +63,14 @@ export default function ContentEditor({
     },
   });
 
-  // Synchronize form with existing content
+  // Synchronize form after the saved content has been replaced.
   useEffect(() => {
-    if (existingContent) {
-      setForm({
-        title: existingContent.contentTitle,
-        body: existingContent.contentBody,
-      });
+    const timer = window.setTimeout(() => {
+      setForm({ title: existingContent?.contentTitle ?? "", body: existingContent?.contentBody ?? "" });
       setIsEditing(false);
-    } else {
-      setForm({ title: "", body: "" });
-      setIsEditing(false);
-    }
-    setErrors({});
+      setErrors({});
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [existingContent, ageCategory]);
 
   // Synchronize Tiptap editor content when existingContent or ageCategory changes

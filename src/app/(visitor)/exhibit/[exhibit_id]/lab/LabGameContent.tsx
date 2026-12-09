@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { submitLabLog, getVisitorLabGames } from "@/services/track.service";
-import { Beaker } from "lucide-react";
+import { Beaker, Check, RotateCcw } from "lucide-react";
 import { PageLoader } from "@/components/ui/PageLoader";
-import { useToast } from "@/stores/ToastContext";
 import { ROUTES } from "@/constants/routes";
 import { DragDropGame } from "@/components/visitor/DragDropGame";
 import { MatchingGame } from "@/components/visitor/MatchingGame";
 import { PictureChoiceGame } from "@/components/visitor/PictureChoiceGame";
+import { cn } from "@/lib/cn";
+import type { LabLogPayload } from "@/types/tracking.types";
 import type {
   AdminLabGame,
   DragDropConfig,
@@ -26,10 +27,10 @@ export function LabGameContent({ exhibitId }: LabGameContentProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const gameId = searchParams.get("gameId");
-  const { toast } = useToast();
 
   const [exhibitName, setExhibitName] = useState("Satwa");
   const [interactionId, setInteractionId] = useState<number | null>(null);
+  const [round, setRound] = useState(0);
   
   const [games, setGames] = useState<AdminLabGame[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,67 +38,51 @@ export function LabGameContent({ exhibitId }: LabGameContentProps) {
 
   // Load exhibit data from sessionStorage on mount
   useEffect(() => {
-    const storedExhibit = sessionStorage.getItem("eis_current_exhibit");
-    const storedIntId = sessionStorage.getItem("eis_current_interaction_id");
+    const timer = window.setTimeout(() => {
+      const storedExhibit = sessionStorage.getItem("eis_current_exhibit");
+      const storedIntId = sessionStorage.getItem("eis_current_interaction_id");
 
-    if (storedExhibit) {
-      try {
-        const parsed = JSON.parse(storedExhibit) as { name?: string };
-        if (parsed.name) {
-          setExhibitName(parsed.name);
+      if (storedExhibit) {
+        try {
+          const parsed = JSON.parse(storedExhibit) as { name?: string };
+          if (parsed.name) {
+            setExhibitName(parsed.name);
+          }
+        } catch {
+          // Ignore parse errors
         }
-      } catch {
-        // Ignore parse errors
       }
-    }
 
-    if (storedIntId) {
-      setInteractionId(parseInt(storedIntId, 10));
-    }
+      if (storedIntId) {
+        setInteractionId(parseInt(storedIntId, 10));
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   // Fetch games on mount
   useEffect(() => {
-    if (exhibitId) {
+    if (!exhibitId) return;
+    let current = true;
+    const timer = window.setTimeout(async () => {
       setLoading(true);
       setError(null);
-      getVisitorLabGames(Number(exhibitId))
-        .then((res) => {
-          if (res.success) {
-            setGames(res.data);
-          } else {
-            setError(res.error.message || "Gagal memuat game");
-          }
-        })
-        .catch((err) => {
-          console.error(err);
-          setError("Gagal memuat game");
-        })
-        .finally(() => setLoading(false));
-    }
+      const result = await getVisitorLabGames(Number(exhibitId));
+      if (!current) return;
+      if (result.success) setGames(result.data);
+      else setError(result.error.message || "Gagal memuat game");
+      setLoading(false);
+    }, 0);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
   }, [exhibitId]);
 
   // Find the selected game or use the first active game as fallback
   const selectedGame = gameId
     ? games.find((g) => g.id === Number(gameId))
     : games[0];
-
-  // Handle game completion — submit lab log to backend
-  async function handleGameComplete(score: number) {
-    if (!interactionId || !selectedGame) return;
-
-    try {
-      await submitLabLog({
-        interactionId,
-        gameName: selectedGame.title,
-        actionTaken: "COMPLETED",
-        scoreAchieved: score,
-      });
-    } catch (err) {
-      console.error("Gagal mengirim lab log:", err);
-      toast.error("Gagal menyimpan skor game.");
-    }
-  }
 
   // Handle back navigation
   function handleBack() {
@@ -136,25 +121,130 @@ export function LabGameContent({ exhibitId }: LabGameContentProps) {
     );
   }
 
-  // Render game based on type
+  return (
+    <LabGameRound
+      key={`${exhibitId}:${selectedGame.id}:${round}`}
+      selectedGame={selectedGame}
+      exhibitName={exhibitName}
+      interactionId={interactionId}
+      onBack={handleBack}
+      onReplay={() => setRound((current) => current + 1)}
+    />
+  );
+}
+
+type LabScoreSave =
+  | { status: "saving" | "retrying" | "saved" | "failed"; payload: LabLogPayload }
+  | { status: "unavailable" };
+
+const saveMessages = {
+  saving: "Menyimpan skor…",
+  retrying: "Menyimpan skor…",
+  saved: "Skor tersimpan.",
+  failed: "Skor belum tersimpan.",
+  unavailable: "Skor tidak dapat disimpan tanpa kunjungan kandang aktif.",
+};
+
+interface LabGameRoundProps {
+  selectedGame: AdminLabGame;
+  exhibitName: string;
+  interactionId: number | null;
+  onBack: () => void;
+  onReplay: () => void;
+}
+
+function LabGameRound({ selectedGame, exhibitName, interactionId, onBack, onReplay }: LabGameRoundProps) {
+  const [save, setSave] = useState<LabScoreSave | null>(null);
+  const currentSave = useRef<LabScoreSave | null>(null);
+
+  function updateSave(next: LabScoreSave) {
+    currentSave.current = next;
+    setSave(next);
+  }
+
+  async function saveScore(payload: LabLogPayload) {
+    updateSave({ status: currentSave.current?.status === "failed" ? "retrying" : "saving", payload });
+
+    try {
+      const result = await submitLabLog(payload);
+      updateSave({ status: result.success ? "saved" : "failed", payload });
+    } catch {
+      updateSave({ status: "failed", payload });
+    }
+  }
+
+  function handleGameComplete(score: number) {
+    if (currentSave.current) return;
+
+    if (interactionId === null || !Number.isInteger(interactionId) || interactionId < 1) {
+      updateSave({ status: "unavailable" });
+      return;
+    }
+
+    void saveScore({
+      interactionId,
+      gameName: selectedGame.title,
+      actionTaken: "COMPLETED",
+      scoreAchieved: score,
+    });
+  }
+
+  function handleRetry() {
+    if (currentSave.current?.status === "failed") {
+      void saveScore(currentSave.current.payload);
+    }
+  }
+
+  const saving = save?.status === "saving" || save?.status === "retrying";
+  const failed = save?.status === "failed" || save?.status === "unavailable";
+  const resultActions = (
+    <div className="sticky bottom-0 z-20 grid w-full gap-2 border-t border-outline-variant/20 bg-white/95 px-edge-margin pt-3 pb-visitor-safe shadow-md backdrop-blur-lg">
+      <p
+        role="status"
+        className={cn("text-center font-inter text-sm font-semibold", failed ? "text-red-700" : "text-on-surface-variant")}
+      >
+        {save ? saveMessages[save.status] : null}
+      </p>
+      {save?.status === "failed" || save?.status === "retrying" ? (
+        <button
+          type="button"
+          onClick={handleRetry}
+          aria-disabled={saving}
+          className="min-h-11 w-full cursor-pointer rounded-full bg-primary px-3 py-2 font-plus-jakarta-sans text-sm font-bold text-white hover:brightness-105 aria-disabled:cursor-wait aria-disabled:opacity-60"
+        >
+          Coba Simpan Lagi
+        </button>
+      ) : null}
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={onReplay}
+          disabled={saving}
+          className="flex-1 min-h-11 min-w-0 px-2 py-2 rounded-full bg-white border border-outline-variant/35 text-primary font-plus-jakarta-sans text-[13px] font-black tracking-widest uppercase flex items-center justify-center gap-1.5 hover:bg-surface-container-low transition-all cursor-pointer active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
+        >
+          <RotateCcw aria-hidden="true" className="w-4 h-4 text-primary" />
+          Main Lagi
+        </button>
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={saving}
+          className="flex-1 min-h-11 min-w-0 px-2 py-2 rounded-full bg-gradient-to-r from-primary to-[#005c24] text-white font-plus-jakarta-sans text-[13px] font-black tracking-widest uppercase flex items-center justify-center gap-1.5 hover:brightness-105 transition-all shadow-lg shadow-primary/25 cursor-pointer active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
+        >
+          <Check aria-hidden="true" className="w-4 h-4 text-white stroke-[3]" />
+          Ke Kandang
+        </button>
+      </div>
+    </div>
+  );
+
+  const gameProps = { onComplete: handleGameComplete, onBack, resultActions };
   if (selectedGame.gameType === "MATCHING") {
-    return (
-      <MatchingGame
-        config={selectedGame.gameConfig as MatchingConfig}
-        onComplete={handleGameComplete}
-        onBack={handleBack}
-      />
-    );
+    return <MatchingGame config={selectedGame.gameConfig as MatchingConfig} {...gameProps} />;
   }
 
   if (selectedGame.gameType === "PICTURE_CHOICE") {
-    return (
-      <PictureChoiceGame
-        config={selectedGame.gameConfig as PictureChoiceConfig}
-        onComplete={handleGameComplete}
-        onBack={handleBack}
-      />
-    );
+    return <PictureChoiceGame config={selectedGame.gameConfig as PictureChoiceConfig} {...gameProps} />;
   }
 
   // Fallback to DRAG_DROP
@@ -162,8 +252,7 @@ export function LabGameContent({ exhibitId }: LabGameContentProps) {
     <DragDropGame
       exhibitName={exhibitName}
       config={selectedGame.gameConfig as DragDropConfig}
-      onComplete={handleGameComplete}
-      onBack={handleBack}
+      {...gameProps}
     />
   );
 }

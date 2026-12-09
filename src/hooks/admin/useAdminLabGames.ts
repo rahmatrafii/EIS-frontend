@@ -33,24 +33,24 @@ export function useAdminLabGames(exhibitId: number) {
       } else {
         setError(result.error.message);
       }
-    } catch (err: any) {
-      setError(err?.message || "Gagal memuat game lab.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal memuat game lab.");
     } finally {
       setIsLoading(false);
     }
   }, [exhibitId]);
 
   useEffect(() => {
-    if (exhibitId) {
-      fetchGames();
-    }
+    if (!exhibitId) return;
+    const timer = window.setTimeout(() => void fetchGames(), 0);
+    return () => window.clearTimeout(timer);
   }, [exhibitId, fetchGames]);
 
   const handleCreateGame = async (payload: {
     ageCategory: "CHILD" | "TEEN" | "ADULT" | "ALL";
     gameType: "DRAG_DROP" | "MATCHING" | "PICTURE_CHOICE";
     title: string;
-    gameConfig: any;
+    gameConfig: AdminLabGame["gameConfig"];
   }) => {
     setIsSaving(true);
     try {
@@ -67,8 +67,8 @@ export function useAdminLabGames(exhibitId: number) {
         toast.error(result.error.message);
         return false;
       }
-    } catch (err: any) {
-      toast.error(err?.message || "Gagal membuat game lab.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal membuat game lab.");
       return false;
     } finally {
       setIsSaving(false);
@@ -81,7 +81,7 @@ export function useAdminLabGames(exhibitId: number) {
       ageCategory?: "CHILD" | "TEEN" | "ADULT" | "ALL";
       gameType?: "DRAG_DROP" | "MATCHING" | "PICTURE_CHOICE";
       title?: string;
-      gameConfig?: any;
+      gameConfig?: AdminLabGame["gameConfig"];
     }
   ) => {
     setIsSaving(true);
@@ -96,8 +96,8 @@ export function useAdminLabGames(exhibitId: number) {
         toast.error(result.error.message);
         return false;
       }
-    } catch (err: any) {
-      toast.error(err?.message || "Gagal memperbarui game lab.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal memperbarui game lab.");
       return false;
     } finally {
       setIsSaving(false);
@@ -117,8 +117,8 @@ export function useAdminLabGames(exhibitId: number) {
         toast.error(result.error.message);
         return false;
       }
-    } catch (err: any) {
-      toast.error(err?.message || "Gagal menghapus game lab.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal menghapus game lab.");
       return false;
     } finally {
       setIsDeleting(null);
@@ -145,8 +145,8 @@ export function useAdminLabGames(exhibitId: number) {
         toast.error(result.error.message);
         return false;
       }
-    } catch (err: any) {
-      toast.error(err?.message || "Gagal menduplikat game lab.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal menduplikat game lab.");
       return false;
     } finally {
       setIsDuplicating(null);
@@ -177,8 +177,8 @@ export function useAdminLabGames(exhibitId: number) {
           )
         );
       }
-    } catch (err: any) {
-      toast.error(err?.message || "Gagal mengubah status aktif game.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal mengubah status aktif game.");
       // Revert status
       setLabGames((prev) =>
         prev.map((game) =>
