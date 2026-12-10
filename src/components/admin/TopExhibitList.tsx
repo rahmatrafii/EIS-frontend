@@ -103,7 +103,7 @@ export default function TopExhibitList({ exhibits }: TopExhibitListProps) {
               <span
                 className="font-label-sm text-label-sm block mt-0.5 text-outline/80"
               >
-                Rata-rata: {Math.round(exhibit.avg_duration / 60)}m per kunjungan
+                Rata-rata per interaksi: {Math.round(exhibit.avg_duration / 60)} menit
               </span>
             </div>
 

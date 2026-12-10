@@ -56,7 +56,7 @@ function ScoreDetails({ sessionId }: { sessionId: string | null }) {
       if (profileRes.success) {
         const scoreRes = await getEisScore(profileRes.data.id);
         if (scoreRes.success) {
-          setEisScore(scoreRes.data);
+          setEisScore(scoreRes.data.finalEisScore == null ? null : scoreRes.data);
         } else {
           setErrorMsg(scoreRes.error.message || "Gagal memuat data Educational Impact Score.");
         }

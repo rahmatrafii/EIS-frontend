@@ -66,6 +66,7 @@ export type RetentionQuizStatus = "PENDING" | "SENT" | "COMPLETED" | "EXPIRED";
 export interface RetentionScheduleDetail {
   id: number;
   sessionId: number;
+  visitDate?: string;
   quizType: "RETENTION_1W" | "RETENTION_1M";
   status: RetentionQuizStatus;
   scheduledAt: string;

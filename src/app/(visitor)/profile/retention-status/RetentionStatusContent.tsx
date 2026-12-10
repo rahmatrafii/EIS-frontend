@@ -7,7 +7,8 @@ import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 
 import { getUserProfile } from "@/services/auth.service";
-import { getSessionHistory } from "@/services/session.service";
+import { getSessionHistory, SESSION_PAGE_SIZE } from "@/services/session.service";
+import { HistoryPagination } from "@/components/ui/HistoryPagination";
 import { getRetentionStatus } from "@/services/quiz.service";
 import { PageTransition } from "@/components/layout/PageTransition";
 import { ROUTES } from "@/constants/routes";
@@ -48,6 +49,8 @@ export function RetentionStatusContent() {
   // API Data States
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [sessions, setSessions] = useState<VisitSession[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [retention, setRetention] = useState<RetentionStatus | null>(null);
 
   // Layout States
@@ -57,31 +60,36 @@ export function RetentionStatusContent() {
   // Time remaining state for dynamic countdown timer
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0 });
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (targetPage = 1) => {
     setIsLoading(true);
     setErrorMsg(null);
 
     try {
-      const [profileRes, historyRes, retentionRes] = await Promise.all([
-        getUserProfile(),
-        getSessionHistory(),
-        getRetentionStatus(),
+      const [profileRes, historyRes] = await Promise.all([
+        targetPage === 1 ? getUserProfile() : null,
+        getSessionHistory(targetPage),
       ]);
 
-      if (profileRes.success) {
+      if (profileRes?.success) {
         setProfile(profileRes.data);
-      } else {
+      } else if (profileRes) {
         setErrorMsg(profileRes.error.message || "Gagal memuat profil.");
-        setIsLoading(false);
         return;
       }
 
-      if (historyRes.success) {
-        setSessions(historyRes.data);
+      if (!historyRes.success) {
+        setErrorMsg(historyRes.error.message);
+        return;
       }
 
+      const retentionRes = await getRetentionStatus(historyRes.data.items.map(session => session.id), undefined, true);
       if (retentionRes.success) {
         setRetention(retentionRes.data);
+        setSessions(historyRes.data.items);
+        setPage(historyRes.data.page);
+        setTotalCount(historyRes.data.totalCount);
+      } else {
+        setErrorMsg(retentionRes.error.message);
       }
     } catch (err) {
       console.error("Gagal mengambil data status retensi:", err);
@@ -159,7 +167,7 @@ export function RetentionStatusContent() {
           {errorMsg}
         </p>
         <button
-          onClick={loadData}
+          onClick={() => void loadData()}
           className="bg-primary text-on-primary px-6 py-2.5 rounded-full font-plus-jakarta-sans text-sm font-semibold flex items-center gap-2 hover:opacity-90 active:scale-95 transition-all shadow-md cursor-pointer"
         >
           Coba Lagi
@@ -168,7 +176,7 @@ export function RetentionStatusContent() {
     );
   }
 
-  if (isLoading) {
+  if (isLoading && !profile) {
     return <PageLoader text="Memuat status kuis retensimu..." minHeight="min-h-[600px]" />;
   }
 
@@ -314,9 +322,7 @@ export function RetentionStatusContent() {
         <h2 className="font-plus-jakarta-sans text-[18px] font-semibold text-white mb-4 leading-[24px]">
           {nextQuiz ? (
             `Kuis ${nextQuiz.quizType === "RETENTION_1W" ? "H+7" : "H+30"} — Kunjungan ${
-              sessions.find((s) => s.id === nextQuiz.sessionId)?.visitDate
-                ? formatDate(sessions.find((s) => s.id === nextQuiz.sessionId)!.visitDate)
-                : ""
+              nextQuiz.visitDate ? formatDate(nextQuiz.visitDate) : ""
             }`
           ) : (
             "Tidak Ada Kuis Aktif"
@@ -363,6 +369,9 @@ export function RetentionStatusContent() {
 
       {/* Main Content Card Wrapper */}
       <main className="flex-grow mt-8 flex flex-col gap-8">
+        <div className="px-edge-margin">
+          <HistoryPagination page={page} totalCount={totalCount} pageSize={SESSION_PAGE_SIZE} loading={isLoading} onPage={loadData} />
+        </div>
         {retentionDataList.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center px-6">
             <span className="material-symbols-outlined text-[48px] text-[#0051d5]/30 mb-4" style={{ fontVariationSettings: "'FILL' 1" }}>

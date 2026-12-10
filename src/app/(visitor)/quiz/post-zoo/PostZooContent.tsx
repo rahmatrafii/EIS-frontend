@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { VisitorConfirmDialog } from "@/components/visitor/VisitorConfirmDialog";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, X, RefreshCw, TrendingUp, AlertTriangle } from "lucide-react";
 
@@ -225,6 +226,8 @@ export function PostZooContent() {
       <header className="bg-primary-container text-on-primary sticky top-0 z-40 transition-all duration-300">
         <div className="flex items-center justify-between px-edge-margin min-h-14 max-w-xl mx-auto">
           <button
+            type="button"
+            aria-haspopup="dialog"
             onClick={() => setShowExitModal(true)}
             aria-label="Tutup kuis"
             className="size-11 shrink-0 flex items-center justify-center rounded-full active:scale-95 transition-transform"
@@ -460,53 +463,17 @@ export function PostZooContent() {
         </div>
       )}
 
-      {/* Exit Confirmation Modal */}
-      <AnimatePresence>
-        {showExitModal && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center px-edge-margin">
-            {/* Backdrop */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-              onClick={() => setShowExitModal(false)}
-            />
-
-            {/* Dialog Container */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1.05 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="relative bg-white rounded-2xl p-8 w-full max-w-[340px] text-center shadow-2xl z-10"
-            >
-              <div className="w-20 h-20 bg-error/10 text-error rounded-full flex items-center justify-center mx-auto mb-6">
-                <AlertTriangle className="w-10 h-10 text-error" />
-              </div>
-              <h3 className="font-plus-jakarta-sans text-lg font-bold text-on-surface mb-3">
-                Batalkan Kuis?
-              </h3>
-              <p className="text-on-surface-variant text-sm leading-relaxed mb-8">
-                Progres kuis kamu tidak akan tersimpan jika kamu keluar sekarang.
-              </p>
-              <div className="flex flex-col gap-3">
-                <button
-                  onClick={() => router.push(ROUTES.home)}
-                  className="w-full bg-error text-on-error py-4 rounded-full font-bold active:scale-95 transition-all text-sm"
-                >
-                  Ya, Keluar Saja
-                </button>
-                <button
-                  onClick={() => setShowExitModal(false)}
-                  className="w-full bg-surface-container-highest text-on-surface py-4 rounded-full font-bold active:scale-95 transition-all text-sm"
-                >
-                  Lanjutkan Kuis
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <VisitorConfirmDialog
+        isOpen={showExitModal}
+        title="Batalkan Kuis?"
+        description="Progres kuis kamu tidak akan tersimpan jika kamu keluar sekarang."
+        icon={AlertTriangle}
+        cancelLabel="Lanjutkan Kuis"
+        confirmLabel="Ya, Keluar Saja"
+        danger
+        onClose={() => setShowExitModal(false)}
+        onConfirm={() => router.push(ROUTES.home)}
+      />
     </div>
   );
 }

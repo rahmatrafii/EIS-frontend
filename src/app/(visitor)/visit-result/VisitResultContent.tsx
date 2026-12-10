@@ -1,12 +1,14 @@
 "use client";
 
+import { formatInteractionDuration } from "@/lib/exhibit-time";
+
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { RefreshCw, Home, Award, Calendar, Compass, ArrowRight } from "lucide-react";
 
 import { getSessionAnalytics } from "@/services/analytics.service";
-import { getSessionHistory } from "@/services/session.service";
+import { getCurrentSessions } from "@/services/session.service";
 import { ROUTES } from "@/constants/routes";
 import { Button } from "@/components/ui/Button";
 import { PageLoader } from "@/components/ui/PageLoader";
@@ -37,13 +39,12 @@ function VisitResultDetails({ sessionId }: { sessionId: string | null }) {
 
       // Fallback: Jika session_id absen, cari sesi selesai terbaru di history
       if (targetSessionId === null) {
-        const historyRes = await getSessionHistory();
+        const historyRes = await getCurrentSessions();
         if (!historyRes.success) {
           setErrorMsg(historyRes.error.message);
           return;
         }
-        const [latest] = historyRes.data.filter((s) => s.isCompleted).sort((a, b) => b.id - a.id);
-        targetSessionId = latest?.id.toString() ?? null;
+        targetSessionId = historyRes.data.latestCompletedSession?.id.toString() ?? null;
       }
 
       if (targetSessionId === null) {
@@ -379,7 +380,7 @@ function VisitResultDetails({ sessionId }: { sessionId: string | null }) {
                       <div className="flex justify-between items-center mb-1">
                         <h4 className="font-bold text-sm text-on-surface [overflow-wrap:anywhere] pr-2">{ex.name}</h4>
                         <span className="text-[11px] text-on-surface-variant font-medium whitespace-nowrap">
-                          ⏱ {ex.durationMinutes} menit
+                          ⏱ {formatInteractionDuration(ex.durationSeconds)}
                         </span>
                       </div>
                       

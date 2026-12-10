@@ -20,6 +20,7 @@ import {
   type TooltipContentProps,
 } from "recharts";
 import { getEisScore } from "@/services/analytics.service";
+import { HistoryPagination } from "@/components/ui/HistoryPagination";
 import { useToast } from "@/stores/ToastContext";
 
 // ==========================================
@@ -28,11 +29,11 @@ import { useToast } from "@/stores/ToastContext";
 interface VisitHistoryItem {
   date: string;
   timeRange?: string;
-  grade: "S" | "A" | "B" | "C" | "D";
-  score: number;
+  grade?: "S" | "A" | "B" | "C" | "D";
+  score?: number;
   exhibits: string[];
-  knowledgePre: number;
-  knowledgePost: number;
+  knowledgePre?: number;
+  knowledgePost?: number;
   retentionH7Status: "COMPLETED" | "PENDING" | "EXPIRED";
   retentionH7Score?: number;
   retentionH30Status: "COMPLETED" | "PENDING" | "EXPIRED";
@@ -48,8 +49,9 @@ interface VisitorDetailData {
   age: number;
   joinDate: string;
   totalVisits: number;
-  overallEisGrade: "S" | "A" | "B" | "C" | "D";
-  overallEisScore: number;
+  historyPage: number;
+  overallEisGrade: "S" | "A" | "B" | "C" | "D" | null;
+  overallEisScore: number | null;
   latestCalculationDate: string;
   badgeName: string;
   badgeEmoji: string;
@@ -70,7 +72,7 @@ interface VisitorDetailData {
   // Visit history
   history: VisitHistoryItem[];
   // Progression chart data
-  progressionData: { date: string; score: number }[];
+  progressionData: { date: string; score: number | null }[];
 }
 
 const mapMediaName = (media: string | null | undefined) => {
@@ -107,7 +109,7 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
   const [visitorData, setVisitorData] = useState<VisitorDetailData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showAllHistory, setShowAllHistory] = useState(false);
+  const [page, setPage] = useState(1);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -120,7 +122,7 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
       setIsLoading(true);
       setError(null);
       try {
-        const result = await getEisScore(userId);
+        const result = await getEisScore(userId, page);
         if (!result.success) {
           setError(result.error.message || "Gagal memuat data skor EIS.");
           toast.error(result.error.message || "Gagal memuat data skor EIS.");
@@ -175,15 +177,15 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
           return {
             date: formattedDate,
             timeRange,
-            grade: computed.grade,
-            score: computed.finalEisScore,
+            grade: computed?.grade,
+            score: computed?.finalEisScore,
             exhibits: exhibits.length > 0 ? exhibits : ["Belum ada kandang dikunjungi"],
-            knowledgePre: computed.preZooScore,
-            knowledgePost: computed.postZooScore,
+            knowledgePre: computed?.preZooScore,
+            knowledgePost: computed?.postZooScore,
             retentionH7Status: r7?.status === "SENT" ? "PENDING" : r7?.status ?? "PENDING",
-            retentionH7Score: computed.retention1wScore ?? undefined,
+            retentionH7Score: computed?.retention1wScore ?? undefined,
             retentionH30Status: r30?.status === "SENT" ? "PENDING" : r30?.status ?? "PENDING",
-            retentionH30Score: computed.retention1mScore ?? undefined,
+            retentionH30Score: computed?.retention1mScore ?? undefined,
           };
         });
 
@@ -198,7 +200,7 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
           });
           return {
             date: formattedDate,
-            score: computed.finalEisScore
+            score: computed?.finalEisScore ?? null
           };
         });
 
@@ -210,30 +212,31 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
           category: user.ageCategory,
           age: user.age,
           joinDate,
-          totalVisits: sessions.length,
+          totalVisits: user.totalVisits ?? sessions.length,
+          historyPage: user.historyPage ?? page,
           overallEisGrade: backendData.grade,
           overallEisScore: backendData.finalEisScore,
           latestCalculationDate,
-          badgeName: backendData.badge,
+          badgeName: backendData.badge ?? "",
           badgeEmoji: backendData.grade === "S" ? "👑" : "🏆",
           radarData: [
-            { subject: "Knowledge Gain", score: backendData.knowledgeGainScore, fullMark: 100 },
-            { subject: "Engagement", score: backendData.engagementScore, fullMark: 100 },
-            { subject: "Retention", score: backendData.retentionScore, fullMark: 100 },
+            { subject: "Knowledge Gain", score: backendData.knowledgeGainScore ?? 0, fullMark: 100 },
+            { subject: "Engagement", score: backendData.engagementScore ?? 0, fullMark: 100 },
+            { subject: "Retention", score: backendData.retentionScore ?? 0, fullMark: 100 },
           ],
-          knowledgeScore: backendData.knowledgeGainScore,
-          knowledgePre: backendData.preZooScore,
-          knowledgePost: backendData.postZooScore,
-          engagementScore: backendData.engagementScore,
-          engagementMinutes: Math.round(backendData.totalDurationSeconds / 60),
-          engagementExhibitsCount: backendData.totalExhibitsVisited,
+          knowledgeScore: backendData.knowledgeGainScore ?? 0,
+          knowledgePre: backendData.preZooScore ?? 0,
+          knowledgePost: backendData.postZooScore ?? 0,
+          engagementScore: backendData.engagementScore ?? 0,
+          engagementMinutes: Math.round((backendData.totalDurationSeconds ?? 0) / 60),
+          engagementExhibitsCount: backendData.totalExhibitsVisited ?? 0,
           engagementFavMedia: mapMediaName(backendData.favoriteMedia),
-          retentionScore: backendData.retentionScore,
+          retentionScore: backendData.retentionScore ?? 0,
           retentionH7: backendData.retention1wScore ?? null,
           retentionH30: backendData.retention1mScore ?? null,
           calculationFormula: `(${backendData.knowledgeGainScore} × 40%) + (${backendData.engagementScore} × 35%) + (${backendData.retentionScore} × 25%) = ${backendData.finalEisScore}`,
           history,
-          progressionData: progressionData.length > 0 ? progressionData : [{ date: joinDate, score: 0 }]
+          progressionData,
         };
 
         setVisitorData(mappedData);
@@ -247,7 +250,7 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
     };
 
     fetchData();
-  }, [userId, toast]);
+  }, [userId, toast, page]);
 
   // Helper colors mapping
   const gradeColors: Record<string, { bg: string; text: string; border: string }> = {
@@ -300,7 +303,7 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
 
 
 
-  if (isLoading) {
+  if (isLoading && !visitorData) {
     return (
       <div className="space-y-6 animate-pulse">
         {/* Breadcrumbs Skeleton */}
@@ -444,7 +447,7 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
         </div>
 
         {/* Overall EIS Indicator */}
-        <div
+        {data.overallEisScore != null ? <div
           className="flex items-center gap-4 p-4 rounded-xl border shrink-0 bg-surface-container-lowest"
           style={{
             borderColor: "rgba(189,201,193,0.35)",
@@ -482,11 +485,11 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
               <span className="material-symbols-outlined text-[14px] select-none">star</span>
             </div>
           </div>
-        </div>
+        </div> : <p className="font-body-sm text-outline">Skor EIS belum tersedia.</p>}
       </section>
 
       {/* Two Column Layout: EIS Breakdown & Summary Stats */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+      {data.overallEisScore != null && <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         {/* EIS Score Breakdown (60% -> lg:col-span-3) */}
         <section
           className="rounded-2xl p-6 border flex flex-col justify-between lg:col-span-3 bg-surface-container-lowest"
@@ -689,7 +692,7 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
             </div>
           </div>
         </section>
-      </div>
+      </div>}
 
       {/* Lower Section: Timeline & Chart */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -707,21 +710,11 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
             >
               Riwayat Kunjungan
             </h3>
-            {data.history.length > 3 && (
-              <button
-                onClick={() => setShowAllHistory(!showAllHistory)}
-                className="hover:opacity-85 font-semibold text-xs transition-colors flex items-center gap-1 text-primary cursor-pointer"
-              >
-                {showAllHistory ? "Tampilkan Sedikit" : "Lihat Semua"}{" "}
-                <span className="material-symbols-outlined text-[16px] select-none">
-                  {showAllHistory ? "keyboard_arrow_up" : "arrow_forward"}
-                </span>
-              </button>
-            )}
           </div>
+          <HistoryPagination page={data.historyPage} totalCount={data.totalVisits} pageSize={10} loading={isLoading} onPage={setPage} />
 
           <div className="relative border-l-2 ml-3 space-y-8 pb-2 border-outline-variant/30">
-            {(showAllHistory ? data.history : data.history.slice(0, 3)).map((visit, index) => {
+            {data.history.map((visit, index) => {
               const isFirst = index === 0;
               return (
                 <div key={visit.date} className="relative pl-6">
@@ -749,11 +742,11 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
                       )}
                     </div>
                     <div className="flex items-center gap-2">
-                      {getGradeBadge(visit.grade)}
+                      {visit.grade && getGradeBadge(visit.grade)}
                       <span
                         className="px-2.5 py-0.5 rounded-full font-semibold text-xs border border-outline-variant/30 bg-surface-container text-on-surface"
                       >
-                        Score: {visit.score}
+                        {visit.score == null ? "Skor belum tersedia" : `Skor ${visit.score}`}
                       </span>
                     </div>
                   </div>
@@ -764,18 +757,18 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
                     <p className="font-body-sm text-body-sm text-on-surface">
                       <span className="font-semibold text-on-surface-variant">Kandang dikunjungi:</span> {visit.exhibits.join(", ")}
                     </p>
-                    <p
-                      className="font-body-sm text-body-sm text-outline/90"
-                    >
-                      Kuis Pengetahuan: Pre: {visit.knowledgePre} → Post: {visit.knowledgePost} (Peningkatan: +{visit.knowledgePost - visit.knowledgePre})
-                    </p>
+                    {visit.knowledgePre != null && visit.knowledgePost != null && (
+                      <p className="font-body-sm text-body-sm text-outline/90">
+                        Kuis Pengetahuan: Pre: {visit.knowledgePre} → Post: {visit.knowledgePost} (Peningkatan: +{visit.knowledgePost - visit.knowledgePre})
+                      </p>
+                    )}
 
                     <div className="flex gap-2 flex-wrap pt-1">
                       {/* H+7 status */}
                       {visit.retentionH7Status === "COMPLETED" && (
                         <span className="px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 font-semibold text-xs rounded-xl flex items-center gap-1">
                           <span className="material-symbols-outlined text-[14px] select-none font-bold">check_circle</span>
-                          H+7 Selesai ({visit.retentionH7Score})
+                          H+7 Selesai{visit.retentionH7Score != null && ` (${visit.retentionH7Score})`}
                         </span>
                       )}
                       {visit.retentionH7Status === "PENDING" && (
@@ -795,7 +788,7 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
                       {visit.retentionH7Status !== "EXPIRED" && visit.retentionH30Status === "COMPLETED" && (
                         <span className="px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 font-semibold text-xs rounded-xl flex items-center gap-1">
                           <span className="material-symbols-outlined text-[14px] select-none font-bold">check_circle</span>
-                          H+30 Selesai ({visit.retentionH30Score})
+                          H+30 Selesai{visit.retentionH30Score != null && ` (${visit.retentionH30Score})`}
                         </span>
                       )}
                       {visit.retentionH7Status !== "EXPIRED" && visit.retentionH30Status === "PENDING" && (
@@ -814,6 +807,8 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
 
         {/* EIS Score Progression Chart */}
         <section
+          aria-labelledby="eis-progression-heading"
+          aria-describedby="eis-progression-description"
           className="rounded-2xl p-6 border flex flex-col bg-surface-container-lowest"
           style={{
             borderColor: "rgba(189,201,193,0.3)",
@@ -822,19 +817,23 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
         >
           <div className="mb-6">
             <h3
+              id="eis-progression-heading"
               className="font-headline-sm text-headline-sm font-bold text-on-surface"
             >
               Progres Skor EIS
             </h3>
             <p
+              id="eis-progression-description"
               className="font-body-sm text-body-sm mt-1 text-outline/80"
             >
-              Grafik riwayat performa antar kunjungan
+              Skor resmi untuk kunjungan pada halaman ini. Kunjungan tanpa skor tampil sebagai celah pada grafik.
             </p>
           </div>
 
           <div className="flex-1 w-full h-[300px] relative">
-            {isMounted ? (
+            {!data.progressionData.some(point => point.score != null) ? (
+              <p className="font-body-sm text-body-sm text-outline">Belum ada skor kunjungan.</p>
+            ) : isMounted ? (
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart
                   data={data.progressionData}

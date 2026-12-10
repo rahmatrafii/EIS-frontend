@@ -16,6 +16,7 @@ import { AudioPlayerModal } from "@/components/visitor/AudioPlayerModal";
 import { VideoPlayerModal } from "@/components/visitor/VideoPlayerModal";
 import { InfographicModal } from "@/components/visitor/InfographicModal";
 import { LabModal } from "@/components/visitor/LabModal";
+import { CHECK_IN_TIME_KEY, formatVisitTime, readCheckInStart } from "@/lib/exhibit-time";
 
 import type { UserProfile } from "@/types/user.types";
 import type { Exhibit, LearningPathContent } from "@/types/exhibit.types";
@@ -42,16 +43,7 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
   const checkoutInFlight = useRef(false);
   const [elapsedTime, setElapsedTime] = useState("00:00:00");
 
-  const [checkInTime] = useState<string>(() => {
-    if (typeof window !== "undefined") {
-      const stored = sessionStorage.getItem("eis_current_checkin_time");
-      if (stored) return stored;
-      const now = new Date().toISOString();
-      sessionStorage.setItem("eis_current_checkin_time", now);
-      return now;
-    }
-    return new Date().toISOString();
-  });
+  const [checkInTime, setCheckInTime] = useState<string | null>(null);
 
   // Load profile and exhibit details on mount
   useEffect(() => {
@@ -68,13 +60,12 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
         const storedMedia = sessionStorage.getItem("eis_current_media");
         const storedIntId = sessionStorage.getItem("eis_current_interaction_id");
 
-        if (storedExhibit) {
-          const parsedExhibit = JSON.parse(storedExhibit) as Exhibit;
-          // Ensure it matches the requested ID
-          if (parsedExhibit.id.toString() === exhibitId) {
-            setExhibit(parsedExhibit);
-          }
+        const parsedExhibit = storedExhibit ? JSON.parse(storedExhibit) as Exhibit : null;
+        if (parsedExhibit?.id.toString() !== exhibitId) {
+          setExhibit(null);
+          return;
         }
+        setExhibit(parsedExhibit);
 
         if (storedContents) {
           const parsedContents = JSON.parse(storedContents) as LearningPathContent[];
@@ -90,7 +81,10 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
 
         if (storedIntId) {
           const id = Number(storedIntId);
-          if (Number.isSafeInteger(id) && id > 0) setInteractionId(id);
+          if (Number.isSafeInteger(id) && id > 0) {
+            setInteractionId(id);
+            setCheckInTime(readCheckInStart(sessionStorage.getItem(CHECK_IN_TIME_KEY), exhibitId, id));
+          }
         }
 
       } catch (err) {
@@ -116,7 +110,7 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
     if (!checkInTime) return;
     const start = new Date(checkInTime).getTime();
 
-    const interval = setInterval(() => {
+    const tick = () => {
       const diffMs = Date.now() - start;
       if (diffMs <= 0) {
         setElapsedTime("00:00:00");
@@ -133,9 +127,14 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
       const formattedSecs = secs.toString().padStart(2, "0");
 
       setElapsedTime(`${formattedHrs}:${formattedMins}:${formattedSecs}`);
-    }, 1000);
+    };
+    const initial = setTimeout(tick, 0);
+    const interval = setInterval(tick, 1000);
 
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(interval);
+    };
   }, [checkInTime]);
 
   // Handle back navigation
@@ -166,6 +165,7 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
       sessionStorage.removeItem("eis_current_learning_contents");
       sessionStorage.removeItem("eis_current_media");
       sessionStorage.removeItem("eis_current_checkin_time");
+      sessionStorage.removeItem(CHECK_IN_TIME_KEY);
       toast.success("Kunjungan di kandang ini selesai.");
       router.replace(ROUTES.home);
     } catch (err) {
@@ -181,14 +181,7 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
     return <PageLoader text="Memuat konten kandang..." minHeight="min-h-[600px]" />;
   }
 
-  // Calculate local time display
-  const checkInHourFormatted = checkInTime
-    ? new Date(checkInTime).toLocaleTimeString("id-ID", {
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "Asia/Jakarta",
-      }) + " WIB"
-    : "10:00 WIB";
+  const checkInHourFormatted = formatVisitTime(checkInTime) ?? "Belum tercatat";
 
   // Determine age category label
   const userAge = profile?.age ?? 20;
@@ -340,7 +333,7 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
             </span>
             <div className="flex items-center gap-1.5 text-on-surface">
               <Timer className="w-4 h-4 text-primary" />
-              <span className="font-plus-jakarta-sans text-[15px] font-black tracking-wider leading-none">{elapsedTime}</span>
+              <span className="font-plus-jakarta-sans text-[15px] font-black tracking-wider leading-none">{checkInTime ? elapsedTime : "Belum tercatat"}</span>
             </div>
           </div>
           <button

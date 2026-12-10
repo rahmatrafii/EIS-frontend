@@ -13,6 +13,18 @@ import { QrScanner } from "@/components/visitor/QrScanner";
 import { PageTransition } from "@/components/layout/PageTransition";
 import { ROUTES } from "@/constants/routes";
 import { fadeIn, scaleIn } from "@/lib/animations";
+import { CHECK_IN_TIME_KEY } from "@/lib/exhibit-time";
+import type { CheckinResult } from "@/types/tracking.types";
+
+function saveCheckIn({ interaction, exhibit, learningContents, media }: CheckinResult) {
+  sessionStorage.setItem("eis_current_exhibit", JSON.stringify(exhibit));
+  sessionStorage.setItem("eis_current_interaction_id", String(interaction.id));
+  sessionStorage.setItem("eis_current_learning_contents", JSON.stringify(learningContents ?? []));
+  sessionStorage.setItem("eis_current_media", JSON.stringify(media ?? []));
+  sessionStorage.setItem(CHECK_IN_TIME_KEY, JSON.stringify({
+    exhibitId: exhibit.id, interactionId: interaction.id, startTime: interaction.startTime,
+  }));
+}
 
 export function ScanContent() {
   const router = useNextRouter();
@@ -33,14 +45,7 @@ export function ScanContent() {
         return false;
       }
 
-      sessionStorage.setItem("eis_current_exhibit", JSON.stringify(result.exhibit));
-      sessionStorage.setItem("eis_current_interaction_id", String(result.interaction.id));
-      if (result.learningContents) {
-        sessionStorage.setItem("eis_current_learning_contents", JSON.stringify(result.learningContents));
-      }
-      if (result.media) {
-        sessionStorage.setItem("eis_current_media", JSON.stringify(result.media));
-      }
+      saveCheckIn(result);
       setSuccessExhibitName(result.exhibit.name);
       setPhase("success");
 
@@ -90,14 +95,7 @@ export function ScanContent() {
 
     const result = await checkin(cleanCode);
     if (result) {
-      sessionStorage.setItem("eis_current_exhibit", JSON.stringify(result.exhibit));
-      sessionStorage.setItem("eis_current_interaction_id", String(result.interaction.id));
-      if (result.learningContents) {
-        sessionStorage.setItem("eis_current_learning_contents", JSON.stringify(result.learningContents));
-      }
-      if (result.media) {
-        sessionStorage.setItem("eis_current_media", JSON.stringify(result.media));
-      }
+      saveCheckIn(result);
       setSuccessExhibitName(result.exhibit.name);
       setPhase("success");
 

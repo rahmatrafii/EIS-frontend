@@ -22,6 +22,7 @@ export default function AgeCategoryChart({ data }: AgeCategoryChartProps) {
   const chartData = data.map((item) => ({
     name: item.age_category,
     eis: item.avg_eis_score,
+    sampleSize: item.sample_size,
   }));
 
   return (
@@ -40,7 +41,7 @@ export default function AgeCategoryChart({ data }: AgeCategoryChartProps) {
         Performa per Kategori Usia
       </h3>
 
-      <div className="h-[300px] w-full">
+      {chartData.some(item => item.eis != null) ? <div className="h-[300px] w-full">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={chartData}
@@ -80,6 +81,7 @@ export default function AgeCategoryChart({ data }: AgeCategoryChartProps) {
                           <span className="w-2 h-2 rounded-full bg-primary" />
                           Rata-rata EIS: {payload[0]?.value}
                         </p>
+                        <p className="font-body-sm text-outline">{payload[0]?.payload.sampleSize} sesi dengan skor</p>
                       </div>
                     </div>
                   );
@@ -100,7 +102,7 @@ export default function AgeCategoryChart({ data }: AgeCategoryChartProps) {
             />
           </ComposedChart>
         </ResponsiveContainer>
-      </div>
+      </div> : <p className="font-body-sm text-outline">Belum ada skor untuk kategori usia ini.</p>}
     </div>
   );
 }

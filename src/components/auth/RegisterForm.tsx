@@ -77,12 +77,7 @@ export function RegisterForm() {
         const errorMsg = result.error.message;
         const errorCode = result.error.code;
 
-        // 1. Tangani Duplikasi Email (EMAIL_ALREADY_EXISTS)
-        if (errorCode === "EMAIL_ALREADY_EXISTS" || errorMsg.includes("Email ini telah terdaftar")) {
-          setErrors({ email: "Email ini telah terdaftar di sistem" });
-        }
-        // 2. Tangani Validation Error dari backend (VALIDATION_ERROR atau status 400)
-        else if (errorCode === "VALIDATION_ERROR" || result.error.statusCode === 400) {
+        if (errorCode === "VALIDATION_ERROR" || result.error.statusCode === 400) {
           const mappedErrors: FormErrors = {};
           
           // Uraikan pesan error validasi (format backend: "email: Format email tidak valid, age: Usia minimal 5 tahun")
@@ -117,14 +112,9 @@ export function RegisterForm() {
         sessionStorage.setItem("email", form.email.trim());
       }
 
-      // Kirim OTP ke email user yang baru terdaftar (Opsi A — frontend-driven)
-      const otpResult = await requestOtp(form.email.trim().toLowerCase());
+      const otpResult = await requestOtp(payload.email);
       if (!otpResult.success) {
-        // Registrasi sudah berhasil, tapi OTP gagal dikirim.
-        // User tetap dialihkan ke halaman OTP dan bisa menekan "Kirim ulang".
-        toast.warning("Registrasi berhasil, tapi gagal mengirim OTP. Silakan kirim ulang di halaman berikutnya.");
-      } else {
-        toast.success("Registrasi berhasil! Kode OTP telah dikirim ke emailmu.");
+        toast.warning("Permintaan kode belum berhasil. Coba kirim ulang di halaman verifikasi.");
       }
 
       // Redirect ke halaman verifikasi OTP

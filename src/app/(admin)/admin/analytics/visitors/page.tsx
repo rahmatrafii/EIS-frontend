@@ -70,7 +70,7 @@ export default function VisitorAnalyticsPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [appliedPeriod, setAppliedPeriod] = useState<Period | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const requestId = useRef(0);
+  const summaryRequest = useRef<AbortController | null>(null);
 
   // API states
   const [directory, setDirectory] = useState({ items: [] as VisitorRow[], page: 1, totalCount: 0 });
@@ -91,13 +91,18 @@ export default function VisitorAnalyticsPage() {
 
 
   const loadVisitorData = useCallback(async (period: Period) => {
-    const id = ++requestId.current;
+    summaryRequest.current?.abort();
+    const controller = new AbortController();
+    summaryRequest.current = controller;
     setIsLoading(true);
     setLoadError(null);
     const { dateFrom, dateTo } = getDateRange(period);
     const range = { date_from: dateFrom, date_to: dateTo };
-    const [dashboard, stats] = await Promise.all([getDashboardAnalytics(range), getVisitorStats(range)]);
-    if (id !== requestId.current) return;
+    const [dashboard, stats] = await Promise.all([
+      getDashboardAnalytics(range, controller.signal),
+      getVisitorStats(range, controller.signal),
+    ]);
+    if (controller.signal.aborted) return;
 
     if (dashboard.success && stats.success) {
       setDashboardData(dashboard.data);
@@ -113,12 +118,13 @@ export default function VisitorAnalyticsPage() {
     const timer = window.setTimeout(() => void loadVisitorData(timePeriod), 0);
     return () => {
       window.clearTimeout(timer);
-      requestId.current += 1;
+      summaryRequest.current?.abort();
     };
   }, [timePeriod, loadVisitorData]);
 
   const handlePeriodChange = (period: Period) => {
-    requestId.current += 1;
+    if (period === timePeriod) return;
+    summaryRequest.current?.abort();
     setIsLoading(true);
     setCurrentPage(1);
     setDirectoryLoading(true);
@@ -149,12 +155,12 @@ export default function VisitorAnalyticsPage() {
   }, [timePeriod, selectedCategory, selectedGrade, searchQuery]);
 
   useEffect(() => {
-    let current = true;
+    const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setDirectoryLoading(true);
       setDirectoryError(null);
-      const response = await getVisitorPage(directoryQuery, requestedPage);
-      if (!current) return;
+      const response = await getVisitorPage(directoryQuery, requestedPage, controller.signal);
+      if (controller.signal.aborted) return;
       if (response.success) {
         setDirectory({ ...response.data, items: response.data.items.map(formatVisitor) });
       } else {
@@ -163,7 +169,7 @@ export default function VisitorAnalyticsPage() {
       setDirectoryLoading(false);
     }, searchQuery ? 250 : 0);
     return () => {
-      current = false;
+      controller.abort();
       window.clearTimeout(timer);
     };
   }, [directoryQuery, requestedPage, directoryAttempt, searchQuery]);
@@ -195,6 +201,10 @@ export default function VisitorAnalyticsPage() {
   };
 
   const scoreCounts = statistics?.scoreCounts ?? [];
+  const eisSampleSize = scoreCounts.reduce((total, row) => total + row.count, 0);
+  const averageLatestEis = eisSampleSize === 0 ? null : Math.round(
+    scoreCounts.reduce((total, row) => total + row.score * row.count, 0) / eisSampleSize * 100
+  ) / 100;
   const gradeCounts: Record<string, number> = { S: 0, A: 0, B: 0, C: 0, D: 0 };
   scoreCounts.forEach(({ grade, count }) => { gradeCounts[grade] += count; });
 
@@ -259,6 +269,7 @@ export default function VisitorAnalyticsPage() {
       avgEisScore: getAgeCategoryData("CHILD")?.avg_eis_score ?? null,
       visitorsCount: statistics?.ageCounts.CHILD ?? 0,
       knowledgeGain: getAgeCategoryData("CHILD")?.avg_knowledge_gain ?? null,
+      sampleSize: getAgeCategoryData("CHILD")?.sample_size ?? 0,
       favoriteMedia: translateFavoriteMedia(getAgeCategoryData("CHILD")?.favorite_media),
       emoji: "🧒",
     },
@@ -266,6 +277,7 @@ export default function VisitorAnalyticsPage() {
       avgEisScore: getAgeCategoryData("TEEN")?.avg_eis_score ?? null,
       visitorsCount: statistics?.ageCounts.TEEN ?? 0,
       knowledgeGain: getAgeCategoryData("TEEN")?.avg_knowledge_gain ?? null,
+      sampleSize: getAgeCategoryData("TEEN")?.sample_size ?? 0,
       favoriteMedia: translateFavoriteMedia(getAgeCategoryData("TEEN")?.favorite_media),
       emoji: "🧑",
     },
@@ -273,6 +285,7 @@ export default function VisitorAnalyticsPage() {
       avgEisScore: getAgeCategoryData("ADULT")?.avg_eis_score ?? null,
       visitorsCount: statistics?.ageCounts.ADULT ?? 0,
       knowledgeGain: getAgeCategoryData("ADULT")?.avg_knowledge_gain ?? null,
+      sampleSize: getAgeCategoryData("ADULT")?.sample_size ?? 0,
       favoriteMedia: translateFavoriteMedia(getAgeCategoryData("ADULT")?.favorite_media),
       emoji: "👤",
     },
@@ -281,7 +294,7 @@ export default function VisitorAnalyticsPage() {
   const currentData = {
     summary: {
       totalVisitors: dashboardData?.summary?.total_visitors ?? 0,
-      avgEisScore: dashboardData?.summary?.avg_eis_score || 0,
+      avgEisScore: averageLatestEis,
       mostFrequentGrade,
       mostFrequentGradeCount,
     },
@@ -414,7 +427,7 @@ export default function VisitorAnalyticsPage() {
               <div className="flex justify-between items-start relative z-10">
                 <div>
                   <p className="font-label-sm text-label-sm font-semibold tracking-wider uppercase mb-1" style={{ color: "var(--color-on-surface-variant)" }}>
-                    Total Visitors
+                    Pengunjung Unik
                   </p>
                   <h3
                     className="font-headline-xl text-[32px] font-bold leading-none"
@@ -448,17 +461,18 @@ export default function VisitorAnalyticsPage() {
               <div className="flex justify-between items-start relative z-10">
                 <div>
                   <p className="font-label-sm text-label-sm font-semibold tracking-wider uppercase mb-1" style={{ color: "var(--color-on-surface-variant)" }}>
-                    Avg EIS Score
+                    Rata-rata EIS Terakhir
                   </p>
                   <h3
                     className="font-headline-xl text-[32px] font-bold leading-none flex items-baseline gap-1.5"
                     style={{ color: "var(--color-on-surface)" }}
                   >
-                    {currentData.summary.avgEisScore}
-                    <span className="font-headline-sm text-headline-sm font-semibold" style={{ color: "var(--color-outline)" }}>
+                    {currentData.summary.avgEisScore ?? "—"}
+                    {currentData.summary.avgEisScore != null && <span className="font-headline-sm text-headline-sm font-semibold" style={{ color: "var(--color-outline)" }}>
                       /100
-                    </span>
+                    </span>}
                   </h3>
+                  <p className="font-body-sm text-outline mt-2">{eisSampleSize} pengunjung dengan skor</p>
                 </div>
                 <div
                   className="w-10 h-10 rounded-xl flex items-center justify-center text-secondary"
@@ -467,7 +481,7 @@ export default function VisitorAnalyticsPage() {
                   <span className="material-symbols-outlined select-none" style={{ fontSize: "20px" }}>school</span>
                 </div>
               </div>
-              <div
+              {currentData.summary.avgEisScore != null && <div
                 className="mt-5 w-full h-2 rounded-full overflow-hidden relative z-10"
                 style={{ backgroundColor: "var(--color-surface-container-high)" }}
               >
@@ -478,7 +492,7 @@ export default function VisitorAnalyticsPage() {
                     backgroundColor: "var(--color-primary)",
                   }}
                 />
-              </div>
+              </div>}
             </div>
 
             {/* Metric Card 3 */}
@@ -620,7 +634,7 @@ export default function VisitorAnalyticsPage() {
                               return <Cell key={`cell-${index}`} fill={fill} />;
                             })}
                           </Bar>
-                          <ReferenceLine
+                          {currentData.summary.avgEisScore != null && <ReferenceLine
                             x={getBucketForScore(currentData.summary.avgEisScore)}
                             stroke="var(--color-primary)"
                             strokeDasharray="4 4"
@@ -632,7 +646,7 @@ export default function VisitorAnalyticsPage() {
                               fontWeight: "bold",
                               fontSize: 11,
                             }}
-                          />
+                          />}
                         </BarChart>
                       </ResponsiveContainer>
                     ) : (
@@ -720,7 +734,7 @@ export default function VisitorAnalyticsPage() {
                 </div>
               ) : (
                 <div className="space-y-4 flex-1 flex flex-col justify-between">
-                  {(Object.keys(currentData.ageCategoryPerformance) as Array<"CHILD" | "TEEN" | "ADULT">).map((key: "CHILD" | "TEEN" | "ADULT") => {
+                  {dashboardData?.age_category_performance.map(({ age_category: key }) => {
                     const category = currentData.ageCategoryPerformance[key];
                     let bgCard = "rgba(59, 130, 246, 0.03)";
                     let borderCard = "border-blue-500/10";
@@ -760,7 +774,7 @@ export default function VisitorAnalyticsPage() {
                             <h4 className={cn("font-label-md text-label-md font-bold uppercase tracking-wider", textTitle)}>{key}</h4>
                           </div>
                           <span className={cn("px-2.5 py-0.5 rounded-full font-label-sm text-label-sm font-semibold border", badgeClass)}>
-                            {category.visitorsCount.toLocaleString("id-ID")} Visitors
+                            {category.visitorsCount.toLocaleString("id-ID")} pengunjung
                           </span>
                         </div>
 
@@ -771,7 +785,7 @@ export default function VisitorAnalyticsPage() {
                           </div>
                           <div>
                             <p className={cn("font-label-sm text-label-sm font-semibold text-[11px]", textLabelClass)}>KNOWLEDGE GAIN</p>
-                            <p className="font-body-md text-body-md font-bold text-on-surface">{category.knowledgeGain == null ? "—" : `${category.knowledgeGain}%`}</p>
+                            <p className="font-body-md text-body-md font-bold text-on-surface">{category.knowledgeGain == null ? "—" : `${category.knowledgeGain} poin`}</p>
                           </div>
                           <div>
                             <p className={cn("font-label-sm text-label-sm font-semibold text-[11px]", textLabelClass)}>FAV MEDIA</p>
@@ -781,12 +795,13 @@ export default function VisitorAnalyticsPage() {
                           </div>
                         </div>
 
-                        <div className="w-full bg-surface-container h-1.5 rounded-full overflow-hidden">
+                        <p className="font-body-sm text-outline mb-2">{category.sampleSize} sesi dengan skor</p>
+                        {category.avgEisScore != null && <div className="w-full bg-surface-container h-1.5 rounded-full overflow-hidden">
                           <div
                             className={cn("h-full rounded-full transition-all duration-1000", bgProgress)}
-                            style={{ width: `${category.avgEisScore ?? 0}%` }}
+                            style={{ width: `${category.avgEisScore}%` }}
                           />
-                        </div>
+                        </div>}
                       </div>
                     );
                   })}

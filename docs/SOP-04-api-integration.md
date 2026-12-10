@@ -123,7 +123,7 @@ import { API } from '@/constants/api-endpoints'
 import type { Quiz, QuizSubmitPayload, QuizResult } from '@/types/quiz.types'
 
 export async function fetchQuiz(type: string, sessionId: string) {
-  return apiRequest<Quiz>(`${API.quizzes.fetch}?type=${type}&session_id=${sessionId}`)
+  return apiRequest<Quiz>(`${API.quizzes.fetch}?${new URLSearchParams({ type, sessionId })}`)
 }
 
 export async function submitQuiz(payload: QuizSubmitPayload) {
@@ -211,7 +211,10 @@ export function useQuiz(type: string, sessionId: string) {
 |----------|--------|-----------------|------|
 | `/sessions/start` | POST | `startSession()` | Bearer |
 | `/sessions/end` | POST | `endSession(sessionId)` | Bearer |
-| `/sessions/history` | GET | `getSessionHistory()` | Bearer |
+| `/sessions/current` | GET | `getCurrentSessions()` | Bearer |
+| `/sessions/history?page=1` | GET | `getSessionHistory(page)` | Bearer |
+
+`/sessions/current` mengembalikan `activeSession` dan `latestCompletedSession`. Riwayat mengembalikan `items`, `page`, dan `totalCount` dengan maksimal 20 sesi per halaman. Permintaan tanpa `page` mengembalikan array halaman pertama untuk klien lama.
 
 ### Quizzes
 | Endpoint | Method | Service Function | Auth |
@@ -219,7 +222,9 @@ export function useQuiz(type: string, sessionId: string) {
 | `/quizzes/fetch` | GET | `fetchQuiz(type, sessionId)` | Bearer |
 | `/quizzes/submit` | POST | `submitQuiz(payload)` | Bearer |
 | `/quizzes/result/:session_id` | GET | `getQuizResult(sessionId)` | Bearer |
-| `/quizzes/retention-status` | GET | `getRetentionStatus()` | Bearer |
+| `/quizzes/retention-status?session_ids=15,16` | GET | `getRetentionStatus(sessionIds)` | Bearer |
+
+`session_ids` menerima maksimal 20 ID sesi milik pengunjung. Halaman status retensi dapat menambah `include_upcoming=true` untuk menampilkan jadwal terdekat di luar halaman aktif.
 
 ### Tracking
 | Endpoint | Method | Service Function | Auth |
@@ -239,9 +244,12 @@ export function useQuiz(type: string, sessionId: string) {
 ### Analytics
 | Endpoint | Method | Service Function | Auth |
 |----------|--------|-----------------|------|
-| `/analytics/eis/:user_id` | GET | `getEisScore(userId)` | Bearer |
+| `/analytics/eis/:user_id?summary=true` | GET | `getEisScore(userId)` | Bearer |
+| `/analytics/eis/:user_id?page=1` | GET | `getEisScore(userId, page)` | Bearer |
 | `/analytics/session/:session_id` | GET | `getSessionAnalytics(sessionId)` | Bearer |
 | `/analytics/dashboard` | GET | `getDashboard()` | Bearer (admin) |
+
+Detail EIS memuat maksimal 10 sesi per halaman. Ringkasan skor selalu mengikuti sesi selesai terbaru yang memiliki skor. Ekspor daftar pengunjung menerima maksimal 1.000 hasil. API mengembalikan `422 EXPORT_LIMIT_EXCEEDED` jika hasil melewati batas.
 
 ### Admin
 | Endpoint | Method | Service Function | Auth |

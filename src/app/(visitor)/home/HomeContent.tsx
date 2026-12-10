@@ -1,19 +1,22 @@
 // src/app/(visitor)/home/HomeContent.tsx
 "use client";
 
+import { formatInteractionDuration } from "@/lib/exhibit-time";
+
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { RefreshCw } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { LogOut, RefreshCw } from "lucide-react";
+import { motion } from "framer-motion";
 
 import { getUserProfile } from "@/services/auth.service";
-import { getSessionHistory, startSession } from "@/services/session.service";
+import { getCurrentSessions, startSession } from "@/services/session.service";
 import { getSessionAnalytics } from "@/services/analytics.service";
 import { getRetentionStatus } from "@/services/quiz.service";
 import { ROUTES } from "@/constants/routes";
 import { PageTransition } from "@/components/layout/PageTransition";
 import { SessionTimer } from "@/components/visitor/SessionTimer";
-import { RetentionStatusCard, type RetentionStatusType } from "@/components/visitor/RetentionStatusCard";
+import { VisitorConfirmDialog } from "@/components/visitor/VisitorConfirmDialog";
+import { RetentionStatusCard } from "@/components/visitor/RetentionStatusCard";
 import { PageLoader } from "@/components/ui/PageLoader";
 import { clearActiveSessionId, saveActiveSessionId } from "@/lib/token";
 import { useToast } from "@/stores/ToastContext";
@@ -22,6 +25,7 @@ import type { UserProfile } from "@/types/user.types";
 import type { VisitSession } from "@/types/session.types";
 import type { SessionAnalytics } from "@/types/analytics.types";
 import type { RetentionStatus } from "@/types/quiz.types";
+import type { ApiResult } from "@/types/api.types";
 
 export function HomeContent() {
   const router = useRouter();
@@ -30,7 +34,10 @@ export function HomeContent() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [activeSession, setActiveSession] = useState<VisitSession | null>(null);
   const [analytics, setAnalytics] = useState<SessionAnalytics | null>(null);
-  const [retention, setRetention] = useState<RetentionStatus | null>(null);
+  const [latestCompletedId, setLatestCompletedId] = useState<number | null>(null);
+  const [retention, setRetention] = useState<ApiResult<RetentionStatus> | null>(null);
+  const [retentionAttempt, setRetentionAttempt] = useState(0);
+  const [dashboardAttempt, setDashboardAttempt] = useState(0);
 
   // Layout states
   const [isLoadingData, setIsLoadingData] = useState<boolean>(true);
@@ -39,16 +46,16 @@ export function HomeContent() {
   const [isStartingNewVisit, setIsStartingNewVisit] = useState<boolean>(false);
   const { toast } = useToast();
 
-  const loadDashboardData = useCallback(async () => {
+  const loadDashboardData = useCallback(async (signal: AbortSignal) => {
     setIsLoadingData(true);
     setErrorMsg(null);
 
     try {
-      const [profileRes, historyRes, retentionRes] = await Promise.all([
-        getUserProfile(),
-        getSessionHistory(),
-        getRetentionStatus(),
+      const [profileRes, historyRes] = await Promise.all([
+        getUserProfile(signal),
+        getCurrentSessions(signal),
       ]);
+      if (signal.aborted) return;
 
       // Handle user profile response
       if (profileRes.success) {
@@ -63,14 +70,10 @@ export function HomeContent() {
         return;
       }
 
-      // Handle retention status response
-      if (retentionRes.success) {
-        setRetention(retentionRes.data);
-      }
-
       // Identify the session to display (active, or most recent completed)
-      const ongoingSession = historyRes.data.find((session) => !session.isCompleted);
-      const displaySession = ongoingSession ?? historyRes.data.toSorted((a, b) => b.id - a.id)[0] ?? null;
+      const { activeSession: ongoingSession, latestCompletedSession: latestCompleted } = historyRes.data;
+      const displaySession = ongoingSession ?? latestCompleted ?? null;
+      setLatestCompletedId(latestCompleted?.id ?? null);
       setActiveSession(displaySession);
       if (ongoingSession) {
         saveActiveSessionId(String(ongoingSession.id));
@@ -79,17 +82,19 @@ export function HomeContent() {
       }
 
       if (displaySession) {
-        const analyticsRes = await getSessionAnalytics(displaySession.id);
-        setAnalytics(analyticsRes.success ? analyticsRes.data : null);
+        const analyticsRes = await getSessionAnalytics(displaySession.id, signal);
+        if (!signal.aborted) setAnalytics(analyticsRes.success ? analyticsRes.data : null);
       } else {
         setAnalytics(null);
       }
 
     } catch (err) {
-      console.error("Dashboard error:", err);
-      setErrorMsg("Gagal memuat dashboard.");
+      if (!signal.aborted) {
+        console.error("Dashboard error:", err);
+        setErrorMsg("Gagal memuat dashboard.");
+      }
     } finally {
-      setIsLoadingData(false);
+      if (!signal.aborted) setIsLoadingData(false);
     }
   }, []);
 
@@ -113,11 +118,22 @@ export function HomeContent() {
   };
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      loadDashboardData();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [loadDashboardData]);
+    const controller = new AbortController();
+    const timer = setTimeout(() => void loadDashboardData(controller.signal), 0);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [dashboardAttempt, loadDashboardData]);
+
+  useEffect(() => {
+    if (latestCompletedId === null) return;
+    const controller = new AbortController();
+    void getRetentionStatus([latestCompletedId], controller.signal).then(result => {
+      if (!controller.signal.aborted) setRetention(result);
+    });
+    return () => controller.abort();
+  }, [latestCompletedId, retentionAttempt]);
 
   // Formatting dates & labels cleanly
   const hasActiveVisit = Boolean(activeSession && !activeSession.isCompleted);
@@ -160,40 +176,9 @@ export function HomeContent() {
           onClick: handleStartNewVisit,
         };
 
-  // Retention status calculation H+7 / H+30
-  const retentionH7Status: RetentionStatusType = retention?.h7?.status 
-    ? (retention.h7.status as RetentionStatusType) 
-    : "PENDING";
-
-  const retentionH30Status: RetentionStatusType = retention?.h30?.status 
-    ? (retention.h30.status as RetentionStatusType) 
-    : "LOCKED";
-
-  const getFallbackDateStr = (offsetDays: number) => {
-    const d = new Date();
-    d.setDate(d.getDate() + offsetDays);
-    return d.toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  };
-
-  const h7DateFormatted = retention?.h7?.scheduledAt
-    ? new Date(retention.h7.scheduledAt).toLocaleDateString("id-ID", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : getFallbackDateStr(7);
-
-  const h30DateFormatted = retention?.h30?.scheduledAt
-    ? new Date(retention.h30.scheduledAt).toLocaleDateString("id-ID", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : getFallbackDateStr(30);
+  const schedules = retention?.success
+    ? retention.data.schedules.filter(schedule => schedule.sessionId === latestCompletedId)
+    : [];
 
   // Main page error boundary
   if (errorMsg) {
@@ -209,7 +194,7 @@ export function HomeContent() {
           {errorMsg}
         </p>
         <button
-          onClick={loadDashboardData}
+          onClick={() => setDashboardAttempt(attempt => attempt + 1)}
           className="bg-primary text-on-primary px-6 py-2.5 rounded-full font-plus-jakarta-sans text-sm font-semibold flex items-center gap-2 hover:opacity-90 active:scale-95 transition-all shadow-md"
         >
           Coba Lagi
@@ -283,10 +268,12 @@ export function HomeContent() {
             {canScan && (
               <div className="mt-3 fade-in-up" style={{ animationDelay: "0.35s" }}>
                 <button
+                  type="button"
+                  aria-haspopup="dialog"
                   onClick={() => setShowEndConfirm(true)}
                   className="bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-500/35 min-h-11 px-4 py-2 rounded-full font-plus-jakarta-sans text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 backdrop-blur-md transition-all active:scale-[0.97] duration-150 cursor-pointer w-fit shadow-lg shadow-red-500/5"
                 >
-                  <span className="material-symbols-outlined text-xs font-black">logout</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-xs font-black">logout</span>
                   <span>Akhiri Kunjungan</span>
                 </button>
               </div>
@@ -361,13 +348,13 @@ export function HomeContent() {
                       </h4>
                       <p className="text-[11px] text-on-surface-variant/80 mt-0.5 font-inter [overflow-wrap:anywhere]">
                         <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary/50"></span>
-                        {exhibit.zone} <span className="text-outline">•</span> {exhibit.visitedAt}
+                        {exhibit.zone} {exhibit.visitedAt && <> <span className="text-outline">•</span> {exhibit.visitedAt}</>}
                       </p>
                     </div>
                     <div className="text-right shrink-0 bg-primary/[0.04] border border-primary/5 rounded-2xl px-3 py-1.5">
                       <span className="text-[9px] text-primary/80 block font-plus-jakarta-sans font-bold uppercase tracking-wider mb-0.5">Durasi</span>
                       <span className="font-plus-jakarta-sans text-primary text-[12px] font-extrabold tracking-wider">
-                        {exhibit.durationMinutes} mnt
+                        {formatInteractionDuration(exhibit.durationSeconds)}
                       </span>
                     </div>
                   </motion.div>
@@ -416,76 +403,43 @@ export function HomeContent() {
           {/* Status Kuis Retensi */}
           <section className="fade-in-up" style={{ animationDelay: "0.7s" }}>
             <h3 className="font-plus-jakarta-sans text-[16px] font-black text-on-surface tracking-tight mb-4">Kuis Evaluasi Lanjutan</h3>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
-              <RetentionStatusCard
-                label="H+7"
-                title="Kuis 1 Minggu"
-                date={h7DateFormatted}
-                status={retentionH7Status}
-                token={retention?.h7?.token}
-              />
-              <RetentionStatusCard
-                label="H+30"
-                title="Kuis 1 Bulan"
-                date={h30DateFormatted}
-                status={retentionH30Status}
-                token={retention?.h30?.token}
-              />
+            <div aria-live="polite">
+              {latestCompletedId === null ? (
+                <p className="rounded-2xl border border-outline-variant/30 bg-white p-4 text-sm text-on-surface-variant">Belum ada jadwal</p>
+              ) : !retention ? (
+                <p className="text-sm text-on-surface-variant">Memuat jadwal retensi…</p>
+              ) : !retention.success ? (
+                <div className="rounded-2xl border border-outline-variant/30 bg-white p-4">
+                  <p className="text-sm text-on-surface-variant">Jadwal retensi belum bisa dimuat.</p>
+                  <button type="button" onClick={() => {
+                    setRetention(null);
+                    setRetentionAttempt(attempt => attempt + 1);
+                  }} className="min-h-11 font-semibold text-primary">
+                    Coba lagi muat jadwal
+                  </button>
+                </div>
+              ) : schedules.length === 0 ? (
+                <p className="rounded-2xl border border-outline-variant/30 bg-white p-4 text-sm text-on-surface-variant">Belum ada jadwal</p>
+              ) : (
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
+                  <RetentionStatusCard label="H+7" title="Kuis 1 Minggu" schedule={schedules.find(item => item.quizType === "RETENTION_1W")} />
+                  <RetentionStatusCard label="H+30" title="Kuis 1 Bulan" schedule={schedules.find(item => item.quizType === "RETENTION_1M")} />
+                </div>
+              )}
             </div>
           </section>
         </div>
       </main>
 
-      {/* Confirmation Modal */}
-      <AnimatePresence>
-        {showEndConfirm && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center px-edge-margin">
-            {/* Backdrop */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-              onClick={() => setShowEndConfirm(false)}
-            />
-
-            {/* Dialog Container */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1.05 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="relative bg-white rounded-[2rem] p-6 w-full max-w-[340px] text-center shadow-2xl z-10 border border-outline-variant/35"
-            >
-              <div className="w-14 h-14 bg-red-100/50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4 border border-red-200/30">
-                <span className="material-symbols-outlined text-3xl font-bold text-red-600">exit_to_app</span>
-              </div>
-              <h3 className="font-plus-jakarta-sans text-lg font-bold text-on-surface mb-2">
-                Akhiri Kunjungan?
-              </h3>
-              <p className="text-on-surface-variant font-inter text-xs leading-relaxed mb-6">
-                Apakah Anda yakin ingin menyelesaikan kunjungan di kebun binatang? Anda akan diarahkan untuk mengisi kuis akhir (Post-Test).
-              </p>
-              <div className="flex flex-col gap-2.5">
-                <button
-                  onClick={() => {
-                    setShowEndConfirm(false);
-                    router.push(ROUTES.quiz.postZoo);
-                  }}
-                  className="w-full bg-primary text-on-primary py-3.5 rounded-full font-plus-jakarta-sans text-xs font-bold uppercase tracking-wider active:scale-[0.98] transition-all shadow-md hover:bg-primary/95 cursor-pointer"
-                >
-                  Ya, Mulai Kuis Akhir
-                </button>
-                <button
-                  onClick={() => setShowEndConfirm(false)}
-                  className="w-full bg-surface-container text-on-surface py-3.5 rounded-full font-plus-jakarta-sans text-xs font-bold uppercase tracking-wider active:scale-[0.98] transition-all hover:bg-surface-variant cursor-pointer border border-outline-variant/10"
-                >
-                  Batal
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <VisitorConfirmDialog
+        isOpen={showEndConfirm}
+        title="Akhiri Kunjungan?"
+        description="Kamu akan diarahkan ke kuis akhir untuk menyelesaikan kunjungan."
+        icon={LogOut}
+        confirmLabel="Ya, Mulai Kuis Akhir"
+        onClose={() => setShowEndConfirm(false)}
+        onConfirm={() => router.push(ROUTES.quiz.postZoo)}
+      />
     </PageTransition>
   );
 }

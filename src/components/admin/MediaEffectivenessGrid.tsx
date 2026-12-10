@@ -65,7 +65,7 @@ export default function MediaEffectivenessGrid({
           className="font-body-sm text-body-sm"
           style={{ color: "var(--color-outline)" }}
         >
-          Peningkatan Pengetahuan vs Rata-rata Skor
+          Rata-rata peningkatan pengetahuan pada sesi yang menggunakan media
         </span>
       </div>
 
@@ -79,7 +79,7 @@ export default function MediaEffectivenessGrid({
             textColor: "var(--color-on-surface-variant)",
           };
 
-          const gainPercent = `+${Math.round(media.avg_knowledge_gain)}%`;
+          const gain = media.avg_knowledge_gain == null ? "—" : `${media.avg_knowledge_gain.toLocaleString("id-ID")} poin`;
 
           return (
             <div
@@ -121,12 +121,7 @@ export default function MediaEffectivenessGrid({
                     className="font-headline-sm text-headline-sm flex items-center gap-0.5 font-bold"
                     style={{ color: "var(--color-primary)" }}
                   >
-                    {gainPercent}
-                    {media.avg_knowledge_gain > 0 && (
-                      <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>
-                        arrow_upward
-                      </span>
-                    )}
+                    {gain}
                   </span>
                 </div>
                 <div className="text-right">
@@ -134,13 +129,13 @@ export default function MediaEffectivenessGrid({
                     className="block font-label-sm text-label-sm mb-1 text-[11px]"
                     style={{ color: "var(--color-outline)" }}
                   >
-                    Avg Score
+                    Sampel
                   </span>
                   <span
                     className="font-label-md text-label-md font-semibold"
                     style={{ color: "var(--color-on-surface-variant)" }}
                   >
-                    {media.avg_knowledge_gain.toFixed(1)}
+                    {media.sample_size ?? 0} sesi
                   </span>
                 </div>
               </div>

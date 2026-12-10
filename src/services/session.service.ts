@@ -37,12 +37,31 @@ export async function startSession(): Promise<ApiResult<VisitSession>> {
   };
 }
 
-export async function getSessionHistory(): Promise<ApiResult<VisitSession[]>> {
-  const res = await apiRequest<SessionResponse[]>(API.sessions.history);
+export const SESSION_PAGE_SIZE = 20;
+
+export async function getSessionHistory(page: number, signal?: AbortSignal) {
+  const res = await apiRequest<{ items: SessionResponse[]; page: number; totalCount: number }>(
+    `${API.sessions.history}?page=${page}`, { signal }
+  );
   if (!res.success) return res;
   return {
-    success: true,
-    data: (res.data || []).map(mapSession),
+    success: true as const,
+    data: { ...res.data, items: res.data.items.map(mapSession) },
+  };
+}
+
+export async function getCurrentSessions(signal?: AbortSignal) {
+  const res = await apiRequest<{ activeSession: SessionResponse | null; latestCompletedSession: SessionResponse | null }>(
+    API.sessions.current, { signal }
+  );
+  if (!res.success) return res;
+  const { activeSession, latestCompletedSession } = res.data;
+  return {
+    success: true as const,
+    data: {
+      activeSession: activeSession ? mapSession(activeSession) : null,
+      latestCompletedSession: latestCompletedSession ? mapSession(latestCompletedSession) : null,
+    },
   };
 }
 

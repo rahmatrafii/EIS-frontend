@@ -12,14 +12,10 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-interface TrendDataPoint {
-  name: string;
-  visitors: number;
-  eis: number;
-}
+import type { TrendItem } from "@/types/admin.types";
 
 interface TrendChartProps {
-  data: TrendDataPoint[];
+  data: TrendItem[];
 }
 
 export default function TrendChart({ data }: TrendChartProps) {
@@ -45,7 +41,7 @@ export default function TrendChart({ data }: TrendChartProps) {
             className="font-body-sm text-body-sm mt-1"
             style={{ color: "var(--color-outline)" }}
           >
-            Perbandingan jumlah pengunjung harian dengan rata-rata skor EIS (Exhibit Impact Score)
+            Pengunjung unik harian dan rata-rata EIS per sesi dengan skor, dalam 7 hari terakhir
           </p>
         </div>
         <div className="flex gap-4">
@@ -101,7 +97,8 @@ export default function TrendChart({ data }: TrendChartProps) {
             />
             <Tooltip
               content={({ active, payload, label }) => {
-                if (active && payload && payload.length) {
+                if (active && payload?.length) {
+                  const point: TrendItem = payload[0].payload;
                   return (
                     <div 
                       className="p-3 bg-surface-container-lowest border border-outline-variant/30 rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.06)]"
@@ -111,11 +108,11 @@ export default function TrendChart({ data }: TrendChartProps) {
                       <div className="space-y-1">
                         <p className="font-body-sm text-primary flex items-center gap-1.5 font-semibold">
                           <span className="w-2 h-2 rounded-full bg-primary-container" />
-                          Pengunjung: {payload[0]?.value?.toLocaleString()}
+                          Pengunjung: {point.visitors.toLocaleString("id-ID")}
                         </p>
                         <p className="font-body-sm text-tertiary flex items-center gap-1.5 font-semibold">
                           <span className="w-2 h-2 rounded-full bg-tertiary" />
-                          Rata-rata EIS: {payload[1]?.value}%
+                          {point.eis == null ? "Belum ada skor" : `Rata-rata EIS: ${point.eis}/100 (${point.eis_sample_size} sesi)`}
                         </p>
                       </div>
                     </div>

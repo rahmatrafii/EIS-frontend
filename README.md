@@ -2,6 +2,14 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
+Install the locked dependencies using npm 10.
+
+```bash
+npx --yes npm@10.9.9 ci
+```
+
+npm 11 and 12 can reject this lockfile because optional Sharp WebAssembly packages are unavailable on the npm registry. npm 10 can install the published packages from the same lockfile. [npm issue #10193](https://github.com/npm/cli/issues/10193)
+
 First, run the development server:
 
 ```bash

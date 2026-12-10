@@ -14,7 +14,7 @@ import { OtpCountdown } from "@/components/auth/OtpCountdown";
 import { useToast } from "@/stores/ToastContext";
 import { verifyOtp, requestOtp } from "@/services/auth.service";
 import { saveToken, saveActiveSessionId } from "@/lib/token";
-import { getSessionHistory } from "@/services/session.service";
+import { getCurrentSessions } from "@/services/session.service";
 import { getQuizResult } from "@/services/quiz.service";
 import { ROUTES } from "@/constants/routes";
 
@@ -91,9 +91,9 @@ export default function VerifyOtpPage() {
       document.cookie = `eis_role=${result.data.user.role}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
 
       // Redirect ke halaman dashboard /home jika ada sesi aktif yang sudah pre-test, atau ke pre-zoo test (SOP-13 V-03)
-      const historyResult = await getSessionHistory();
+      const historyResult = await getCurrentSessions();
       if (historyResult.success) {
-        const activeDbSession = historyResult.data.find((s) => !s.isCompleted);
+        const activeDbSession = historyResult.data.activeSession;
         if (activeDbSession) {
           saveActiveSessionId(activeDbSession.id.toString());
           const quizResult = await getQuizResult(activeDbSession.id);
@@ -127,8 +127,7 @@ export default function VerifyOtpPage() {
         return;
       }
 
-      toast.success("Kode OTP baru telah dikirim ke email.");
-      setOtp(""); // Clear OTP input state
+      toast.info("Permintaan kode diterima. Periksa kotak masuk atau folder spam.");
       setCanResend(false);
       setIsResending(false);
       
@@ -194,7 +193,7 @@ export default function VerifyOtpPage() {
                 Cek emailmu!
               </h2>
               <p className="font-inter text-[14px] text-on-surface-variant mb-2 leading-[1.6]">
-                Kami mengirim kode 6 digit ke<br />
+                Jika emailmu terdaftar, kode 6 digit akan dikirim ke<br />
                 <span className="font-bold text-primary [overflow-wrap:anywhere]">{email}</span>
               </p>
               <p className="font-plus-jakarta-sans text-[12px] font-bold tracking-wider uppercase text-outline">
@@ -223,16 +222,11 @@ export default function VerifyOtpPage() {
 
               {/* Visual Countdown Timer */}
               <div className="text-center mb-8 h-6 flex items-center justify-center">
-                {!canResend ? (
+                {!canResend && (
                   <OtpCountdown
                     key={timerKey}
-                    duration={600}
                     onComplete={handleCountdownComplete}
                   />
-                ) : (
-                  <p className="font-inter text-[14px] text-error font-semibold">
-                    Kode sudah kadaluarsa
-                  </p>
                 )}
               </div>
 

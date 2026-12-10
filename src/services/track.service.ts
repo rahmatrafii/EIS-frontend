@@ -6,9 +6,9 @@ import type {
   InteractPayload,
   LabLogPayload,
   CheckoutPayload,
+  VisitorLabGame,
 } from "@/types/tracking.types";
 import type { ApiResult } from "@/types/api.types";
-import type { AdminLabGame } from "@/types/admin.types";
 
 export async function checkinExhibit(
   payload: { qrCodeIdentifier: string; sessionId: number }
@@ -33,8 +33,8 @@ export async function recordInteraction(
 
 export async function submitLabLog(
   payload: LabLogPayload
-): Promise<ApiResult<{ success: boolean }>> {
-  return apiRequest<{ success: boolean }>(API.track.labLog, {
+): Promise<ApiResult<{ id: number; scoreAchieved: number }>> {
+  return apiRequest<{ id: number; scoreAchieved: number }>(API.track.labLog, {
     method: "POST",
     body: payload,
   });
@@ -50,7 +50,8 @@ export async function checkoutExhibit(
 }
 
 export async function getVisitorLabGames(
-  exhibitId: number
-): Promise<ApiResult<AdminLabGame[]>> {
-  return apiRequest<AdminLabGame[]>(`${API.track.labGames}?exhibit_id=${exhibitId}`);
+  exhibitId: number,
+  signal?: AbortSignal,
+): Promise<ApiResult<VisitorLabGame[]>> {
+  return apiRequest<VisitorLabGame[]>(`${API.track.labGames}?exhibit_id=${exhibitId}`, { signal });
 }

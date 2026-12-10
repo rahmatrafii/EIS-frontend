@@ -8,7 +8,7 @@ import type { MatchingConfig } from "@/types/admin.types";
 
 interface MatchingGameProps {
   config: MatchingConfig;
-  onComplete: (score: number) => void;
+  onComplete: (answers: string[]) => void;
   onBack: () => void;
   resultActions: ReactNode;
 }
@@ -78,7 +78,7 @@ export function MatchingGame({ config, onComplete, onBack, resultActions }: Matc
             setCompletionOverlay(true);
             setTimeout(() => {
               setPhase("result");
-              onComplete(newMatched.length);
+              onComplete(newMatched.map(String));
             }, 1500);
           }, 500);
         }

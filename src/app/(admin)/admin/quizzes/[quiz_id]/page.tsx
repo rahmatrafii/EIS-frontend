@@ -4,6 +4,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useToast } from "@/stores/ToastContext";
+import { useCreationRequest } from "@/hooks/admin/useCreationRequest";
 import { ROUTES } from "@/constants/routes";
 import { getAdminExhibits, getAdminQuizDetail, createAdminQuiz, updateAdminQuiz } from "@/services/admin.service";
 import { validateQuizForm } from "@/lib/validators";
@@ -33,6 +34,7 @@ interface QuizFormState {
 }
 
 export default function QuizBuilderPage() {
+  const beginCreation = useCreationRequest();
   const { quiz_id } = useParams();
   const router = useRouter();
   const { toast } = useToast();
@@ -301,13 +303,15 @@ export default function QuizBuilderPage() {
         })),
       };
 
-      const result = isNew
-        ? await createAdminQuiz(payload)
+      const attempt = isNew ? beginCreation(payload) : null;
+      const result = attempt
+        ? await createAdminQuiz({ ...payload, requestId: attempt.requestId })
         : await updateAdminQuiz(Number(quiz_id), payload);
 
       setIsSubmitting(false);
 
       if (result.success) {
+        attempt?.complete();
         toast.success(isNew ? "Kuis berhasil disimpan!" : "Kuis berhasil diperbarui!");
         if (!isNew && result.data.quizId !== Number(quiz_id)) {
           router.replace(ROUTES.admin.quizBuilder(result.data.quizId));

@@ -115,37 +115,38 @@ export default function AdminDashboardPage() {
       {/* Stats Row — 4 Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
         <StatsCard
-          title="Total Visitors"
-          value={summary?.total_visitors ?? 0}
+          title="Pengunjung Unik"
+          value={summary?.total_visitors ?? null}
           icon="groups"
-          subtext={`vs last period`}
+          subtext="Pengunjung yang sudah check-in"
         />
         <StatsCard
-          title="Avg EIS Score"
-          value={Math.round(summary?.avg_eis_score ?? 0)}
+          title="Rata-rata EIS"
+          value={summary?.avg_eis_score ?? null}
           icon="psychology"
           suffix="/ 100"
+          subtext={summary?.avg_eis_score == null ? "Belum ada skor" : `${summary.eis_sample_size} sesi dengan skor`}
         >
           {/* Progress Bar */}
-          <div
+          {summary?.avg_eis_score != null && <div
             className="w-full h-2 rounded-full mt-3 overflow-hidden"
             style={{ backgroundColor: "var(--color-surface-container-high)" }}
           >
             <div
               className="h-full rounded-full transition-all duration-1000"
               style={{
-                width: `${Math.min(summary?.avg_eis_score ?? 0, 100)}%`,
+                width: `${Math.min(summary.avg_eis_score, 100)}%`,
                 backgroundColor: "var(--color-tertiary)",
               }}
             />
-          </div>
+          </div>}
         </StatsCard>
         <StatsCard
-          title="Avg Duration"
-          value={Math.round(summary?.avg_duration_minutes ?? 0)}
+          title="Durasi Kunjungan Rata-rata"
+          value={summary?.avg_duration_minutes ?? null}
           icon="timer"
-          suffix="m"
-          subtext="Durasi interaksi rata-rata pada sesi dengan skor"
+          suffix="menit"
+          subtext={summary?.avg_duration_minutes == null ? "Belum ada sesi selesai" : `Check-in hingga checkout · ${summary.duration_sample_size} sesi`}
         />
         <StatsCard
           title="Sesi Belum Selesai"

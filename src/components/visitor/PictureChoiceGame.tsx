@@ -9,7 +9,7 @@ import type { PictureChoiceConfig } from "@/types/admin.types";
 
 interface PictureChoiceGameProps {
   config: PictureChoiceConfig;
-  onComplete: (score: number) => void;
+  onComplete: (answers: string[]) => void;
   onBack: () => void;
   resultActions: ReactNode;
 }
@@ -21,7 +21,7 @@ export function PictureChoiceGame({ config, onComplete, onBack, resultActions }:
   const [completionOverlay, setCompletionOverlay] = useState(false);
 
   const handleOptionClick = (optionId: string | number, isCorrect: boolean) => {
-    if (completionOverlay || selectedOptionId) return;
+    if (completionOverlay || selectedOptionId !== null) return;
 
     if (isCorrect) {
       setSelectedOptionId(optionId);
@@ -29,7 +29,7 @@ export function PictureChoiceGame({ config, onComplete, onBack, resultActions }:
         setCompletionOverlay(true);
         setTimeout(() => {
           setPhase("result");
-          onComplete(1); // Score is 1 for a single question correct choice
+          onComplete([String(optionId)]);
         }, 1500);
       }, 600);
     } else {

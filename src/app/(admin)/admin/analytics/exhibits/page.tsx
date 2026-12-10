@@ -25,7 +25,8 @@ import type { DashboardAnalytics } from "@/types/admin.types";
 // ==========================================
 interface MediaItem {
   name: string;
-  score: number;
+  score: number | null;
+  sampleSize: number;
   fill: string;
 }
 
@@ -76,7 +77,7 @@ export default function ExhibitAnalyticsPage() {
   // Applied Filter States
   const [applied, setApplied] = useState<{ category: Category; from: string; to: string } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const requestId = useRef(0);
+  const dashboardRequest = useRef<AbortController | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   // API Data and Exhibit Metadata states
@@ -93,15 +94,17 @@ export default function ExhibitAnalyticsPage() {
   }, []);
 
   const loadData = useCallback(async (category: Category, from: string, to: string) => {
-    const id = ++requestId.current;
+    dashboardRequest.current?.abort();
+    const controller = new AbortController();
+    dashboardRequest.current = controller;
     setIsLoading(true);
     setLoadError(null);
     const response = await getDashboardAnalytics({
       date_from: from || undefined,
       date_to: to || undefined,
       age_category: category === "SEMUA" ? undefined : category,
-    });
-    if (id !== requestId.current) return;
+    }, controller.signal);
+    if (controller.signal.aborted) return;
     if (response.success) {
       setApiData(response.data);
       setApplied({ category, from, to });
@@ -124,7 +127,7 @@ export default function ExhibitAnalyticsPage() {
     }, 0);
     return () => {
       window.clearTimeout(timer);
-      requestId.current += 1;
+      dashboardRequest.current?.abort();
     };
   }, [loadData]);
 
@@ -192,6 +195,7 @@ export default function ExhibitAnalyticsPage() {
     return {
       name,
       score: item.avg_knowledge_gain,
+      sampleSize: item.sample_size,
       fill,
     };
   }) || [];
@@ -203,7 +207,7 @@ export default function ExhibitAnalyticsPage() {
     const visits = ex.total_visits ?? null;
     const { anak = null, remaja = null, dewasa = null } = ex.age_breakdown ?? {};
     const { audio = null, video = null, infographic = null, interactive = null } = ex.media_breakdown ?? {};
-    const knowledgeGain = typeof ex.avg_knowledge_gain === "number" ? `${ex.avg_knowledge_gain}%` : "—";
+    const knowledgeGain = typeof ex.avg_knowledge_gain === "number" ? `${ex.avg_knowledge_gain} poin` : "—";
 
     return {
       rank: idx + 1,
@@ -235,7 +239,7 @@ export default function ExhibitAnalyticsPage() {
   const handleExportCSV = () => {
     if (!applied || isLoading || loadError) return;
     downloadCsv(`exhibit_analytics_${applied.category.toLowerCase()}.csv`, [
-      ["Rank", "Exhibit", "Zone", "Interactions", "Avg Duration", "Knowledge Gain"],
+      ["Rank", "Exhibit", "Zone", "Interactions", "Avg Interaction Duration", "Knowledge Gain"],
       ...currentData.exhibits.map(ex => [`#${ex.rank}`, ex.name, ex.zone, ex.totalVisits, ex.avgDuration, ex.knowledgeGain]),
     ]);
   };
@@ -448,16 +452,16 @@ export default function ExhibitAnalyticsPage() {
               </p>
 
               {/* Recharts BarChart container */}
-              {currentData.mediaEffectiveness.length === 0 ? (
+              {!currentData.mediaEffectiveness.some(item => item.score != null) ? (
                 <div className="border-2 border-dashed border-outline-variant/40 rounded-2xl flex flex-col items-center justify-center text-center p-6 bg-surface-container-low/20 min-h-[260px] my-auto">
                   <span className="material-symbols-outlined text-4xl text-outline mb-2 select-none">
                     bar_chart
                   </span>
                   <p className="font-body-md text-body-md text-on-surface-variant font-medium">
-                    Belum Ada Data Media
+                    Belum ada skor untuk media
                   </p>
                   <p className="font-body-sm text-body-sm text-outline mt-1 max-w-xs mx-auto">
-                    Rata-rata peningkatan pengetahuan akan muncul setelah pengunjung berinteraksi dengan media edukasi.
+                    Rata-rata dihitung dari sesi dengan skor EIS yang menggunakan media tersebut.
                   </p>
                 </div>
               ) : (
@@ -502,8 +506,9 @@ export default function ExhibitAnalyticsPage() {
                                       {payloadData.name}
                                     </p>
                                     <p className="font-bold mt-1 text-primary">
-                                      Knowledge Gain: +{payload[0].value}%
+                                      Peningkatan skor: {payload[0].value} poin
                                     </p>
+                                    <p>{payloadData.sampleSize} sesi dengan skor</p>
                                   </div>
                                 );
                               }
@@ -544,7 +549,7 @@ export default function ExhibitAnalyticsPage() {
                           className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-label-sm text-label-sm border font-semibold ${bgClass}`}
                         >
                           <span className={`w-2 h-2 rounded-full ${dotBg}`} />
-                          {medium.name} ({medium.score}%)
+                          {medium.name} · {medium.score == null ? "Belum ada skor" : `${medium.score} poin, ${medium.sampleSize} sesi`}
                         </span>
                       );
                     })}
@@ -605,7 +610,7 @@ export default function ExhibitAnalyticsPage() {
                       <th className="py-3 px-2 w-12 text-center" style={{ borderBottom: "1px solid rgba(189,201,193,0.15)" }}>Rank</th>
                       <th className="py-3 px-4" style={{ borderBottom: "1px solid rgba(189,201,193,0.15)" }}>Kandang</th>
                       <th className="py-3 px-4 w-1/4" style={{ borderBottom: "1px solid rgba(189,201,193,0.15)" }}>Total Interaksi</th>
-                      <th className="py-3 px-4" style={{ borderBottom: "1px solid rgba(189,201,193,0.15)" }}>Rata-rata Durasi</th>
+                      <th className="py-3 px-4" style={{ borderBottom: "1px solid rgba(189,201,193,0.15)" }}>Durasi per Interaksi</th>
                       <th className="py-3 px-4" style={{ borderBottom: "1px solid rgba(189,201,193,0.15)" }}>Knowledge Gain</th>
                       <th className="py-3 px-4 text-center" style={{ borderBottom: "1px solid rgba(189,201,193,0.15)" }}>Aksi</th>
                     </tr>

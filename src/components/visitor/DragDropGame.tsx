@@ -2,7 +2,7 @@
 "use client";
 
 import { MediaImage } from "@/components/ui/MediaImage";
-import { useState, useRef, useCallback, useEffect, type ReactNode } from "react";
+import { useState, useRef, useEffect, type DragEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { ArrowLeft, Beaker, Trophy, Info, Lightbulb, CheckCircle2, XCircle } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { DragDropConfig } from "@/types/admin.types";
@@ -12,12 +12,21 @@ import type { DragDropConfig } from "@/types/admin.types";
 interface DragDropGameProps {
   exhibitName: string;
   config: DragDropConfig;
-  onComplete: (score: number) => void;
+  onComplete: (answers: string[]) => void;
   onBack: () => void;
   resultActions: ReactNode;
 }
 
 type GamePhase = "playing" | "result";
+
+interface TouchDrag {
+  pointerId: number;
+  itemId: string;
+  source: HTMLButtonElement;
+  startX: number;
+  startY: number;
+  clone?: HTMLButtonElement;
+}
 
 // ─── Helper: shuffle array ──────────────────────────────
 
@@ -36,19 +45,21 @@ export function DragDropGame({ config, onComplete, onBack, resultActions }: Drag
   const TOTAL_CORRECT = config.items.filter((i) => i.isCorrect).length;
 
   const [phase, setPhase] = useState<GamePhase>("playing");
-  const [currentScore, setCurrentScore] = useState(0);
   const [droppedItems, setDroppedItems] = useState<Set<string>>(new Set());
   const [shuffledItems, setShuffledItems] = useState<DragDropConfig["items"]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
   const [shakingItem, setShakingItem] = useState<string | null>(null);
   const [feedbackType, setFeedbackType] = useState<"correct" | "wrong" | null>(null);
   const [dropZoneActive, setDropZoneActive] = useState(false);
 
-  // Refs for touch handling
-  const dropZoneRef = useRef<HTMLDivElement>(null);
+  const dropZoneRef = useRef<HTMLButtonElement>(null);
+  const resultHeadingRef = useRef<HTMLHeadingElement>(null);
   const draggedRef = useRef<string | null>(null);
-  const cloneRef = useRef<HTMLDivElement | null>(null);
-  const touchStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const originalElementRef = useRef<HTMLDivElement | null>(null);
+  const touchDragRef = useRef<TouchDrag | null>(null);
+  const ignoreTapRef = useRef(false);
+  const feedbackTimer = useRef<number | undefined>(undefined);
+  const completionTimer = useRef<number | undefined>(undefined);
 
   // Initialize shuffled items
   useEffect(() => {
@@ -58,45 +69,49 @@ export function DragDropGame({ config, onComplete, onBack, resultActions }: Drag
 
   // ─── Game Logic ──────────────────────────────────
 
-  const handleShowFeedback = useCallback((isCorrect: boolean) => {
-    setFeedbackType(isCorrect ? "correct" : "wrong");
-    setTimeout(() => {
+  function handleProcessDrop(itemId: string) {
+    const item = config.items.find(option => String(option.id) === itemId);
+    if (!item || droppedItems.has(itemId) || completionTimer.current !== undefined) return;
+
+    setSelectedId(null);
+    setFeedbackType(item.isCorrect ? "correct" : "wrong");
+    setShakingItem(item.isCorrect ? null : itemId);
+    window.clearTimeout(feedbackTimer.current);
+    feedbackTimer.current = window.setTimeout(() => {
       setFeedbackType(null);
+      setShakingItem(null);
     }, 500);
-  }, []);
 
-  const handleProcessDrop = useCallback(
-    (itemId: string) => {
-      const item = config.items.find((i) => String(i.id) === itemId);
-      if (!item) return;
+    if (!item.isCorrect) {
+      setAnnouncement(`${item.label} belum tepat. ${droppedItems.size} dari ${TOTAL_CORRECT} benar.`);
+      return;
+    }
 
-      if (item.isCorrect && !droppedItems.has(itemId)) {
-        const newDropped = new Set(droppedItems);
-        newDropped.add(itemId);
-        setDroppedItems(newDropped);
+    const next = new Set(droppedItems).add(itemId);
+    setDroppedItems(next);
+    setAnnouncement(`${item.label} tepat. ${next.size} dari ${TOTAL_CORRECT} benar.`);
+    if (next.size === TOTAL_CORRECT) {
+      completionTimer.current = window.setTimeout(() => {
+        setPhase("result");
+        onComplete([...next]);
+      }, 1000);
+    }
+  }
 
-        const newScore = currentScore + 1;
-        setCurrentScore(newScore);
-        handleShowFeedback(true);
+  function handleSelect(event: MouseEvent<HTMLButtonElement>, itemId: string, label: string) {
+    if ((event.detail > 0 && ignoreTapRef.current) || completionTimer.current !== undefined) return;
 
-        if (newScore >= TOTAL_CORRECT) {
-          setTimeout(() => {
-            setPhase("result");
-            onComplete(newScore);
-          }, 1000);
-        }
-      } else if (!item.isCorrect) {
-        setShakingItem(itemId);
-        handleShowFeedback(false);
-        setTimeout(() => setShakingItem(null), 400);
-      }
-    },
-    [droppedItems, currentScore, handleShowFeedback, onComplete, config.items, TOTAL_CORRECT]
-  );
+    const alreadySelected = itemId === selectedId;
+    setSelectedId(alreadySelected ? null : itemId);
+    setAnnouncement(alreadySelected ? "Pilihan dibatalkan." : `${label} dipilih. Aktifkan target untuk menempatkan item.`);
+
+    // Keyboard activation moves directly to the target. Pointer users can tap it.
+    if (!alreadySelected && event.detail === 0) dropZoneRef.current?.focus();
+  }
 
   // ─── Desktop Drag & Drop ─────────────────────────
 
-  function handleDragStart(e: React.DragEvent<HTMLDivElement>, itemId: string) {
+  function handleDragStart(e: DragEvent<HTMLButtonElement>, itemId: string) {
     draggedRef.current = itemId;
     e.dataTransfer.setData("text/plain", itemId);
     const target = e.currentTarget;
@@ -107,13 +122,13 @@ export function DragDropGame({ config, onComplete, onBack, resultActions }: Drag
     }, 0);
   }
 
-  function handleDragEnd(e: React.DragEvent<HTMLDivElement>) {
+  function handleDragEnd(e: DragEvent<HTMLButtonElement>) {
     e.currentTarget.classList.remove("opacity-50");
     draggedRef.current = null;
     setDropZoneActive(false);
   }
 
-  function handleDragOver(e: React.DragEvent<HTMLDivElement>) {
+  function handleDragOver(e: DragEvent<HTMLButtonElement>) {
     e.preventDefault();
     setDropZoneActive(true);
   }
@@ -122,7 +137,7 @@ export function DragDropGame({ config, onComplete, onBack, resultActions }: Drag
     setDropZoneActive(false);
   }
 
-  function handleDrop(e: React.DragEvent<HTMLDivElement>) {
+  function handleDrop(e: DragEvent<HTMLButtonElement>) {
     e.preventDefault();
     setDropZoneActive(false);
     const itemId = draggedRef.current;
@@ -131,107 +146,83 @@ export function DragDropGame({ config, onComplete, onBack, resultActions }: Drag
     }
   }
 
-  // ─── Mobile Touch Handlers ───────────────────────
-
-  function handleTouchStart(e: React.TouchEvent<HTMLDivElement>, itemId: string) {
-    if (droppedItems.has(itemId)) return;
-    e.preventDefault();
-
-    draggedRef.current = itemId;
-    const touch = e.touches[0];
-    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
-
-    const target = e.currentTarget;
-    originalElementRef.current = target;
-
-    // Create visual clone for drag
-    const clone = target.cloneNode(true) as HTMLDivElement;
-    const rect = target.getBoundingClientRect();
-    clone.style.position = "fixed";
-    clone.style.top = `${rect.top}px`;
-    clone.style.left = `${rect.left}px`;
-    clone.style.width = `${rect.width}px`;
-    clone.style.height = `${rect.height}px`;
-    clone.style.zIndex = "100";
-    clone.style.opacity = "0.8";
-    clone.style.pointerEvents = "none";
-    document.body.appendChild(clone);
-    cloneRef.current = clone;
-
-    target.style.opacity = "0.3";
+  function isOverDropZone(x: number, y: number) {
+    const rect = dropZoneRef.current?.getBoundingClientRect();
+    return !!rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
   }
 
-  function handleTouchMove(e: React.TouchEvent<HTMLDivElement>) {
-    if (!cloneRef.current || !draggedRef.current) return;
-    e.preventDefault();
+  function handlePointerDown(event: PointerEvent<HTMLButtonElement>, itemId: string) {
+    if (!event.isPrimary) return;
+    ignoreTapRef.current = false;
+    if (event.pointerType !== "touch") return;
 
-    const touch = e.touches[0];
-    const dx = touch.clientX - touchStartRef.current.x;
-    const dy = touch.clientY - touchStartRef.current.y;
-
-    if (originalElementRef.current) {
-      const rect = originalElementRef.current.getBoundingClientRect();
-      cloneRef.current.style.top = `${rect.top + dy}px`;
-      cloneRef.current.style.left = `${rect.left + dx}px`;
-    }
-
-    // Check intersection with drop zone
-    if (dropZoneRef.current) {
-      const dropRect = dropZoneRef.current.getBoundingClientRect();
-      const isOver =
-        touch.clientX > dropRect.left &&
-        touch.clientX < dropRect.right &&
-        touch.clientY > dropRect.top &&
-        touch.clientY < dropRect.bottom;
-      setDropZoneActive(isOver);
-    }
+    touchDragRef.current = {
+      pointerId: event.pointerId, itemId, source: event.currentTarget,
+      startX: event.clientX, startY: event.clientY,
+    };
   }
 
-  function handleTouchEnd(e: React.TouchEvent<HTMLDivElement>) {
-    if (!draggedRef.current) return;
+  function handlePointerMove(event: PointerEvent<HTMLButtonElement>) {
+    const drag = touchDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
 
-    // Clean up clone
-    if (cloneRef.current) {
-      cloneRef.current.remove();
-      cloneRef.current = null;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (!drag.clone) {
+      if (Math.hypot(dx, dy) < 8) return;
+
+      const rect = drag.source.getBoundingClientRect();
+      const clone = drag.source.cloneNode(true) as HTMLButtonElement;
+      clone.inert = true;
+      Object.assign(clone.style, {
+        position: "fixed", left: `${rect.left}px`, top: `${rect.top}px`,
+        width: `${rect.width}px`, height: `${rect.height}px`,
+        zIndex: "100", opacity: "0.8", pointerEvents: "none",
+      });
+      document.body.appendChild(clone);
+      drag.clone = clone;
+      drag.source.style.opacity = "0.3";
+      ignoreTapRef.current = true;
     }
-    if (originalElementRef.current) {
-      originalElementRef.current.style.opacity = "1";
-      originalElementRef.current = null;
-    }
 
-    // Check if dropped on zone
-    if (dropZoneRef.current) {
-      const dropRect = dropZoneRef.current.getBoundingClientRect();
-      const touch = e.changedTouches[0];
-      const isOver =
-        touch.clientX > dropRect.left &&
-        touch.clientX < dropRect.right &&
-        touch.clientY > dropRect.top &&
-        touch.clientY < dropRect.bottom;
+    drag.clone.style.transform = `translate(${dx}px, ${dy}px)`;
+    setDropZoneActive(isOverDropZone(event.clientX, event.clientY));
+  }
 
-      if (isOver) {
-        handleProcessDrop(draggedRef.current);
+  function handlePointerEnd(event: PointerEvent<HTMLButtonElement>) {
+    const drag = touchDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    if (drag.clone) {
+      drag.clone.remove();
+      drag.source.style.opacity = "";
+      if (event.type === "pointerup" && isOverDropZone(event.clientX, event.clientY)) {
+        handleProcessDrop(drag.itemId);
       }
     }
-
+    touchDragRef.current = null;
     setDropZoneActive(false);
-    draggedRef.current = null;
   }
 
   // ─── Progress ────────────────────────────────────
 
+  const currentScore = droppedItems.size;
   const progressPercent = TOTAL_CORRECT > 0 ? (currentScore / TOTAL_CORRECT) * 100 : 0;
+  const targetLabel = config.target.label || "Zona Target";
 
   // ─── Cleanup touch clone on unmount ──────────────
 
   useEffect(() => {
     return () => {
-      if (cloneRef.current) {
-        cloneRef.current.remove();
-      }
+      touchDragRef.current?.clone?.remove();
+      window.clearTimeout(feedbackTimer.current);
+      window.clearTimeout(completionTimer.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (phase === "result") resultHeadingRef.current?.focus();
+  }, [phase]);
 
   // ─── Result Phase ────────────────────────────────
  
@@ -250,7 +241,7 @@ export function DragDropGame({ config, onComplete, onBack, resultActions }: Drag
           </div>
           
           <div className="text-center">
-            <h2 className="font-plus-jakarta-sans text-[32px] font-black text-primary uppercase tracking-tight">
+            <h2 ref={resultHeadingRef} tabIndex={-1} className="font-plus-jakarta-sans text-[32px] font-black text-primary uppercase tracking-tight">
               Kerja Bagus!
             </h2>
             <p className="font-inter text-sm text-on-surface-variant font-bold mt-1">
@@ -326,19 +317,25 @@ export function DragDropGame({ config, onComplete, onBack, resultActions }: Drag
         <div className="bg-[#FFF8E1] border border-[#FFE082] p-4.5 rounded-2xl shadow-sm flex items-start gap-3 relative z-10">
           <Lightbulb className="w-5 h-5 text-[#FF8F00] shrink-0 mt-0.5" />
           <p className="font-inter text-xs text-[#5D4037] leading-relaxed font-semibold">
-            {config.target.label || "Alokasikan Dana Konservasi!"} Tarik item yang sesuai ke zona target.
+            Tarik item ke target, atau pilih item lalu aktifkan target.
           </p>
         </div>
  
         {/* Drop Zone */}
-        <div
+        <button
+          type="button"
           ref={dropZoneRef}
+          aria-label={`Tempatkan item di ${targetLabel}`}
+          onClick={() => {
+            if (selectedId !== null) handleProcessDrop(selectedId);
+            else setAnnouncement("Pilih item terlebih dahulu.");
+          }}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           className={cn(
-            "border-4 border-dashed border-outline-variant/30 rounded-3xl min-h-36 flex flex-col items-center justify-center gap-2 p-3 transition-colors duration-300 relative bg-white/70 backdrop-blur-md shadow-sm z-10",
-            dropZoneActive && "border-primary bg-primary/5 shadow-md",
+            "w-full cursor-pointer border-4 border-dashed border-outline-variant/30 rounded-3xl min-h-36 flex flex-col items-center justify-center gap-2 p-3 transition-colors duration-300 relative bg-white/70 backdrop-blur-md shadow-sm z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+            (dropZoneActive || selectedId !== null) && "border-primary bg-primary/5 shadow-md",
             feedbackType === "correct" && "border-primary bg-primary/10 shadow-md",
             feedbackType === "wrong" && "border-red-500 bg-red-50/50 shake shadow-md"
           )}
@@ -346,22 +343,20 @@ export function DragDropGame({ config, onComplete, onBack, resultActions }: Drag
           {config.target.imageUrl ? (
             <MediaImage width={96} height={96}
               src={config.target.imageUrl}
-              alt={config.target.label}
+              alt=""
               className="size-16 sm:size-24 object-contain rounded-2xl border border-outline-variant/10 bg-white/50 p-1"
             />
           ) : (
-            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary border border-primary/5 mb-1 shadow-inner text-3xl">
+            <span aria-hidden="true" className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary border border-primary/5 mb-1 shadow-inner text-3xl">
               📥
-            </div>
+            </span>
           )}
-          <h3 className="font-plus-jakarta-sans text-lg font-black text-on-surface text-center px-4 leading-tight uppercase tracking-wide">
-            {config.target.label || "Zona Target"}
-          </h3>
-          <p className="font-inter text-xs text-on-surface-variant/70 text-center px-4 font-semibold">
-            Tarik item ke sini
-          </p>
+          <span className="font-plus-jakarta-sans text-lg font-black text-on-surface text-center px-4 leading-tight uppercase tracking-wide">
+            {targetLabel}
+          </span>
           {/* Feedback overlay */}
-          <div
+          <span
+            aria-hidden="true"
             className={cn(
                "absolute inset-0 rounded-[2.5rem] flex items-center justify-center bg-white/95 backdrop-blur-xs transition-opacity duration-300 pointer-events-none",
                feedbackType ? "opacity-100" : "opacity-0"
@@ -372,26 +367,36 @@ export function DragDropGame({ config, onComplete, onBack, resultActions }: Drag
              ) : (
                <XCircle className="w-14 h-14 text-red-500 stroke-[2.5]" />
              )}
-          </div>
-        </div>
+          </span>
+        </button>
+
+        <p role="status" aria-atomic="true" className="min-h-5 text-center font-inter text-sm font-semibold text-on-surface">
+          {announcement}
+        </p>
  
         {/* Draggable Items Grid */}
         <div className="grid grid-cols-2 gap-2.5 sm:gap-4 relative z-10 pb-4">
           {shuffledItems.map((item) => {
-            const isDropped = droppedItems.has(String(item.id));
-            const isShaking = shakingItem === String(item.id);
+            const itemId = String(item.id);
+            const isDropped = droppedItems.has(itemId);
+            const isShaking = shakingItem === itemId;
  
             return (
-              <div
+              <button
+                type="button"
                 key={item.id}
+                disabled={isDropped}
+                aria-pressed={selectedId === itemId}
                 draggable={!isDropped}
-                onDragStart={(e) => handleDragStart(e, String(item.id))}
+                onClick={event => handleSelect(event, itemId, item.label)}
+                onDragStart={event => handleDragStart(event, itemId)}
                 onDragEnd={handleDragEnd}
-                onTouchStart={(e) => handleTouchStart(e, String(item.id))}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
+                onPointerDown={event => handlePointerDown(event, itemId)}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerEnd}
+                onPointerCancel={handlePointerEnd}
                 className={cn(
-                  "bg-white/60 border border-outline-variant/15 rounded-2xl min-w-0 p-2.5 sm:p-4 flex flex-col items-center justify-center gap-2 shadow-xs hover:shadow-md transition-all select-none touch-none min-h-24 active:scale-[0.97]",
+                  "bg-white/60 border border-outline-variant/15 rounded-2xl min-w-0 p-2.5 sm:p-4 flex flex-col items-center justify-center gap-2 shadow-xs hover:shadow-md transition-all select-none touch-none min-h-24 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:border-primary aria-pressed:bg-primary/10",
                   !isDropped && "cursor-grab active:cursor-grabbing hover:border-primary/25",
                   isDropped && "drag-item-disabled bg-[#7cf994]/20 text-primary border-[#7cf994] opacity-50 scale-95 pointer-events-none",
                   isShaking && "border-red-500 bg-red-50/50 shake"
@@ -400,16 +405,16 @@ export function DragDropGame({ config, onComplete, onBack, resultActions }: Drag
                 {item.imageUrl ? (
                   <MediaImage width={64} height={64}
                     src={item.imageUrl}
-                    alt={item.label}
+                    alt=""
                     className="size-12 sm:size-16 object-contain pointer-events-none rounded-xl"
                   />
                 ) : (
-                  <span className="text-4xl pointer-events-none">📦</span>
+                  <span aria-hidden="true" className="text-4xl pointer-events-none">📦</span>
                 )}
                 <span className="[overflow-wrap:anywhere] text-xs text-on-surface text-center pointer-events-none font-semibold leading-snug">
                   {item.label}
                 </span>
-              </div>
+              </button>
             );
           })}
         </div>

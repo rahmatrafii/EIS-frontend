@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/stores/ToastContext";
+import { useCreationRequest } from "@/hooks/admin/useCreationRequest";
 import { createExhibit, getAdminExhibits } from "@/services/admin.service";
 import { validateExhibitForm } from "@/lib/validators";
 import { ROUTES } from "@/constants/routes";
@@ -17,6 +18,7 @@ import { validateMediaFile, uploadToCloudinary } from "@/services/cloudinary.ser
 import { Spinner } from "@/components/ui/Spinner";
 
 export default function AddNewExhibitPage() {
+  const beginCreation = useCreationRequest();
   const router = useRouter();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -156,12 +158,14 @@ export default function AddNewExhibitPage() {
 
     const finalZone = form.zone === "Lainnya" ? form.customZone.trim() : form.zone;
 
-    const result = await createExhibit({
+    const payload = {
       name: form.name.trim(),
       zone_name: finalZone,
       description: form.description.trim(),
       image_url: form.imageUrl || null,
-    });
+    };
+    const attempt = beginCreation(payload);
+    const result = await createExhibit({ ...payload, requestId: attempt.requestId });
 
     setIsSubmitting(false);
 
@@ -170,6 +174,7 @@ export default function AddNewExhibitPage() {
       return;
     }
 
+    attempt.complete();
     toast.success("Kandang berhasil dibuat!");
     setCreatedExhibit({
       id: result.data.id,

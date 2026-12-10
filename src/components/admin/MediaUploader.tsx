@@ -4,6 +4,7 @@
 import { useState, useRef, useCallback } from "react";
 import { validateMediaFile, uploadToCloudinary, formatFileSize } from "@/services/cloudinary.service";
 import { saveExhibitMedia } from "@/services/admin.service";
+import { useCreationRequest } from "@/hooks/admin/useCreationRequest";
 import { FILE_ACCEPT_MAP, MAX_FILE_SIZE } from "@/constants/cloudinary";
 
 // ─── Types ───────────────────────────────────────────────────────
@@ -36,6 +37,7 @@ const AGE_CATEGORY_OPTIONS: { value: AgeCategory; label: string }[] = [
 // ─── Component ───────────────────────────────────────────────────
 
 export default function MediaUploader({ exhibitId, onSuccess, onCancel }: MediaUploaderProps) {
+  const beginCreation = useCreationRequest();
   // Form state
   const [title, setTitle] = useState("");
   const [mediaType, setMediaType] = useState<MediaType>("IMAGE_INFOGRAPHIC");
@@ -54,8 +56,11 @@ export default function MediaUploader({ exhibitId, onSuccess, onCancel }: MediaU
 
   // ─── File Selection ──────────────────────────────────────────
 
+  const [uploadedUrl, setUploadedUrl] = useState<string | null>(null);
+
   const handleFileSelect = useCallback(
     (file: File) => {
+      setUploadedUrl(null);
       // Validasi file
       const validation = validateMediaFile(file, mediaType);
       if (!validation.valid) {
@@ -94,6 +99,7 @@ export default function MediaUploader({ exhibitId, onSuccess, onCancel }: MediaU
 
   const clearFile = () => {
     setSelectedFile(null);
+    setUploadedUrl(null);
     setErrorMessage(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -128,30 +134,35 @@ export default function MediaUploader({ exhibitId, onSuccess, onCancel }: MediaU
 
     setErrorMessage(null);
     setUploadState("uploading");
-    setUploadProgress(0);
+    setUploadProgress(uploadedUrl ? 100 : 0);
 
     try {
       // 3. Upload ke Cloudinary
-      const fileUrl = await uploadToCloudinary(
+      const fileUrl = uploadedUrl ?? await uploadToCloudinary(
         selectedFile,
         mediaType,
         (percent) => setUploadProgress(percent)
       );
+      setUploadedUrl(fileUrl);
+      setUploadProgress(100);
 
       // 4. Kirim URL ke backend melalui service
-      const result = await saveExhibitMedia({
+      const payload = {
         exhibitId,
         ageCategory,
         mediaType,
         title: title.trim(),
         fileUrl,
-      });
+      };
+      const attempt = beginCreation(payload);
+      const result = await saveExhibitMedia({ ...payload, requestId: attempt.requestId });
 
       if (!result.success) {
-        throw new Error(result.error?.message ?? "Gagal menyimpan data media ke server.");
+        throw new Error(`File sudah diunggah. Coba simpan lagi. ${result.error.message}`);
       }
 
       // 5. Sukses
+      attempt.complete();
       setUploadState("success");
       onSuccess?.();
     } catch (err) {
@@ -205,6 +216,7 @@ export default function MediaUploader({ exhibitId, onSuccess, onCancel }: MediaU
         {/* Success State */}
         {isSuccess && (
           <div
+            role="status"
             className="rounded-[16px] p-5 flex items-center gap-4"
             style={{
               backgroundColor: "var(--color-secondary-container)",
@@ -508,7 +520,7 @@ export default function MediaUploader({ exhibitId, onSuccess, onCancel }: MediaU
                 >
                   error
                 </span>
-                <p className="font-body-sm text-body-sm" style={{ color: "#93000a" }}>
+                <p role="alert" className="font-body-sm text-body-sm" style={{ color: "#93000a" }}>
                   {errorMessage}
                 </p>
               </div>

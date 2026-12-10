@@ -1015,10 +1015,10 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
                 <div className="flex justify-between items-start">
                   <div>
                     <span className="font-label-sm text-label-sm text-outline font-semibold uppercase tracking-wider select-none">
-                      Rata-rata Durasi
+                      Durasi per Interaksi
                     </span>
                     <h3 className="font-headline-lg text-headline-lg font-bold text-on-surface mt-1.5">
-                      {exhibit.stats?.avgDurationMinutes ?? "0"}m
+                      {exhibit.stats?.avgDurationMinutes == null ? "—" : `${exhibit.stats.avgDurationMinutes} menit`}
                     </h3>
                   </div>
                   <div
@@ -1075,7 +1075,7 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
                       Knowledge Gain
                     </span>
                     <h3 className="font-headline-lg text-headline-lg font-bold text-on-surface mt-1.5">
-                      {exhibit.stats?.knowledgeGainPercent == null ? "—" : `${exhibit.stats.knowledgeGainPercent}%`}
+                      {exhibit.stats?.knowledgeGainPercent == null ? "—" : `${exhibit.stats.knowledgeGainPercent} poin`}
                     </h3>
                   </div>
                   <div

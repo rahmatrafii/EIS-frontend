@@ -9,8 +9,10 @@ export interface ActiveUser {
 
 export interface DashboardSummary {
   total_visitors: number;
-  avg_eis_score: number;
-  avg_duration_minutes: number;
+  avg_eis_score: number | null;
+  eis_sample_size: number;
+  avg_duration_minutes: number | null;
+  duration_sample_size: number;
   active_sessions: number;
   active_users: ActiveUser[];
 }
@@ -28,20 +30,23 @@ export interface TopExhibit {
 
 export interface MediaEffectiveness {
   media_type: "AUDIO" | "VIDEO" | "IMAGE_INFOGRAPHIC" | "INTERACTIVE_LAB";
-  avg_knowledge_gain: number;
+  avg_knowledge_gain: number | null;
+  sample_size: number;
 }
 
 export interface AgeCategoryPerformance {
   age_category: "CHILD" | "TEEN" | "ADULT";
-  avg_eis_score: number;
-  avg_knowledge_gain?: number;
+  avg_eis_score: number | null;
+  avg_knowledge_gain: number | null;
+  sample_size: number;
   favorite_media?: string | null;
 }
 
 export interface TrendItem {
   name: string;
   visitors: number;
-  eis: number;
+  eis: number | null;
+  eis_sample_size: number;
 }
 
 export interface DashboardAnalytics {

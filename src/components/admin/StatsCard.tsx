@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 interface StatsCardProps {
   title: string;
-  value: number;
+  value: number | null;
   icon: string;
   change?: string;
   changeType?: "up" | "down" | "live" | "neutral";
@@ -27,6 +27,7 @@ export default function StatsCard({
   const [displayValue, setDisplayValue] = useState(0);
   const cardRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (value == null) return;
     let frame = 0;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
@@ -175,8 +176,8 @@ export default function StatsCard({
           className="font-headline-xl text-[32px] font-bold leading-none flex items-baseline gap-1.5"
           style={{ color: "var(--color-on-surface)" }}
         >
-          <span>{displayValue.toLocaleString()}</span>
-          {suffix && (
+          <span>{value == null ? "—" : displayValue.toLocaleString("id-ID")}</span>
+          {value != null && suffix && (
             <span
               className="font-headline-sm text-headline-sm font-semibold"
               style={{ color: "var(--color-outline)" }}

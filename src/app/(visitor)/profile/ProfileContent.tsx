@@ -8,15 +8,17 @@ import { motion, AnimatePresence } from "framer-motion";
 import { RefreshCw, Mail, Calendar, User, LogOut, ChevronRight, ArrowLeft } from "lucide-react";
 
 import { getUserProfile } from "@/services/auth.service";
-import { getSessionHistory } from "@/services/session.service";
+import { getSessionHistory, SESSION_PAGE_SIZE } from "@/services/session.service";
+import { HistoryPagination } from "@/components/ui/HistoryPagination";
 import { getRetentionStatus } from "@/services/quiz.service";
 import { getEisScore } from "@/services/analytics.service";
 import { useToast } from "@/stores/ToastContext";
 import { ROUTES } from "@/constants/routes";
 import { PageTransition } from "@/components/layout/PageTransition";
-import { removeToken, clearActiveSessionId } from "@/lib/token";
+import { clearVisitorSession } from "@/lib/visitor-session";
 import { getAgeCategoryLabel } from "@/lib/age";
-import { fadeInUp, fadeIn, scaleIn, staggerContainer, staggerItem } from "@/lib/animations";
+import { fadeInUp, staggerContainer, staggerItem } from "@/lib/animations";
+import { VisitorConfirmDialog } from "@/components/visitor/VisitorConfirmDialog";
 import { PageLoader } from "@/components/ui/PageLoader";
 
 import type { UserProfile } from "@/types/user.types";
@@ -47,6 +49,8 @@ export function ProfileContent() {
   // Data State
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [sessions, setSessions] = useState<VisitSession[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalVisitsCount, setTotalVisitsCount] = useState(0);
   const [retention, setRetention] = useState<RetentionStatus | null>(null);
   const [eisScoreData, setEisScoreData] = useState<EisScore | null>(null);
 
@@ -56,35 +60,37 @@ export function ProfileContent() {
   const [showLogout, setShowLogout] = useState<boolean>(false);
 
   // Fetch all profile data
-  const loadProfileData = useCallback(async () => {
+  const loadProfileData = useCallback(async (targetPage = 1) => {
     setIsLoading(true);
     setErrorMsg(null);
 
     try {
-      const [profileRes, historyRes, retentionRes] = await Promise.all([
-        getUserProfile(),
-        getSessionHistory(),
-        getRetentionStatus(),
+      const [profileRes, historyRes] = await Promise.all([
+        targetPage === 1 ? getUserProfile() : null,
+        getSessionHistory(targetPage),
       ]);
 
-      if (profileRes.success) {
+      if (profileRes?.success) {
         setProfile(profileRes.data);
 
-        // Fase 3.2: Ambil skor EIS dari backend
-        const eisRes = await getEisScore(profileRes.data.id);
+        const [eisRes, retentionRes] = await Promise.all([
+          getEisScore(profileRes.data.id),
+          getRetentionStatus(historyRes.success ? historyRes.data.items.map(session => session.id) : []),
+        ]);
         if (eisRes.success) {
-          setEisScoreData(eisRes.data);
+          setEisScoreData(eisRes.data.finalEisScore == null ? null : eisRes.data);
         }
-      } else {
+        if (retentionRes.success) setRetention(retentionRes.data);
+      } else if (profileRes) {
         setErrorMsg(profileRes.error.message || "Gagal memuat profil pengguna.");
       }
 
       if (historyRes.success) {
-        setSessions(historyRes.data);
-      }
-
-      if (retentionRes.success) {
-        setRetention(retentionRes.data);
+        setSessions(historyRes.data.items);
+        setPage(historyRes.data.page);
+        setTotalVisitsCount(historyRes.data.totalCount);
+      } else {
+        setErrorMsg(historyRes.error.message);
       }
     } catch (err) {
       console.error("Gagal memuat profil:", err);
@@ -101,17 +107,8 @@ export function ProfileContent() {
 
   // Action: Logout
   const handleLogout = () => {
-    // Clear cookies
-    document.cookie = "eis_auth=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    document.cookie = "eis_role=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    clearVisitorSession();
 
-    // Clear Storage
-    removeToken();
-    clearActiveSessionId();
-    sessionStorage.removeItem("email");
-
-    // Close Dialog
-    setShowLogout(false);
     toast.success("Berhasil keluar.");
 
     // Redirect to Welcome page
@@ -133,7 +130,7 @@ export function ProfileContent() {
           {errorMsg}
         </p>
         <button
-          onClick={loadProfileData}
+          onClick={() => void loadProfileData()}
           className="bg-primary text-on-primary px-6 py-2.5 rounded-full font-plus-jakarta-sans text-sm font-semibold flex items-center gap-2 hover:opacity-90 active:scale-95 transition-all shadow-md cursor-pointer"
         >
           Coba Lagi
@@ -142,7 +139,7 @@ export function ProfileContent() {
     );
   }
 
-  if (isLoading) {
+  if (isLoading && !profile) {
     return <PageLoader text="Memuat data profilmu..." minHeight="min-h-[600px]" />;
   }
 
@@ -170,8 +167,7 @@ export function ProfileContent() {
     : "Dewasa";
 
   // Statistik Edukasi dari backend
-  const totalVisitsCount = sessions.length;
-  const avgEisScore = eisScoreData?.finalEisScore ?? 0;
+  const latestEisScore = eisScoreData?.finalEisScore;
   const bestGrade = eisScoreData ? `Grade ${eisScoreData.grade}` : "-";
 
   // Helper: hitung grade dari skor EIS per sesi
@@ -198,7 +194,7 @@ export function ProfileContent() {
     return {
       id: s.id,
       visitDate: dateFormatted,
-      name: `Petualangan ZOO #${sessions.length - index}`,
+      name: `Petualangan ZOO #${totalVisitsCount - (page - 1) * SESSION_PAGE_SIZE - index}`,
       grade: sessionEisScore === null ? null : getGradeFromScore(sessionEisScore),
       preScore: sessionPreScore,
       postScore: sessionPostScore,
@@ -557,10 +553,10 @@ export function ProfileContent() {
                       school
                     </span>
                     <span className="font-plus-jakarta-sans text-2xl font-black text-amber-500">
-                      {avgEisScore}
+                      {latestEisScore ?? "—"}
                     </span>
                     <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-on-surface-variant/80 mt-1.5">
-                      Rata-rata EIS
+                      Skor EIS Terakhir
                     </span>
                   </div>
                   <div className="col-span-2 bg-gradient-to-r from-primary/[0.06] to-[#005c24]/[0.02] rounded-2xl p-4.5 border border-primary/10 flex items-center justify-between">
@@ -570,7 +566,7 @@ export function ProfileContent() {
                       </span>
                       <div>
                         <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-on-surface-variant/80 block">
-                          Grade Terbaik
+                          Grade Terakhir
                         </span>
                         <span className="font-plus-jakarta-sans text-[18px] font-black text-primary block mt-0.5">
                           {bestGrade}
@@ -590,10 +586,12 @@ export function ProfileContent() {
 
               {/* Logout Trigger Button */}
               <button
+                type="button"
+                aria-haspopup="dialog"
                 onClick={() => setShowLogout(true)}
                 className="min-h-12 w-full sm:col-span-2 sm:max-w-64 sm:justify-self-center bg-red-500/10 hover:bg-red-500/15 border border-red-500/20 text-red-600 active:scale-[0.98] transition-all rounded-full font-plus-jakarta-sans text-[13px] font-extrabold tracking-wider uppercase flex items-center justify-center gap-2 cursor-pointer select-none"
               >
-                <LogOut className="h-5 w-5 text-red-600 stroke-[2.5]" />
+                <LogOut aria-hidden="true" className="h-5 w-5 text-red-600 stroke-[2.5]" />
                 Keluar Akun
               </button>
             </motion.div>
@@ -609,6 +607,7 @@ export function ProfileContent() {
               variants={staggerContainer}
               className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-4"
             >
+              <HistoryPagination page={page} totalCount={totalVisitsCount} pageSize={SESSION_PAGE_SIZE} loading={isLoading} onPage={loadProfileData} />
               {formattedHistoryList.length === 0 ? (
                 <motion.div
                   variants={staggerItem}
@@ -715,54 +714,16 @@ export function ProfileContent() {
         </AnimatePresence>
       </main>
 
-      {/* CONFIRM LOGOUT DIALOG (Framer Motion scaleIn) */}
-      <AnimatePresence>
-        {showLogout && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            {/* Backdrop */}
-            <motion.div
-              initial="hidden"
-              animate="visible"
-              exit="hidden"
-              variants={fadeIn}
-              onClick={() => setShowLogout(false)}
-              className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-            />
-            {/* Panel */}
-            <motion.div
-              initial="hidden"
-              animate="visible"
-              exit="exit"
-              variants={scaleIn}
-              className="bg-white/95 backdrop-blur-lg rounded-[2rem] p-6 w-full max-w-[320px] shadow-2xl relative z-10 border border-white/50 flex flex-col text-center"
-            >
-              <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mb-4 mx-auto border border-red-200">
-                <LogOut className="h-6 w-6 text-red-600 stroke-[2.5]" />
-              </div>
-              <h3 className="font-plus-jakarta-sans text-[20px] font-black text-on-surface mb-2">
-                Keluar Akun?
-              </h3>
-              <p className="font-inter text-xs text-on-surface-variant/90 mb-6 leading-relaxed">
-                Kamu harus masuk kembali untuk melihat tiket dan riwayat kunjunganmu.
-              </p>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setShowLogout(false)}
-                  className="flex-1 py-3.5 rounded-full border border-outline-variant/40 text-on-surface font-plus-jakarta-sans text-xs font-bold tracking-wider uppercase hover:bg-surface-container-low active:scale-95 transition-all cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  onClick={handleLogout}
-                  className="flex-1 py-3.5 rounded-full bg-red-600 text-white font-plus-jakarta-sans text-xs font-bold tracking-wider uppercase hover:bg-red-700 active:scale-95 transition-all cursor-pointer shadow-md shadow-red-600/10"
-                >
-                  Keluar
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <VisitorConfirmDialog
+        isOpen={showLogout}
+        title="Keluar Akun?"
+        description="Kamu harus masuk kembali untuk melihat tiket dan riwayat kunjunganmu."
+        icon={LogOut}
+        confirmLabel="Keluar"
+        danger
+        onClose={() => setShowLogout(false)}
+        onConfirm={handleLogout}
+      />
     </PageTransition>
   );
 }

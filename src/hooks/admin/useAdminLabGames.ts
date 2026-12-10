@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useToast } from "@/stores/ToastContext";
+import { useCreationRequest } from "@/hooks/admin/useCreationRequest";
 import {
   getLabGames,
   createLabGame,
@@ -12,6 +13,7 @@ import {
 import type { AdminLabGame } from "@/types/admin.types";
 
 export function useAdminLabGames(exhibitId: number) {
+  const beginCreation = useCreationRequest();
   const [labGames, setLabGames] = useState<AdminLabGame[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -54,12 +56,12 @@ export function useAdminLabGames(exhibitId: number) {
   }) => {
     setIsSaving(true);
     try {
-      const result = await createLabGame({
-        exhibitId,
-        ...payload,
-      });
+      const game = { exhibitId, ...payload };
+      const attempt = beginCreation(game);
+      const result = await createLabGame({ ...game, requestId: attempt.requestId });
 
       if (result.success) {
+        attempt.complete();
         toast.success("Game lab berhasil dibuat.");
         await fetchGames();
         return true;
@@ -128,16 +130,18 @@ export function useAdminLabGames(exhibitId: number) {
   const handleDuplicateGame = async (game: AdminLabGame) => {
     setIsDuplicating(game.id);
     try {
-      const duplicatedConfig = JSON.parse(JSON.stringify(game.gameConfig));
-      const result = await createLabGame({
+      const payload = {
         exhibitId,
         ageCategory: game.ageCategory,
         gameType: game.gameType,
         title: `[Salinan] ${game.title}`,
-        gameConfig: duplicatedConfig,
-      });
+        gameConfig: game.gameConfig,
+      };
+      const attempt = beginCreation(payload, `duplicate-${game.id}`);
+      const result = await createLabGame({ ...payload, requestId: attempt.requestId });
 
       if (result.success) {
+        attempt.complete();
         toast.success("Game lab berhasil diduplikat.");
         await fetchGames();
         return true;

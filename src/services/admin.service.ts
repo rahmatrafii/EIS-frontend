@@ -126,6 +126,7 @@ export async function hardDeleteExhibit(
 
 /** Create exhibit — POST /admin/exhibits */
 export async function createExhibit(payload: {
+  requestId: string;
   name: string;
   zone_name: string;
   description: string;
@@ -134,6 +135,7 @@ export async function createExhibit(payload: {
   const result = await apiRequest<ExhibitResponse>(API.admin.exhibits, {
     method: "POST",
     body: {
+      requestId: payload.requestId,
       name: payload.name,
       zoneName: payload.zone_name,
       description: payload.description,
@@ -206,6 +208,7 @@ export async function saveExhibitContent(payload: {
 
 /** Menyimpan data media baru — POST /admin/media */
 export async function saveExhibitMedia(payload: {
+  requestId: string;
   exhibitId: number;
   ageCategory: "CHILD" | "TEEN" | "ADULT" | "ALL";
   mediaType: "AUDIO" | "VIDEO" | "IMAGE_INFOGRAPHIC" | "INTERACTIVE_LAB";
@@ -251,6 +254,7 @@ export async function getAdminQuizDetail(quizId: number): Promise<ApiResult<Admi
 
 /** Membuat kuis baru — POST /admin/quizzes */
 export async function createAdminQuiz(payload: {
+  requestId: string;
   title: string;
   quizType: "PRE_ZOO" | "POST_ZOO" | "RETENTION_1W" | "RETENTION_1M";
   scope: "GLOBAL" | "EXHIBIT";
@@ -324,6 +328,7 @@ export async function getLabGameDetail(gameId: number): Promise<ApiResult<AdminL
 
 /** Membuat game lab baru — POST /admin/lab-games */
 export async function createLabGame(payload: {
+  requestId: string;
   exhibitId: number;
   ageCategory: "CHILD" | "TEEN" | "ADULT" | "ALL";
   gameType: "DRAG_DROP" | "MATCHING" | "PICTURE_CHOICE";

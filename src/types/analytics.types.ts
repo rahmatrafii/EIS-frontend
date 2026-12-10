@@ -2,8 +2,8 @@ export interface VisitedExhibitDetail {
   id: number;
   name: string;
   zone: string;
-  visitedAt: string;
-  durationMinutes: number;
+  visitedAt: string | null;
+  durationSeconds: number | null;
   emoji?: string;
   mediaClicked?: {
     audio: boolean;
@@ -44,7 +44,7 @@ interface EisVisitHistory {
   checkOutAt?: string | null;
   interactions: { exhibit?: { name: string } }[];
   retentionSchedules: { quizType: string; status: "PENDING" | "SENT" | "COMPLETED" | "EXPIRED" }[];
-  eis: Pick<EisScore, "finalEisScore" | "preZooScore" | "postZooScore" | "retention1wScore" | "retention1mScore" | "grade">;
+  eis?: Pick<EisScore, "finalEisScore" | "preZooScore" | "postZooScore" | "retention1wScore" | "retention1mScore" | "grade"> | null;
 }
 
 export interface EisScore {
@@ -71,6 +71,14 @@ export interface EisScore {
     age: number;
     ageCategory: "CHILD" | "TEEN" | "ADULT";
     registeredAt: string;
+    historyPage?: number;
+    totalVisits?: number;
     visitSessions: EisVisitHistory[];
   };
 }
+
+export type EisProfile = EisScore | (
+  Pick<EisScore, "userId" | "user"> & {
+    [Key in Exclude<keyof EisScore, "userId" | "user">]: null;
+  }
+);

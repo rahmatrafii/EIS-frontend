@@ -1,9 +1,10 @@
 // src/services/analytics.service.ts
 import { apiRequest } from "./api";
 import { API } from "@/constants/api-endpoints";
-import type { SessionAnalytics, EisScore, VisitedExhibitDetail } from "@/types/analytics.types";
+import type { SessionAnalytics, EisProfile, VisitedExhibitDetail } from "@/types/analytics.types";
 import type { DashboardAnalytics } from "@/types/admin.types";
 import type { ApiResult } from "@/types/api.types";
+import { formatVisitTime } from "@/lib/exhibit-time";
 
 const getExhibitEmoji = (name: string): string => {
   const lower = name.toLowerCase();
@@ -41,10 +42,11 @@ interface SessionAnalyticsResponse {
 }
 
 export async function getSessionAnalytics(
-  sessionId: string | number
+  sessionId: string | number,
+  signal?: AbortSignal,
 ): Promise<ApiResult<SessionAnalytics>> {
   // GET /analytics/session/{sessionId}
-  const res = await apiRequest<SessionAnalyticsResponse>(API.analytics.session(encodeURIComponent(sessionId.toString())));
+  const res = await apiRequest<SessionAnalyticsResponse>(API.analytics.session(encodeURIComponent(sessionId.toString())), { signal });
   if (!res.success) {
     return res;
   }
@@ -56,29 +58,12 @@ export async function getSessionAnalytics(
 
   // Map exhibits to VisitedExhibitDetail format
   const visitedExhibits = exhibits.map((ex) => {
-    let visitedAt = "09:00";
-    if (ex.startTime) {
-      try {
-        const startTimeDate = new Date(ex.startTime);
-        visitedAt = startTimeDate.toLocaleTimeString("id-ID", {
-          hour: "2-digit",
-          minute: "2-digit",
-          timeZone: "Asia/Jakarta",
-        });
-      } catch (e) {
-        console.error("Failed to parse exhibit startTime:", e);
-      }
-    }
-
-    const durationSeconds = ex.durationSeconds || 0;
-    const durationMinutes = Math.max(1, Math.round(durationSeconds / 60));
-
     return {
       id: ex.exhibitId,
       name: ex.exhibitName,
       zone: ex.zoneName,
-      visitedAt,
-      durationMinutes,
+      visitedAt: formatVisitTime(ex.startTime),
+      durationSeconds: ex.durationSeconds ?? null,
       emoji: getExhibitEmoji(ex.exhibitName),
       mediaClicked: {
         audio: !!ex.mediaClicked?.audio,
@@ -134,11 +119,9 @@ export async function getSessionAnalytics(
   };
 }
 
-export async function getEisScore(
-  userId: string | number
-): Promise<ApiResult<EisScore>> {
-  // GET /analytics/eis/{userId}
-  return apiRequest<EisScore>(API.analytics.eis(userId.toString()));
+export function getEisScore(userId: string | number, page?: number): Promise<ApiResult<EisProfile>> {
+  const query = page == null ? "summary=true" : `page=${page}`;
+  return apiRequest<EisProfile>(`${API.analytics.eis(userId.toString())}?${query}`);
 }
 
 // Admin Dashboard Analytics
@@ -146,7 +129,7 @@ export async function getDashboardAnalytics(params?: {
   date_from?: string;
   date_to?: string;
   age_category?: string;
-}): Promise<ApiResult<DashboardAnalytics>> {
+}, signal?: AbortSignal): Promise<ApiResult<DashboardAnalytics>> {
   let endpoint = API.analytics.dashboard;
 
   if (params) {
@@ -158,7 +141,7 @@ export async function getDashboardAnalytics(params?: {
     if (qs) endpoint += `?${qs}`;
   }
 
-  return apiRequest<DashboardAnalytics>(endpoint);
+  return apiRequest<DashboardAnalytics>(endpoint, { signal });
 }
 
 export interface VisitorListItem {
@@ -197,14 +180,15 @@ export function getVisitorList(params: VisitorQuery = {}) {
   return apiRequest<VisitorListItem[]>(visitorEndpoint(params));
 }
 
-export function getVisitorPage(params: VisitorQuery, page: number) {
+export function getVisitorPage(params: VisitorQuery, page: number, signal?: AbortSignal) {
   return apiRequest<{ items: VisitorListItem[]; page: number; totalCount: number }>(
     visitorEndpoint({ ...params, page: String(page) }),
+    { signal },
   );
 }
 
-export function getVisitorStats(params: VisitorQuery) {
-  return apiRequest<VisitorStats>(visitorEndpoint({ ...params, stats: "true" }));
+export function getVisitorStats(params: VisitorQuery, signal?: AbortSignal) {
+  return apiRequest<VisitorStats>(visitorEndpoint({ ...params, stats: "true" }), { signal });
 }
 
 export interface ExhibitTrendPoint {

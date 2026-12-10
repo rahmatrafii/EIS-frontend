@@ -4,14 +4,12 @@ import type { Quiz, QuizSubmitPayload, QuizAttemptResult, QuizResultComparison, 
 import type { ApiResult } from "@/types/api.types";
 
 type RetentionScheduleResponse = Pick<RetentionScheduleDetail, "id" | "sessionId" | "quizType" | "status" | "scheduledAt">
-  & Partial<Pick<RetentionScheduleDetail, "sentAt" | "completedAt" | "token" | "score">>;
+  & Partial<Pick<RetentionScheduleDetail, "sentAt" | "completedAt" | "expiresAt" | "token" | "score" | "visitDate">>;
 
 export async function fetchQuiz(
   type: string,
   sessionId: string | number
 ): Promise<ApiResult<Quiz>> {
-  // GET /quizzes/fetch?type={type}&session_id={sessionId}
-  // Catatan: Sesuai quizzes.validator.js backend, query param menggunakan sessionId (camelCase)
   return apiRequest<Quiz>(`${API.quizzes.fetch}?type=${type}&sessionId=${sessionId}`);
 }
 
@@ -39,23 +37,24 @@ export async function getQuizResult(
   return apiRequest<QuizResultComparison>(API.quizzes.result(sessionId.toString()));
 }
 
-export async function getRetentionStatus(): Promise<ApiResult<RetentionStatus>> {
-  const res = await apiRequest<RetentionScheduleResponse[]>(API.quizzes.retentionStatus);
+export async function getRetentionStatus(sessionIds: number[], signal?: AbortSignal, includeUpcoming = false): Promise<ApiResult<RetentionStatus>> {
+  const query = new URLSearchParams({ session_ids: sessionIds.join(",") });
+  if (includeUpcoming) query.set("include_upcoming", "true");
+  const res = sessionIds.length
+    ? await apiRequest<RetentionScheduleResponse[]>(`${API.quizzes.retentionStatus}?${query}`, { signal })
+    : { success: true as const, data: [] };
   if (!res.success) {
     return res;
   }
 
-  const schedules = (res.data ?? []).map((schedule): RetentionScheduleDetail => {
-    const sentTime = schedule.sentAt ? Date.parse(schedule.sentAt) : NaN;
-    return {
-      ...schedule,
-      sentAt: schedule.sentAt ?? null,
-      completedAt: schedule.completedAt ?? null,
-      expiresAt: Number.isFinite(sentTime) ? new Date(sentTime + 24 * 60 * 60 * 1000).toISOString() : null,
-      token: schedule.token?.trim() || null,
-      score: schedule.score ?? null,
-    };
-  });
+  const schedules = (res.data ?? []).map((schedule): RetentionScheduleDetail => ({
+    ...schedule,
+    sentAt: schedule.sentAt ?? null,
+    completedAt: schedule.completedAt ?? null,
+    expiresAt: schedule.expiresAt ?? null,
+    token: schedule.token?.trim() || null,
+    score: schedule.score ?? null,
+  }));
   const newestFirst = [...schedules].sort((a, b) =>
     Date.parse(b.scheduledAt) - Date.parse(a.scheduledAt) || b.id - a.id
   );
