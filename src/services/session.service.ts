@@ -3,16 +3,21 @@ import { API } from "@/constants/api-endpoints";
 import type { VisitSession } from "@/types/session.types";
 import type { ApiResult } from "@/types/api.types";
 
-function mapSession(s: any): VisitSession {
-  if (!s) return s;
-  const preAttempt = s.quizAttempts?.find((q: any) => q.quiz?.quizType === "PRE_ZOO");
-  const postAttempt = s.quizAttempts?.find((q: any) => q.quiz?.quizType === "POST_ZOO");
+interface SessionResponse extends Omit<VisitSession, "eisScore" | "checkOutAt"> {
+  checkOutAt?: string | null;
+  eisScore?: { finalEisScore: number; totalExhibitsVisited: number } | null;
+  quizAttempts?: { finalScore: number; quiz?: { quizType: string } }[];
+}
+
+function mapSession(s: SessionResponse): VisitSession {
+  const preAttempt = s.quizAttempts?.find((q) => q.quiz?.quizType === "PRE_ZOO");
+  const postAttempt = s.quizAttempts?.find((q) => q.quiz?.quizType === "POST_ZOO");
   return {
     id: s.id,
     userId: s.userId,
     visitDate: s.visitDate,
     checkInAt: s.checkInAt,
-    checkOutAt: s.checkOutAt,
+    checkOutAt: s.checkOutAt ?? null,
     isCompleted: s.isCompleted,
     eisScore: s.eisScore?.finalEisScore ?? null,
     preScore: preAttempt ? preAttempt.finalScore : null,
@@ -22,7 +27,7 @@ function mapSession(s: any): VisitSession {
 }
 
 export async function startSession(): Promise<ApiResult<VisitSession>> {
-  const res = await apiRequest<any>(API.sessions.start, {
+  const res = await apiRequest<SessionResponse>(API.sessions.start, {
     method: "POST",
   });
   if (!res.success) return res;
@@ -32,17 +37,36 @@ export async function startSession(): Promise<ApiResult<VisitSession>> {
   };
 }
 
-export async function getSessionHistory(): Promise<ApiResult<VisitSession[]>> {
-  const res = await apiRequest<any[]>(API.sessions.history);
+export const SESSION_PAGE_SIZE = 20;
+
+export async function getSessionHistory(page: number, signal?: AbortSignal) {
+  const res = await apiRequest<{ items: SessionResponse[]; page: number; totalCount: number }>(
+    `${API.sessions.history}?page=${page}`, { signal }
+  );
   if (!res.success) return res;
   return {
-    success: true,
-    data: (res.data || []).map(mapSession),
+    success: true as const,
+    data: { ...res.data, items: res.data.items.map(mapSession) },
+  };
+}
+
+export async function getCurrentSessions(signal?: AbortSignal) {
+  const res = await apiRequest<{ activeSession: SessionResponse | null; latestCompletedSession: SessionResponse | null }>(
+    API.sessions.current, { signal }
+  );
+  if (!res.success) return res;
+  const { activeSession, latestCompletedSession } = res.data;
+  return {
+    success: true as const,
+    data: {
+      activeSession: activeSession ? mapSession(activeSession) : null,
+      latestCompletedSession: latestCompletedSession ? mapSession(latestCompletedSession) : null,
+    },
   };
 }
 
 export async function endSession(sessionId: number): Promise<ApiResult<VisitSession>> {
-  const res = await apiRequest<any>(API.sessions.end, {
+  const res = await apiRequest<SessionResponse>(API.sessions.end, {
     method: "POST",
     body: { session_id: sessionId },
   });

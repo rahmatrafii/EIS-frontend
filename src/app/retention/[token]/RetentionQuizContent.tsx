@@ -94,7 +94,8 @@ export function RetentionQuizContent({ token }: RetentionQuizContentProps) {
   }, [token]);
 
   useEffect(() => {
-    loadData();
+    const timer = window.setTimeout(() => void loadData(), 0);
+    return () => window.clearTimeout(timer);
   }, [loadData]);
 
   // Handle Option Click
@@ -408,7 +409,7 @@ export function RetentionQuizContent({ token }: RetentionQuizContentProps) {
 
               {/* Review Section */}
               <section className="relative z-20 mx-auto -mt-8 w-full max-w-2xl space-y-4 px-edge-margin">
-                {quiz.questions.map((question: Question, qIdx: number) => {
+                {quiz.questions.map((question: Question) => {
                   const correction = submitResult?.corrections.find((c) => c.questionId === question.id);
                   const isCorrect = correction ? correction.isCorrect : false;
                   const correctOption = correction ? correction.correctOption : "A";

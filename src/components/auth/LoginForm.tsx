@@ -12,7 +12,8 @@ import { OtpCountdown } from "@/components/auth/OtpCountdown";
 import { useToast } from "@/stores/ToastContext";
 import { requestOtp, verifyOtp } from "@/services/auth.service";
 import { saveToken, getActiveSessionId, saveActiveSessionId } from "@/lib/token";
-import { getSessionHistory } from "@/services/session.service";
+import { getVisitorReturnPath } from "@/lib/visitor-session";
+import { getCurrentSessions } from "@/services/session.service";
 import { getQuizResult } from "@/services/quiz.service";
 import { validateEmail } from "@/lib/validators";
 import { ROUTES } from "@/constants/routes";
@@ -87,8 +88,6 @@ export function LoginForm({ step, setStep, email, setEmail }: LoginFormProps) {
         return;
       }
 
-      toast.success("Kode OTP telah dikirim ke email kamu!");
-      
       // Save email for next step or restoration
       if (typeof window !== "undefined") {
         sessionStorage.setItem("loginEmail", email.trim());
@@ -140,17 +139,20 @@ export function LoginForm({ step, setStep, email, setEmail }: LoginFormProps) {
       document.cookie = `eis_auth=1; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
       document.cookie = `eis_role=${result.data.user.role}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
 
-      // Determine redirect URL:
-      // If there is an active session in progress, go to /home. Otherwise check database history.
+      const redirect = getVisitorReturnPath(new URLSearchParams(window.location.search).get("redirect"));
       const activeSession = getActiveSessionId();
       if (activeSession) {
-        router.push(ROUTES.home);
+        router.push(redirect ?? ROUTES.home);
       } else {
-        const historyResult = await getSessionHistory();
+        const historyResult = await getCurrentSessions();
         if (historyResult.success) {
-          const activeDbSession = historyResult.data.find((s) => !s.isCompleted);
+          const activeDbSession = historyResult.data.activeSession;
           if (activeDbSession) {
             saveActiveSessionId(activeDbSession.id.toString());
+            if (redirect) {
+              router.push(redirect);
+              return;
+            }
             const quizResult = await getQuizResult(activeDbSession.id);
             if (quizResult.success && quizResult.data.hasPreZoo) {
               router.push(ROUTES.home);
@@ -158,7 +160,7 @@ export function LoginForm({ step, setStep, email, setEmail }: LoginFormProps) {
             }
           }
         }
-        router.push(ROUTES.quiz.preZoo);
+        router.push(redirect ?? ROUTES.quiz.preZoo);
       }
     } catch {
       toast.error("Terjadi kesalahan sistem saat memverifikasi. Silakan coba lagi.");
@@ -183,8 +185,7 @@ export function LoginForm({ step, setStep, email, setEmail }: LoginFormProps) {
         return;
       }
 
-      toast.success("Kode OTP baru telah dikirim ke email.");
-      setOtp(""); // Clear input OTP
+      toast.info("Permintaan kode diterima. Periksa kotak masuk atau folder spam.");
       setCanResend(false);
       setIsResending(false);
       setTimerKey((prev) => prev + 1); // Reset timer countdown
@@ -230,7 +231,7 @@ export function LoginForm({ step, setStep, email, setEmail }: LoginFormProps) {
         <div className="bg-primary-container/10 border border-primary-container/20 rounded-xl p-4 flex items-start gap-3 mb-4">
           <Info className="h-5 w-5 text-primary shrink-0 mt-0.5" />
           <p className="font-inter text-[14px] text-on-surface-variant leading-[1.6]">
-            Kode OTP akan dikirim ke email kamu untuk memastikan keamanan akun.
+            Jika emailmu terdaftar, kamu akan menerima kode OTP untuk masuk.
           </p>
         </div>
 
@@ -286,7 +287,7 @@ export function LoginForm({ step, setStep, email, setEmail }: LoginFormProps) {
           Cek emailmu!
         </h2>
         <p className="font-inter text-[14px] text-on-surface-variant mb-2 leading-[1.6]">
-          Kami mengirim kode 6 digit ke<br />
+          Jika emailmu terdaftar, kode 6 digit akan dikirim ke<br />
           <span className="font-bold text-primary [overflow-wrap:anywhere]">{email}</span>
         </p>
         <p className="font-plus-jakarta-sans text-[12px] font-bold tracking-wider uppercase text-outline">
@@ -314,16 +315,11 @@ export function LoginForm({ step, setStep, email, setEmail }: LoginFormProps) {
 
         {/* Visual Countdown Timer */}
         <div className="text-center mb-6 h-6 flex items-center justify-center">
-          {!canResend ? (
+          {!canResend && (
             <OtpCountdown
               key={timerKey}
-              duration={600}
               onComplete={handleCountdownComplete}
             />
-          ) : (
-            <p className="font-inter text-[14px] text-error font-semibold">
-              Kode sudah kadaluarsa
-            </p>
           )}
         </div>
 

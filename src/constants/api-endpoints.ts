@@ -10,6 +10,7 @@ export const API = {
     start:   "/sessions/start",
     end:     "/sessions/end",
     history: "/sessions/history",
+    current: "/sessions/current",
   },
   quizzes: {
     fetch:           "/quizzes/fetch",
@@ -37,6 +38,7 @@ export const API = {
     exhibitTrend: (exhibitId: string) => `/analytics/exhibits/${exhibitId}/trend`,
   },
   admin: {
+    uploadSignature: "/admin/uploads/signature",
     exhibits:       "/admin/exhibits",
     exhibitById:    (exhibitId: string) => `/admin/exhibits/${exhibitId}`,
     activateExhibit: (exhibitId: string) => `/admin/exhibits/${exhibitId}/activate`,

@@ -1,5 +1,6 @@
 // src/types/tracking.types.ts
 import type { Quiz } from "./quiz.types";
+import type { AdminLabGame } from "./admin.types";
 
 // Shape persis seperti backend response data
 export interface CheckinInteraction {
@@ -57,10 +58,14 @@ export interface InteractPayload {
 
 export interface LabLogPayload {
   interactionId: number;
-  gameName: string;
-  actionTaken: string;
-  scoreAchieved?: number;
+  gameId: number;
+  gameVersion: number;
+  roundId: string;
+  answers: string[];
 }
+
+export type VisitorLabGame = Pick<AdminLabGame, "id" | "exhibitId" | "ageCategory" | "gameType" | "title" | "gameConfig">
+  & { version: number };
 
 export interface CheckoutPayload {
   interactionId: number;

@@ -1,10 +1,12 @@
 // src/app/(admin)/admin/analytics/visitors/page.tsx
 "use client";
 
-import { useState, useEffect, Fragment } from "react";
+import { jakartaDay } from "@/lib/jakartaDate";
+import { downloadCsv } from "@/lib/adminCsv";
+import { useState, useEffect, useRef, useCallback, useMemo, Fragment } from "react";
 import Link from "next/link";
-import { useToast } from "@/stores/ToastContext";
 import { ROUTES } from "@/constants/routes";
+import type { DashboardAnalytics } from "@/types/admin.types";
 import { cn } from "@/lib/cn";
 import { Spinner } from "@/components/ui/Spinner";
 import {
@@ -18,64 +20,67 @@ import {
   ReferenceLine,
   Cell,
 } from "recharts";
-import { getDashboardAnalytics, getVisitorList } from "@/services/analytics.service";
+import { getDashboardAnalytics, getVisitorList, getVisitorPage, getVisitorStats, type VisitorListItem, type VisitorStats } from "@/services/analytics.service";
 
 // ==========================================
 // TYPES
 // ==========================================
+type Period = "TODAY" | "LAST_7_DAYS" | "THIS_MONTH";
+const periodLabels: Record<Period, string> = { TODAY: "Hari ini", LAST_7_DAYS: "7 Hari Terakhir", THIS_MONTH: "Bulan Ini" };
+
 interface VisitorRow {
-  id: string;
+  id: number;
   name: string;
   email: string;
   initials: string;
   category: "CHILD" | "TEEN" | "ADULT";
   lastVisit: string;
   visits: number;
-  eisScore: number;
-  grade: "S" | "A" | "B" | "C" | "D";
+  eisScore?: number | null;
+  grade?: "S" | "A" | "B" | "C" | "D" | null;
 }
 
-interface AgePerformance {
-  avgEisScore: number;
-  visitorsCount: number;
-  knowledgeGain: number;
-  favoriteMedia: string;
-  emoji: string;
+function formatVisitor(visitor: VisitorListItem): VisitorRow {
+  return {
+    ...visitor,
+    initials: visitor.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase(),
+    lastVisit: visitor.lastVisit
+      ? new Date(visitor.lastVisit).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })
+      : "—",
+  };
 }
 
-interface PeriodData {
-  summary: {
-    totalVisitors: number;
-    avgEisScore: number;
-    mostFrequentGrade: string;
-    mostFrequentGradeCount: number;
-    change: string;
-    changeType: "up" | "down";
-  };
-  distribution: { name: string; visitors: number }[];
-  grades: { name: string; count: number; bg: string; text: string; border: string }[];
-  ageCategoryPerformance: {
-    CHILD: AgePerformance;
-    TEEN: AgePerformance;
-    ADULT: AgePerformance;
-  };
-}
+const getDateRange = (period: Period) => {
+  const now = new Date();
+  const dateTo = jakartaDay(now);
+  const dateFrom = period === "LAST_7_DAYS" ? jakartaDay(now, 6)
+    : period === "THIS_MONTH" ? dateTo.slice(0, 7) + "-01" : dateTo;
+  return { dateFrom, dateTo };
+};
 
 export default function VisitorAnalyticsPage() {
-  const { toast } = useToast();
   const [isMounted, setIsMounted] = useState(false);
-  const [timePeriod, setTimePeriod] = useState<"TODAY" | "LAST_7_DAYS" | "THIS_MONTH">("LAST_7_DAYS");
+  const [timePeriod, setTimePeriod] = useState<Period>("LAST_7_DAYS");
 
   // Filter & Table States
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [selectedGrade, setSelectedGrade] = useState("ALL");
-  const [currentPage, setCurrentPage] = useState(1);
+  const [requestedPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
+  const [appliedPeriod, setAppliedPeriod] = useState<Period | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const summaryRequest = useRef<AbortController | null>(null);
 
   // API states
-  const [visitorList, setVisitorList] = useState<any[]>([]);
-  const [dashboardData, setDashboardData] = useState<any>(null);
+  const [directory, setDirectory] = useState({ items: [] as VisitorRow[], page: 1, totalCount: 0 });
+  const [directoryError, setDirectoryError] = useState<string | null>(null);
+  const [directoryLoading, setDirectoryLoading] = useState(true);
+  const [directoryAttempt, retryDirectory] = useState(0);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [statistics, setStatistics] = useState<VisitorStats | null>(null);
+  const [dashboardData, setDashboardData] = useState<DashboardAnalytics | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -84,148 +89,126 @@ export default function VisitorAnalyticsPage() {
     return () => clearTimeout(timer);
   }, []);
 
-  const getDateRange = (period: "TODAY" | "LAST_7_DAYS" | "THIS_MONTH") => {
-    const now = new Date();
-    const formatDate = (d: Date) => d.toISOString().split("T")[0];
 
-    const dateTo = formatDate(now);
-    let dateFrom = dateTo;
-
-    if (period === "LAST_7_DAYS") {
-      const past = new Date();
-      past.setDate(now.getDate() - 7);
-      dateFrom = formatDate(past);
-    } else if (period === "THIS_MONTH") {
-      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-      dateFrom = formatDate(firstDay);
-    }
-    return { dateFrom, dateTo };
-  };
-
-  const loadVisitorData = async (period: "TODAY" | "LAST_7_DAYS" | "THIS_MONTH") => {
+  const loadVisitorData = useCallback(async (period: Period) => {
+    summaryRequest.current?.abort();
+    const controller = new AbortController();
+    summaryRequest.current = controller;
     setIsLoading(true);
-    try {
-      const { dateFrom, dateTo } = getDateRange(period);
-      
-      const [dashRes, listRes] = await Promise.all([
-        getDashboardAnalytics({ date_from: dateFrom, date_to: dateTo }),
-        getVisitorList({ date_from: dateFrom, date_to: dateTo })
-      ]);
+    setLoadError(null);
+    const { dateFrom, dateTo } = getDateRange(period);
+    const range = { date_from: dateFrom, date_to: dateTo };
+    const [dashboard, stats] = await Promise.all([
+      getDashboardAnalytics(range, controller.signal),
+      getVisitorStats(range, controller.signal),
+    ]);
+    if (controller.signal.aborted) return;
 
-      if (dashRes.success) {
-        setDashboardData(dashRes.data);
-      }
-      if (listRes.success) {
-        const formattedList = listRes.data.map((item: any) => {
-          let formattedDate = "-";
-          if (item.lastVisit) {
-            try {
-               const d = new Date(item.lastVisit);
-               formattedDate = d.toLocaleDateString("id-ID", {
-                 day: "2-digit",
-                 month: "short",
-                 year: "numeric"
-               });
-            } catch (e) {
-               console.error("Error formatting date:", e);
-            }
-          }
-          const nameParts = item.name.split(" ");
-          const initials = nameParts.map((p: string) => p[0]).slice(0, 2).join("").toUpperCase();
-
-          return {
-            ...item,
-            initials,
-            lastVisit: formattedDate
-          };
-        });
-        setVisitorList(formattedList);
-      } else {
-        toast.error("Gagal memuat daftar pengunjung: " + (listRes.error?.message || ""));
-      }
-    } catch (err) {
-      console.error(err);
-      toast.error("Terjadi kesalahan koneksi.");
-    } finally {
-      setIsLoading(false);
+    if (dashboard.success && stats.success) {
+      setDashboardData(dashboard.data);
+      setStatistics(stats.data);
+      setAppliedPeriod(period);
+    } else {
+      setLoadError(!dashboard.success ? dashboard.error.message : !stats.success ? stats.error.message : "Data tidak tersedia");
     }
-  };
+    setIsLoading(false);
+  }, []);
 
   useEffect(() => {
-    loadVisitorData(timePeriod);
-  }, [timePeriod]);
+    const timer = window.setTimeout(() => void loadVisitorData(timePeriod), 0);
+    return () => {
+      window.clearTimeout(timer);
+      summaryRequest.current?.abort();
+    };
+  }, [timePeriod, loadVisitorData]);
 
-  const handlePeriodChange = (period: "TODAY" | "LAST_7_DAYS" | "THIS_MONTH") => {
+  const handlePeriodChange = (period: Period) => {
+    if (period === timePeriod) return;
+    summaryRequest.current?.abort();
+    setIsLoading(true);
+    setCurrentPage(1);
+    setDirectoryLoading(true);
     setTimePeriod(period);
-    toast.success(`Menampilkan data analitik untuk ${period === "TODAY" ? "Hari Ini" : period === "LAST_7_DAYS" ? "7 Hari Terakhir" : "Bulan Ini"}`);
   };
 
   const handleSearchChange = (value: string) => {
+    setDirectoryLoading(true);
     setSearchQuery(value);
     setCurrentPage(1);
   };
 
   const handleCategoryChange = (value: string) => {
+    setDirectoryLoading(true);
     setSelectedCategory(value);
     setCurrentPage(1);
   };
 
   const handleGradeChange = (value: string) => {
+    setDirectoryLoading(true);
     setSelectedGrade(value);
     setCurrentPage(1);
   };
 
-  // Filter logic
-  const activeVisitorList = visitorList;
-  const filteredVisitors = activeVisitorList.filter((visitor) => {
-    const matchesSearch =
-      visitor.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      visitor.email.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory =
-      selectedCategory === "ALL" || visitor.category === selectedCategory;
-    const matchesGrade =
-      selectedGrade === "ALL" || visitor.grade === selectedGrade;
-    return matchesSearch && matchesCategory && matchesGrade;
-  });
+  const directoryQuery = useMemo(() => {
+    const { dateFrom, dateTo } = getDateRange(timePeriod);
+    return { date_from: dateFrom, date_to: dateTo, age_category: selectedCategory, grade: selectedGrade, search: searchQuery };
+  }, [timePeriod, selectedCategory, selectedGrade, searchQuery]);
 
-  // Pagination logic
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setDirectoryLoading(true);
+      setDirectoryError(null);
+      const response = await getVisitorPage(directoryQuery, requestedPage, controller.signal);
+      if (controller.signal.aborted) return;
+      if (response.success) {
+        setDirectory({ ...response.data, items: response.data.items.map(formatVisitor) });
+      } else {
+        setDirectoryError(response.error.message);
+      }
+      setDirectoryLoading(false);
+    }, searchQuery ? 250 : 0);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [directoryQuery, requestedPage, directoryAttempt, searchQuery]);
+
+  const { page: currentPage, totalCount: totalItems } = directory;
+  const currentVisitors = directoryLoading || directoryError ? [] : directory.items;
   const itemsPerPage = 10;
-  const totalItems = filteredVisitors.length;
-  const totalPages = Math.ceil(totalItems / itemsPerPage);
+  const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = Math.min(startIndex + itemsPerPage, totalItems);
-  const currentVisitors = filteredVisitors.slice(startIndex, endIndex);
+  const canExport = appliedPeriod === timePeriod && !loadError && !directoryError && !isLoading && !directoryLoading && !exporting;
 
-  // Export CSV
-  const handleExportCSV = () => {
-    toast.success("Memulai pengunduhan data pengunjung (CSV)...");
-    const headers = "Name,Email,Category,Last Visit,Visits,EIS Score,Grade\n";
-    const rows = filteredVisitors
-      .map(
-        (v: any) =>
-          `"${v.name}","${v.email}","${v.category}","${v.lastVisit}",${v.visits},${v.eisScore},"${v.grade}"`
-      )
-      .join("\n");
-
-    const csvContent = "data:text/csv;charset=utf-8," + headers + rows;
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `visitor_analytics_${timePeriod.toLowerCase()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const handleExportCSV = async () => {
+    if (!canExport) return;
+    setExportError(null);
+    setExporting(true);
+    const response = await getVisitorList(directoryQuery);
+    if (response.success) {
+      downloadCsv(`visitor_analytics_${timePeriod.toLowerCase()}.csv`, [
+        ["Name", "Email", "Category", "Last Visit", "Visits", "EIS Score", "Grade"],
+        ...response.data.map(formatVisitor).map(visitor => [
+          visitor.name, visitor.email, visitor.category, visitor.lastVisit, visitor.visits, visitor.eisScore, visitor.grade,
+        ]),
+      ]);
+    } else {
+      setExportError(response.error.message);
+    }
+    setExporting(false);
   };
 
-  // Grade Counts
+  const scoreCounts = statistics?.scoreCounts ?? [];
+  const eisSampleSize = scoreCounts.reduce((total, row) => total + row.count, 0);
+  const averageLatestEis = eisSampleSize === 0 ? null : Math.round(
+    scoreCounts.reduce((total, row) => total + row.score * row.count, 0) / eisSampleSize * 100
+  ) / 100;
   const gradeCounts: Record<string, number> = { S: 0, A: 0, B: 0, C: 0, D: 0 };
-  activeVisitorList.forEach((visitor) => {
-    if (gradeCounts[visitor.grade] !== undefined) {
-      gradeCounts[visitor.grade]++;
-    }
-  });
+  scoreCounts.forEach(({ grade, count }) => { gradeCounts[grade] += count; });
 
-  let mostFrequentGrade = "B";
+  let mostFrequentGrade = "—";
   let mostFrequentGradeCount = 0;
   Object.entries(gradeCounts).forEach(([grade, count]) => {
     if (count > mostFrequentGradeCount) {
@@ -256,24 +239,17 @@ export default function VisitorAnalyticsPage() {
     { name: "91-100", visitors: 0 },
   ];
 
-  activeVisitorList.forEach((visitor) => {
-    const score = visitor.eisScore || 0;
-    let bucketIndex = Math.min(9, Math.floor((score - 1) / 10));
-    if (score <= 0) bucketIndex = 0;
-    buckets[bucketIndex].visitors++;
+  scoreCounts.forEach(({ score, count }) => {
+    const bucketIndex = Math.max(0, Math.min(9, Math.floor((score - 1) / 10)));
+    buckets[bucketIndex].visitors += count;
   });
 
-  // Age category performance mapping
-  const childVisitors = activeVisitorList.filter(v => v.category === "CHILD");
-  const teenVisitors = activeVisitorList.filter(v => v.category === "TEEN");
-  const adultVisitors = activeVisitorList.filter(v => v.category === "ADULT");
-
   const getAgeCategoryData = (cat: string) => {
-    return dashboardData?.age_category_performance?.find((x: any) => x.age_category === cat);
+    return dashboardData?.age_category_performance?.find(x => x.age_category === cat);
   };
 
-  const translateFavoriteMedia = (media: string | null | undefined, defaultValue: string) => {
-    if (!media) return defaultValue;
+  const translateFavoriteMedia = (media: string | null | undefined) => {
+    if (!media) return "—";
     switch (media) {
       case "AUDIO":
         return "Audio Guide";
@@ -290,36 +266,37 @@ export default function VisitorAnalyticsPage() {
 
   const ageCategoryPerformance = {
     CHILD: {
-      avgEisScore: getAgeCategoryData("CHILD")?.avg_eis_score || Math.round(childVisitors.reduce((acc, curr) => acc + curr.eisScore, 0) / (childVisitors.length || 1)),
-      visitorsCount: childVisitors.length,
-      knowledgeGain: typeof getAgeCategoryData("CHILD")?.avg_knowledge_gain === 'number' ? Math.round(getAgeCategoryData("CHILD").avg_knowledge_gain) : 45,
-      favoriteMedia: translateFavoriteMedia(getAgeCategoryData("CHILD")?.favorite_media, "Interactive Screen"),
+      avgEisScore: getAgeCategoryData("CHILD")?.avg_eis_score ?? null,
+      visitorsCount: statistics?.ageCounts.CHILD ?? 0,
+      knowledgeGain: getAgeCategoryData("CHILD")?.avg_knowledge_gain ?? null,
+      sampleSize: getAgeCategoryData("CHILD")?.sample_size ?? 0,
+      favoriteMedia: translateFavoriteMedia(getAgeCategoryData("CHILD")?.favorite_media),
       emoji: "🧒",
     },
     TEEN: {
-      avgEisScore: getAgeCategoryData("TEEN")?.avg_eis_score || Math.round(teenVisitors.reduce((acc, curr) => acc + curr.eisScore, 0) / (teenVisitors.length || 1)),
-      visitorsCount: teenVisitors.length,
-      knowledgeGain: typeof getAgeCategoryData("TEEN")?.avg_knowledge_gain === 'number' ? Math.round(getAgeCategoryData("TEEN").avg_knowledge_gain) : 60,
-      favoriteMedia: translateFavoriteMedia(getAgeCategoryData("TEEN")?.favorite_media, "Mobile App"),
+      avgEisScore: getAgeCategoryData("TEEN")?.avg_eis_score ?? null,
+      visitorsCount: statistics?.ageCounts.TEEN ?? 0,
+      knowledgeGain: getAgeCategoryData("TEEN")?.avg_knowledge_gain ?? null,
+      sampleSize: getAgeCategoryData("TEEN")?.sample_size ?? 0,
+      favoriteMedia: translateFavoriteMedia(getAgeCategoryData("TEEN")?.favorite_media),
       emoji: "🧑",
     },
     ADULT: {
-      avgEisScore: getAgeCategoryData("ADULT")?.avg_eis_score || Math.round(adultVisitors.reduce((acc, curr) => acc + curr.eisScore, 0) / (adultVisitors.length || 1)),
-      visitorsCount: adultVisitors.length,
-      knowledgeGain: typeof getAgeCategoryData("ADULT")?.avg_knowledge_gain === 'number' ? Math.round(getAgeCategoryData("ADULT").avg_knowledge_gain) : 35,
-      favoriteMedia: translateFavoriteMedia(getAgeCategoryData("ADULT")?.favorite_media, "Info Plaques"),
+      avgEisScore: getAgeCategoryData("ADULT")?.avg_eis_score ?? null,
+      visitorsCount: statistics?.ageCounts.ADULT ?? 0,
+      knowledgeGain: getAgeCategoryData("ADULT")?.avg_knowledge_gain ?? null,
+      sampleSize: getAgeCategoryData("ADULT")?.sample_size ?? 0,
+      favoriteMedia: translateFavoriteMedia(getAgeCategoryData("ADULT")?.favorite_media),
       emoji: "👤",
     },
   };
 
   const currentData = {
     summary: {
-      totalVisitors: dashboardData?.summary?.total_visitors || activeVisitorList.length,
-      avgEisScore: dashboardData?.summary?.avg_eis_score || 0,
+      totalVisitors: dashboardData?.summary?.total_visitors ?? 0,
+      avgEisScore: averageLatestEis,
       mostFrequentGrade,
       mostFrequentGradeCount,
-      change: "+12.5% vs periode lalu",
-      changeType: "up" as "up" | "down",
     },
     distribution: buckets,
     grades,
@@ -373,7 +350,7 @@ export default function VisitorAnalyticsPage() {
         </div>
 
         {/* Top Controls */}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <select
             value={timePeriod}
             onChange={(e) => handlePeriodChange(e.target.value as "TODAY" | "LAST_7_DAYS" | "THIS_MONTH")}
@@ -386,11 +363,12 @@ export default function VisitorAnalyticsPage() {
           </select>
           <button
             onClick={handleExportCSV}
+            disabled={!canExport}
             className="border border-outline-variant/30 text-on-surface px-4 py-2.5 rounded-xl font-label-md text-label-md hover:bg-surface-container-low transition-all duration-200 flex items-center gap-2 cursor-pointer shadow-sm active:scale-95"
             style={{ backgroundColor: "var(--color-surface-container-lowest)" }}
           >
             <span className="material-symbols-outlined text-[18px] select-none">download</span>
-            Ekspor
+            {exporting ? "Menyiapkan…" : "Ekspor"}
           </button>
         </div>
       </div>
@@ -410,6 +388,15 @@ export default function VisitorAnalyticsPage() {
           Analitik Pengunjung
         </Link>
       </div>
+
+      {exportError && <p role="alert" className="text-error">Ekspor gagal. {exportError}</p>}
+      {loadError && (
+        <div role="alert" className="rounded-xl border border-error/30 p-4">
+          <p>Periode {periodLabels[timePeriod]} gagal dimuat. {loadError}</p>
+          {appliedPeriod && <p>Menampilkan hasil sebelumnya untuk {periodLabels[appliedPeriod]}.</p>}
+          <button className="mt-2 font-semibold text-primary" type="button" onClick={() => void loadVisitorData(timePeriod)}>Coba lagi</button>
+        </div>
+      )}
 
       {isLoading ? (
         <div className="flex flex-col items-center justify-center min-h-[40vh] gap-3">
@@ -440,7 +427,7 @@ export default function VisitorAnalyticsPage() {
               <div className="flex justify-between items-start relative z-10">
                 <div>
                   <p className="font-label-sm text-label-sm font-semibold tracking-wider uppercase mb-1" style={{ color: "var(--color-on-surface-variant)" }}>
-                    Total Visitors
+                    Pengunjung Unik
                   </p>
                   <h3
                     className="font-headline-xl text-[32px] font-bold leading-none"
@@ -456,10 +443,7 @@ export default function VisitorAnalyticsPage() {
                   <span className="material-symbols-outlined select-none" style={{ fontSize: "20px" }}>group</span>
                 </div>
               </div>
-              <div className="mt-5 flex items-center gap-1.5 text-primary relative z-10">
-                <span className="material-symbols-outlined text-[16px] select-none">trending_up</span>
-                <span className="font-label-sm text-label-sm font-semibold">{currentData.summary.change}</span>
-              </div>
+
             </div>
 
             {/* Metric Card 2 */}
@@ -477,17 +461,18 @@ export default function VisitorAnalyticsPage() {
               <div className="flex justify-between items-start relative z-10">
                 <div>
                   <p className="font-label-sm text-label-sm font-semibold tracking-wider uppercase mb-1" style={{ color: "var(--color-on-surface-variant)" }}>
-                    Avg EIS Score
+                    Rata-rata EIS Terakhir
                   </p>
                   <h3
                     className="font-headline-xl text-[32px] font-bold leading-none flex items-baseline gap-1.5"
                     style={{ color: "var(--color-on-surface)" }}
                   >
-                    {currentData.summary.avgEisScore}
-                    <span className="font-headline-sm text-headline-sm font-semibold" style={{ color: "var(--color-outline)" }}>
+                    {currentData.summary.avgEisScore ?? "—"}
+                    {currentData.summary.avgEisScore != null && <span className="font-headline-sm text-headline-sm font-semibold" style={{ color: "var(--color-outline)" }}>
                       /100
-                    </span>
+                    </span>}
                   </h3>
+                  <p className="font-body-sm text-outline mt-2">{eisSampleSize} pengunjung dengan skor</p>
                 </div>
                 <div
                   className="w-10 h-10 rounded-xl flex items-center justify-center text-secondary"
@@ -496,7 +481,7 @@ export default function VisitorAnalyticsPage() {
                   <span className="material-symbols-outlined select-none" style={{ fontSize: "20px" }}>school</span>
                 </div>
               </div>
-              <div
+              {currentData.summary.avgEisScore != null && <div
                 className="mt-5 w-full h-2 rounded-full overflow-hidden relative z-10"
                 style={{ backgroundColor: "var(--color-surface-container-high)" }}
               >
@@ -507,7 +492,7 @@ export default function VisitorAnalyticsPage() {
                     backgroundColor: "var(--color-primary)",
                   }}
                 />
-              </div>
+              </div>}
             </div>
 
             {/* Metric Card 3 */}
@@ -569,12 +554,12 @@ export default function VisitorAnalyticsPage() {
                   className="font-headline-sm text-headline-sm"
                   style={{ color: "var(--color-on-surface)" }}
                 >
-                  Distribusi EIS Score
+                  Distribusi Skor EIS pada periode terpilih
                 </h3>
               </div>
 
               {/* BarChart */}
-              {activeVisitorList.length === 0 ? (
+              {scoreCounts.length === 0 ? (
                 <div className="border-2 border-dashed border-outline-variant/40 rounded-2xl flex flex-col items-center justify-center text-center p-6 bg-surface-container-low/20 min-h-[360px] my-auto">
                   <span className="material-symbols-outlined text-4xl text-outline mb-2 select-none">
                     bar_chart
@@ -639,7 +624,7 @@ export default function VisitorAnalyticsPage() {
                             }}
                           />
                           <Bar dataKey="visitors" radius={[6, 6, 0, 0]} barSize={24}>
-                            {currentData.distribution.map((entry: any, index: number) => {
+                            {currentData.distribution.map((entry, index) => {
                               let fill = "rgba(59, 130, 246, 0.75)"; // Default blue
                               if (index < 4) fill = "rgba(239, 68, 68, 0.75)"; // Red-ish for low
                               else if (index < 6) fill = "rgba(249, 115, 22, 0.75)"; // Orange
@@ -649,7 +634,7 @@ export default function VisitorAnalyticsPage() {
                               return <Cell key={`cell-${index}`} fill={fill} />;
                             })}
                           </Bar>
-                          <ReferenceLine
+                          {currentData.summary.avgEisScore != null && <ReferenceLine
                             x={getBucketForScore(currentData.summary.avgEisScore)}
                             stroke="var(--color-primary)"
                             strokeDasharray="4 4"
@@ -661,7 +646,7 @@ export default function VisitorAnalyticsPage() {
                               fontWeight: "bold",
                               fontSize: 11,
                             }}
-                          />
+                          />}
                         </BarChart>
                       </ResponsiveContainer>
                     ) : (
@@ -674,7 +659,7 @@ export default function VisitorAnalyticsPage() {
                     className="mt-6 pt-4 grid grid-cols-5 gap-3"
                     style={{ borderTop: "1px solid rgba(189,201,193,0.15)" }}
                   >
-                    {currentData.grades.map((grade: any) => {
+                    {currentData.grades.map((grade) => {
                       let bgStyle = "rgba(234, 179, 8, 0.08)";
                       let textStyle = "text-amber-700";
                       let borderStyle = "border-amber-500/20";
@@ -735,7 +720,7 @@ export default function VisitorAnalyticsPage() {
                 </h3>
               </div>
 
-              {activeVisitorList.length === 0 ? (
+              {currentData.summary.totalVisitors === 0 ? (
                 <div className="border-2 border-dashed border-outline-variant/40 rounded-2xl flex flex-col items-center justify-center text-center p-6 bg-surface-container-low/20 min-h-[300px] my-auto">
                   <span className="material-symbols-outlined text-4xl text-outline mb-2 select-none">
                     group
@@ -749,7 +734,7 @@ export default function VisitorAnalyticsPage() {
                 </div>
               ) : (
                 <div className="space-y-4 flex-1 flex flex-col justify-between">
-                  {(Object.keys(currentData.ageCategoryPerformance) as Array<"CHILD" | "TEEN" | "ADULT">).map((key: "CHILD" | "TEEN" | "ADULT") => {
+                  {dashboardData?.age_category_performance.map(({ age_category: key }) => {
                     const category = currentData.ageCategoryPerformance[key];
                     let bgCard = "rgba(59, 130, 246, 0.03)";
                     let borderCard = "border-blue-500/10";
@@ -789,18 +774,18 @@ export default function VisitorAnalyticsPage() {
                             <h4 className={cn("font-label-md text-label-md font-bold uppercase tracking-wider", textTitle)}>{key}</h4>
                           </div>
                           <span className={cn("px-2.5 py-0.5 rounded-full font-label-sm text-label-sm font-semibold border", badgeClass)}>
-                            {category.visitorsCount.toLocaleString("id-ID")} Visitors
+                            {category.visitorsCount.toLocaleString("id-ID")} pengunjung
                           </span>
                         </div>
 
                         <div className="grid grid-cols-3 gap-3 mb-3.5">
                           <div>
                             <p className={cn("font-label-sm text-label-sm font-semibold text-[11px]", textLabelClass)}>AVG EIS</p>
-                            <p className="font-body-md text-body-md font-bold text-on-surface">{category.avgEisScore}</p>
+                            <p className="font-body-md text-body-md font-bold text-on-surface">{category.avgEisScore ?? "—"}</p>
                           </div>
                           <div>
                             <p className={cn("font-label-sm text-label-sm font-semibold text-[11px]", textLabelClass)}>KNOWLEDGE GAIN</p>
-                            <p className="font-body-md text-body-md font-bold text-on-surface">+{category.knowledgeGain}%</p>
+                            <p className="font-body-md text-body-md font-bold text-on-surface">{category.knowledgeGain == null ? "—" : `${category.knowledgeGain} poin`}</p>
                           </div>
                           <div>
                             <p className={cn("font-label-sm text-label-sm font-semibold text-[11px]", textLabelClass)}>FAV MEDIA</p>
@@ -810,12 +795,13 @@ export default function VisitorAnalyticsPage() {
                           </div>
                         </div>
 
-                        <div className="w-full bg-surface-container h-1.5 rounded-full overflow-hidden">
+                        <p className="font-body-sm text-outline mb-2">{category.sampleSize} sesi dengan skor</p>
+                        {category.avgEisScore != null && <div className="w-full bg-surface-container h-1.5 rounded-full overflow-hidden">
                           <div
                             className={cn("h-full rounded-full transition-all duration-1000", bgProgress)}
                             style={{ width: `${category.avgEisScore}%` }}
                           />
-                        </div>
+                        </div>}
                       </div>
                     );
                   })}
@@ -912,7 +898,14 @@ export default function VisitorAnalyticsPage() {
             </div>
 
             {/* Table Data */}
-            <div className="overflow-x-auto">
+            {directoryLoading && <p role="status" className="px-6 pb-3">Memuat daftar pengunjung…</p>}
+            {directoryError && (
+              <div role="alert" className="px-6 pb-3">
+                Daftar gagal dimuat. {directoryError}{" "}
+                <button type="button" className="font-semibold text-primary underline" onClick={() => retryDirectory(value => value + 1)}>Coba lagi</button>
+              </div>
+            )}
+            <div className="max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel analitik pengunjung">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr style={{ backgroundColor: "var(--color-surface-container-low)" }}>
@@ -977,7 +970,7 @@ export default function VisitorAnalyticsPage() {
                   </tr>
                 </thead>
                 <tbody className="font-body-sm text-body-sm">
-                  {activeVisitorList.length === 0 ? (
+                  {currentVisitors.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-8 px-4">
                         <div className="border-2 border-dashed border-outline-variant/50 rounded-2xl flex flex-col items-center justify-center text-center p-6 bg-surface-container-low/20">
@@ -994,7 +987,7 @@ export default function VisitorAnalyticsPage() {
                       </td>
                     </tr>
                   ) : currentVisitors.length > 0 ? (
-                    currentVisitors.map((visitor: any) => {
+                    currentVisitors.map((visitor) => {
                       let categoryClass = "bg-green-50 text-green-700 border-green-200/30";
                       let avatarBg = "bg-primary-container/20 text-primary";
                       let scoreColor = "text-primary";
@@ -1057,18 +1050,18 @@ export default function VisitorAnalyticsPage() {
                           </td>
                           <td className="px-6 py-4 text-center">
                             <span className={cn("font-label-md text-label-md font-bold", scoreColor)}>
-                              {visitor.eisScore}
+                              {visitor.eisScore ?? "—"}
                             </span>
                           </td>
                           <td className="px-6 py-4 text-center">
                             <span className={cn("inline-flex items-center justify-center w-6 h-6 rounded font-bold text-xs", gradeBadgeBg)}>
-                              {visitor.grade}
+                              {visitor.grade ?? "—"}
                             </span>
                           </td>
                           <td className="px-6 py-4 text-right">
                             <Link
                               href={ROUTES.admin.visitorDetail(visitor.id)}
-                              className="text-primary hover:text-emerald-700 font-label-md text-label-md inline-flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity font-semibold"
+                              className="text-primary hover:text-emerald-700 font-label-md text-label-md inline-flex items-center gap-0.5 md:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity font-semibold"
                             >
                               Detail{" "}
                               <span className="material-symbols-outlined text-[16px]">
@@ -1102,9 +1095,9 @@ export default function VisitorAnalyticsPage() {
                 <span className="font-body-sm text-body-sm text-outline/80">
                   Menampilkan {startIndex + 1} sampai {endIndex} dari {totalItems} entri
                 </span>
-                <div className="flex gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
                   <button
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
                     disabled={currentPage === 1}
                     className="px-3.5 py-1.5 border border-outline-variant/30 rounded-xl bg-white text-on-surface-variant hover:bg-surface-container-low disabled:opacity-40 disabled:cursor-not-allowed font-label-sm text-label-sm transition-all cursor-pointer shadow-sm"
                   >
@@ -1132,7 +1125,7 @@ export default function VisitorAnalyticsPage() {
                   })}
 
                   <button
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
                     disabled={currentPage === totalPages}
                     className="px-3.5 py-1.5 border border-outline-variant/30 rounded-xl bg-white text-on-surface hover:bg-surface-container-low disabled:opacity-40 disabled:cursor-not-allowed font-label-sm text-label-sm transition-all cursor-pointer shadow-sm"
                   >

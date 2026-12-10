@@ -41,9 +41,9 @@ export function useAdminExhibitDetail(exhibitId: number) {
   }, [exhibitId]);
 
   useEffect(() => {
-    if (exhibitId) {
-      loadDetail();
-    }
+    if (!exhibitId) return;
+    const timer = window.setTimeout(() => void loadDetail(), 0);
+    return () => window.clearTimeout(timer);
   }, [exhibitId, loadDetail]);
 
   const handleUpdateInfo = async (

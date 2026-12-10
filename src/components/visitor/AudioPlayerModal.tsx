@@ -28,14 +28,17 @@ export function AudioPlayerModal({ isOpen, onClose, exhibitName, audioUrl }: Aud
 
   // Sync state when opening/closing
   useEffect(() => {
-    if (!isOpen) {
-      setIsPlaying(false);
-      setCurrentTime(0);
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
+    const timer = window.setTimeout(() => {
+      if (!isOpen) {
+        setIsPlaying(false);
+        setCurrentTime(0);
+        if (audioRef.current) {
+          audioRef.current.pause();
+          audioRef.current.currentTime = 0;
+        }
       }
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [isOpen]);
 
   const formatTime = (seconds: number) => {

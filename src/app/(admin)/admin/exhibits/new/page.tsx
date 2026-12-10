@@ -1,6 +1,7 @@
 // src/app/(admin)/admin/exhibits/new/page.tsx
 "use client";
 
+import { MediaImage } from "@/components/ui/MediaImage";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeCanvas } from "qrcode.react";
@@ -8,6 +9,7 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/stores/ToastContext";
+import { useCreationRequest } from "@/hooks/admin/useCreationRequest";
 import { createExhibit, getAdminExhibits } from "@/services/admin.service";
 import { validateExhibitForm } from "@/lib/validators";
 import { ROUTES } from "@/constants/routes";
@@ -16,6 +18,7 @@ import { validateMediaFile, uploadToCloudinary } from "@/services/cloudinary.ser
 import { Spinner } from "@/components/ui/Spinner";
 
 export default function AddNewExhibitPage() {
+  const beginCreation = useCreationRequest();
   const router = useRouter();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -126,9 +129,9 @@ export default function AddNewExhibitPage() {
       });
       setForm((prev) => ({ ...prev, imageUrl: secureUrl }));
       toast.success("Foto utama berhasil diunggah!");
-    } catch (err: any) {
+    } catch (err) {
       console.error("Cloudinary upload error:", err);
-      toast.error(err.message || "Gagal mengunggah foto utama.");
+      toast.error(err instanceof Error ? err.message : "Gagal mengunggah foto utama.");
     } finally {
       setIsUploadingPhoto(false);
       if (fileInputRef.current) {
@@ -143,6 +146,7 @@ export default function AddNewExhibitPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isUploadingPhoto || isSubmitting) return;
 
     const validationErrors = validateExhibitForm(form);
     if (Object.keys(validationErrors).length > 0) {
@@ -154,12 +158,14 @@ export default function AddNewExhibitPage() {
 
     const finalZone = form.zone === "Lainnya" ? form.customZone.trim() : form.zone;
 
-    const result = await createExhibit({
+    const payload = {
       name: form.name.trim(),
       zone_name: finalZone,
       description: form.description.trim(),
       image_url: form.imageUrl || null,
-    });
+    };
+    const attempt = beginCreation(payload);
+    const result = await createExhibit({ ...payload, requestId: attempt.requestId });
 
     setIsSubmitting(false);
 
@@ -168,6 +174,7 @@ export default function AddNewExhibitPage() {
       return;
     }
 
+    attempt.complete();
     toast.success("Kandang berhasil dibuat!");
     setCreatedExhibit({
       id: result.data.id,
@@ -224,7 +231,7 @@ export default function AddNewExhibitPage() {
         className="flex font-label-sm text-label-sm"
         style={{ color: "var(--color-on-surface-variant)" }}
       >
-        <ol className="inline-flex items-center gap-2">
+        <ol className="flex min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
           <li className="inline-flex items-center">
             <button
               onClick={() => router.push(ROUTES.admin.dashboard)}
@@ -413,7 +420,7 @@ export default function AddNewExhibitPage() {
                       ) : form.imageUrl ? (
                         <div className="group relative bg-surface-container-lowest rounded-2xl overflow-hidden border border-outline-variant/30 shadow-sm transition-all duration-200 hover:shadow-md max-w-md">
                           <div className="aspect-video w-full bg-surface-container-highest overflow-hidden relative">
-                            <img
+                            <MediaImage fill sizes="(max-width: 768px) 100vw, 384px"
                               src={form.imageUrl}
                               alt="Foto Utama Kandang"
                               className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -465,7 +472,7 @@ export default function AddNewExhibitPage() {
 
                   {/* Actions */}
                   <div className="flex items-center gap-3 pt-4">
-                    <Button type="submit" variant="primary" className="px-6 h-11 rounded-xl cursor-pointer shadow-sm">
+                    <Button type="submit" variant="primary" disabled={isUploadingPhoto || isSubmitting} className="px-6 h-11 rounded-xl cursor-pointer shadow-sm">
                       Buat Kandang
                     </Button>
                     <Button
@@ -499,7 +506,7 @@ export default function AddNewExhibitPage() {
                   />
                   {form.imageUrl ? (
                     <div className="w-full aspect-video bg-surface-container border border-outline-variant/30 rounded-2xl mb-6 overflow-hidden relative shadow-sm">
-                      <img
+                      <MediaImage fill sizes="(max-width: 768px) 100vw, 384px"
                         src={form.imageUrl}
                         alt="Pratinjau Foto Kandang"
                         className="w-full h-full object-cover"

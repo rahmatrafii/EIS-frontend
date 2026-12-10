@@ -2,7 +2,6 @@
 "use client";
 
 import type { AdminQuiz, QuizFilters } from "@/types/admin.types";
-import { useToast } from "@/stores/ToastContext";
 import { useRouter } from "next/navigation";
 import { ROUTES } from "@/constants/routes";
 
@@ -31,7 +30,6 @@ export default function QuizTable({
   onPreview,
   onDelete,
 }: QuizTableProps) {
-  const { toast } = useToast();
   const router = useRouter();
 
   const startItem = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
@@ -239,7 +237,7 @@ export default function QuizTable({
         }}
         id="quiz-table-card"
       >
-        <div className="overflow-x-auto">
+        <div className="max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel kuis">
           <table className="w-full border-collapse text-left min-w-[900px]">
             <thead>
               <tr
@@ -361,7 +359,7 @@ export default function QuizTable({
 
                     {/* Jml Soal */}
                     <td className="px-4 py-4 text-center font-bold text-on-surface">
-                      {quiz.questions.length}
+                      {quiz.questionCount ?? quiz.questions.length}
                     </td>
 
                     {/* Created At */}
@@ -371,7 +369,7 @@ export default function QuizTable({
 
                     {/* Actions */}
                     <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center justify-end gap-2 md:md:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
                         <button
                           className="p-1.5 text-on-surface-variant hover:text-primary hover:bg-primary/[0.08] rounded-lg transition-colors active:scale-95 cursor-pointer"
                           title="Edit Kuis"
@@ -383,11 +381,12 @@ export default function QuizTable({
                         </button>
                         <button
                           className="p-1.5 text-on-surface-variant hover:text-error hover:bg-error/[0.08] rounded-lg transition-colors active:scale-95 cursor-pointer"
-                          title="Hapus Kuis"
+                          title="Arsipkan Kuis"
+                          aria-label={`Arsipkan ${quiz.title}`}
                           onClick={() => onDelete(quiz)}
                         >
                           <span className="material-symbols-outlined text-[20px] select-none">
-                            delete
+                            archive
                           </span>
                         </button>
                         <button
@@ -421,7 +420,7 @@ export default function QuizTable({
             <span className="font-semibold text-on-surface">{endItem}</span> dari{" "}
             <span className="font-semibold text-on-surface">{totalCount}</span> kuis
           </span>
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {/* Previous */}
             <button
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-outline-variant/60 text-outline hover:text-on-surface hover:bg-surface-container-low transition-all disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-outline cursor-pointer disabled:cursor-not-allowed"

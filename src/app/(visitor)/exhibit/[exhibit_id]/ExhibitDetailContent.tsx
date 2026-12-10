@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, ArrowLeft, MapPin, User, Clock, Timer, Check, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
@@ -16,6 +16,7 @@ import { AudioPlayerModal } from "@/components/visitor/AudioPlayerModal";
 import { VideoPlayerModal } from "@/components/visitor/VideoPlayerModal";
 import { InfographicModal } from "@/components/visitor/InfographicModal";
 import { LabModal } from "@/components/visitor/LabModal";
+import { CHECK_IN_TIME_KEY, formatVisitTime, readCheckInStart } from "@/lib/exhibit-time";
 
 import type { UserProfile } from "@/types/user.types";
 import type { Exhibit, LearningPathContent } from "@/types/exhibit.types";
@@ -38,18 +39,11 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
 
   const [isLoading, setIsLoading] = useState(true);
   const [isCheckoutLoading, setIsCheckoutLoading] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const checkoutInFlight = useRef(false);
   const [elapsedTime, setElapsedTime] = useState("00:00:00");
 
-  const [checkInTime, setCheckInTime] = useState<string>(() => {
-    if (typeof window !== "undefined") {
-      const stored = sessionStorage.getItem("eis_current_checkin_time");
-      if (stored) return stored;
-      const now = new Date().toISOString();
-      sessionStorage.setItem("eis_current_checkin_time", now);
-      return now;
-    }
-    return new Date().toISOString();
-  });
+  const [checkInTime, setCheckInTime] = useState<string | null>(null);
 
   // Load profile and exhibit details on mount
   useEffect(() => {
@@ -66,13 +60,12 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
         const storedMedia = sessionStorage.getItem("eis_current_media");
         const storedIntId = sessionStorage.getItem("eis_current_interaction_id");
 
-        if (storedExhibit) {
-          const parsedExhibit = JSON.parse(storedExhibit) as Exhibit;
-          // Ensure it matches the requested ID
-          if (parsedExhibit.id.toString() === exhibitId) {
-            setExhibit(parsedExhibit);
-          }
+        const parsedExhibit = storedExhibit ? JSON.parse(storedExhibit) as Exhibit : null;
+        if (parsedExhibit?.id.toString() !== exhibitId) {
+          setExhibit(null);
+          return;
         }
+        setExhibit(parsedExhibit);
 
         if (storedContents) {
           const parsedContents = JSON.parse(storedContents) as LearningPathContent[];
@@ -87,7 +80,11 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
         }
 
         if (storedIntId) {
-          setInteractionId(parseInt(storedIntId, 10));
+          const id = Number(storedIntId);
+          if (Number.isSafeInteger(id) && id > 0) {
+            setInteractionId(id);
+            setCheckInTime(readCheckInStart(sessionStorage.getItem(CHECK_IN_TIME_KEY), exhibitId, id));
+          }
         }
 
       } catch (err) {
@@ -113,7 +110,7 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
     if (!checkInTime) return;
     const start = new Date(checkInTime).getTime();
 
-    const interval = setInterval(() => {
+    const tick = () => {
       const diffMs = Date.now() - start;
       if (diffMs <= 0) {
         setElapsedTime("00:00:00");
@@ -130,9 +127,14 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
       const formattedSecs = secs.toString().padStart(2, "0");
 
       setElapsedTime(`${formattedHrs}:${formattedMins}:${formattedSecs}`);
-    }, 1000);
+    };
+    const initial = setTimeout(tick, 0);
+    const interval = setInterval(tick, 1000);
 
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(interval);
+    };
   }, [checkInTime]);
 
   // Handle back navigation
@@ -143,36 +145,35 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
   // Handle exhibit checkout
   const handleCheckout = async () => {
     if (!interactionId) {
-      // Fallback if interaction ID is missing
-      sessionStorage.removeItem("eis_current_exhibit");
-      sessionStorage.removeItem("eis_current_interaction_id");
-      sessionStorage.removeItem("eis_current_learning_contents");
-      sessionStorage.removeItem("eis_current_media");
-      sessionStorage.removeItem("eis_current_checkin_time");
-      toast.success("Checkout berhasil!");
-      router.push(ROUTES.home);
+      router.push(ROUTES.scan);
       return;
     }
+    if (checkoutInFlight.current) return;
 
+    checkoutInFlight.current = true;
     setIsCheckoutLoading(true);
+    setCheckoutError(null);
     try {
       const checkoutRes = await checkoutExhibit({ interactionId });
-      if (checkoutRes.success) {
-        toast.success("Kunjungan di kandang ini selesai.");
-      } else {
-        toast.error("Gagal melakukan checkout otomatis, sesi diselesaikan lokal.");
+      if (!checkoutRes.success && checkoutRes.error.code !== "INTERACTION_ALREADY_CLOSED") {
+        setCheckoutError(checkoutRes.error.message);
+        return;
       }
-    } catch (err) {
-      console.error("Checkout error:", err);
-    } finally {
-      // Clean up local storage in any case to avoid getting stuck
+
       sessionStorage.removeItem("eis_current_exhibit");
       sessionStorage.removeItem("eis_current_interaction_id");
       sessionStorage.removeItem("eis_current_learning_contents");
       sessionStorage.removeItem("eis_current_media");
       sessionStorage.removeItem("eis_current_checkin_time");
+      sessionStorage.removeItem(CHECK_IN_TIME_KEY);
+      toast.success("Kunjungan di kandang ini selesai.");
+      router.replace(ROUTES.home);
+    } catch (err) {
+      console.error("Checkout error:", err);
+      setCheckoutError("Durasi kunjungan belum berhasil disimpan.");
+    } finally {
+      checkoutInFlight.current = false;
       setIsCheckoutLoading(false);
-      router.push(ROUTES.home);
     }
   };
 
@@ -180,14 +181,7 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
     return <PageLoader text="Memuat konten kandang..." minHeight="min-h-[600px]" />;
   }
 
-  // Calculate local time display
-  const checkInHourFormatted = checkInTime
-    ? new Date(checkInTime).toLocaleTimeString("id-ID", {
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "Asia/Jakarta",
-      }) + " WIB"
-    : "10:00 WIB";
+  const checkInHourFormatted = formatVisitTime(checkInTime) ?? "Belum tercatat";
 
   // Determine age category label
   const userAge = profile?.age ?? 20;
@@ -199,7 +193,7 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
   const zoneName = exhibit.zoneName || exhibit.zone || "Kandang Satwa";
   const exhibitName = exhibit.name || "Kandang Satwa";
   const learningTitle = learningContent?.contentTitle || learningContent?.title || `${exhibitName} & Krisis Konservasi`;
-  const learningBody = learningContent?.contentBody || learningContent?.body || exhibit.description || "";
+  const learningBody = learningContent?.contentBody || learningContent?.body;
 
   return (
     <PageTransition className="w-full min-h-dvh bg-[#f7faf6] relative overflow-x-clip flex flex-col">
@@ -270,10 +264,14 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
               <h2 className="text-balance font-plus-jakarta-sans text-lg font-extrabold leading-snug tracking-tight text-on-surface">
                 {learningTitle}
               </h2>
-              <div
-                className="rich-text-content font-inter text-sm leading-relaxed text-on-surface-variant"
-                dangerouslySetInnerHTML={{ __html: learningBody }}
-              />
+              {learningBody ? (
+                <div
+                  className="rich-text-content font-inter text-sm leading-relaxed text-on-surface-variant"
+                  dangerouslySetInnerHTML={{ __html: learningBody }}
+                />
+              ) : (
+                <p className="whitespace-pre-wrap font-inter text-sm leading-relaxed text-on-surface-variant">{exhibit.description}</p>
+              )}
             </section>
 
             <section className="flex min-w-0 flex-col gap-3 border-t border-outline-variant/25 pt-4 sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
@@ -282,8 +280,7 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
                 Aktivitas Pembelajaran
               </h3>
               <MediaGrid
-                exhibitId={exhibitId}
-                interactionId={interactionId ?? 0}
+                interactionId={interactionId}
                 onMediaClick={(type) => setActiveMedia(type)}
               />
             </section>
@@ -319,6 +316,16 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
 
       {/* Bottom Action Bar */}
       <div className="sticky bottom-0 w-full bg-white/95 backdrop-blur-lg border-t border-outline-variant/25 z-40 shadow-lg">
+        {checkoutError && (
+          <p role="alert" className="mx-auto max-w-md px-edge-margin pt-3 text-sm text-error">
+            {checkoutError} Coba lagi untuk menyimpan durasi kunjungan.
+          </p>
+        )}
+        {!interactionId && (
+          <p className="mx-auto max-w-md px-edge-margin pt-3 text-sm text-on-surface-variant">
+            Data check-in belum tersedia. Pindai ulang kode kandang ini.
+          </p>
+        )}
         <div className="mx-auto flex w-full max-w-md items-center justify-between gap-3 px-edge-margin pt-3 pb-visitor-safe fade-in-up" style={{ animationDelay: "300ms" }}>
           <div className="flex flex-col select-none">
             <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-widest uppercase text-outline/80 mb-1">
@@ -326,7 +333,7 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
             </span>
             <div className="flex items-center gap-1.5 text-on-surface">
               <Timer className="w-4 h-4 text-primary" />
-              <span className="font-plus-jakarta-sans text-[15px] font-black tracking-wider leading-none">{elapsedTime}</span>
+              <span className="font-plus-jakarta-sans text-[15px] font-black tracking-wider leading-none">{checkInTime ? elapsedTime : "Belum tercatat"}</span>
             </div>
           </div>
           <button
@@ -335,10 +342,13 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
             className="min-h-12 min-w-0 flex-1 bg-error hover:brightness-105 disabled:opacity-50 text-white rounded-full px-3 py-2 flex items-center justify-center gap-2 font-plus-jakarta-sans text-sm font-bold transition-all shadow-md shadow-red-500/10 cursor-pointer select-none active:scale-[0.98]"
           >
             {isCheckoutLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <>
+                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+                Menyimpan...
+              </>
             ) : (
               <>
-                <span>Selesai di Kandang</span>
+                <span>{!interactionId ? "Pindai Ulang" : checkoutError ? "Coba Lagi Checkout" : "Selesai di Kandang"}</span>
                 <Check aria-hidden="true" className="w-4 h-4 shrink-0 text-white stroke-[3]" />
               </>
             )}

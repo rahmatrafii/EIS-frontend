@@ -9,6 +9,7 @@ import { validateEmail, validateOtpCode } from "@/lib/validators";
 import { OtpInput } from "@/components/auth/OtpInput";
 import { OtpCountdown } from "@/components/auth/OtpCountdown";
 import { ROUTES } from "@/constants/routes";
+import { adminReturnPath } from "@/lib/adminRedirect";
 import { Spinner } from "@/components/ui/Spinner";
 
 export default function AdminLoginPage() {
@@ -47,13 +48,12 @@ export default function AdminLoginPage() {
       const result = await login(email);
 
       if (!result.success) {
-        setEmailError(result.error?.message || "Email tidak valid atau tidak terdaftar.");
+        setEmailError(result.error?.message || "Permintaan kode belum berhasil.");
         toast.error(result.error?.message || "Gagal mengirim OTP.");
         setIsLoading(false);
         return;
       }
 
-      toast.success("Kode OTP telah dikirim ke email Anda!");
       setIsLoading(false);
       setStep("otp");
       setCanResend(false);
@@ -100,9 +100,8 @@ export default function AdminLoginPage() {
       setStep("success");
 
       // Redirect to dashboard after success screen shows
-      setTimeout(() => {
-        router.push(ROUTES.admin.dashboard);
-      }, 1500);
+      const destination = new URLSearchParams(window.location.search).get("redirect");
+      router.replace(adminReturnPath(destination) ?? ROUTES.admin.dashboard);
     } catch {
       setOtpError("Terjadi kesalahan sistem. Silakan coba lagi.");
       toast.error("Terjadi kesalahan sistem saat verifikasi.");
@@ -133,8 +132,7 @@ export default function AdminLoginPage() {
         return;
       }
 
-      toast.success("Kode OTP baru telah dikirim ke email.");
-      setOtp("");
+      toast.info("Permintaan kode diterima. Periksa kotak masuk atau folder spam.");
       setCanResend(false);
       setIsLoading(false);
       setTimerKey((prev) => prev + 1);
@@ -246,7 +244,9 @@ export default function AdminLoginPage() {
               <div className="text-center">
                 <h2 className="font-headline-sm text-headline-sm text-on-surface mb-1 font-semibold">Masukkan Kode OTP</h2>
                 <p className="font-body-sm text-body-sm text-on-surface-variant">
-                  Kode dikirim ke <span className="font-medium text-on-surface bg-secondary-container/20 text-secondary px-2 py-0.5 rounded-lg inline-block text-[13px]">{email}</span>
+                  Jika email Anda terdaftar, kode akan dikirim ke{" "}
+                  <span className="font-medium text-on-surface bg-secondary-container/20 text-secondary px-2 py-0.5 rounded-lg inline-block text-[13px]">{email}</span>.
+                  Kode berlaku selama 10 menit.
                 </p>
               </div>
             </div>
@@ -254,10 +254,7 @@ export default function AdminLoginPage() {
               <div className="flex flex-col">
                 <OtpInput
                   length={6}
-                  onChange={(val) => {
-                    setOtp(val);
-                    if (otpError) setOtpError(null);
-                  }}
+                  onChange={setOtp}
                   disabled={isProcessing}
                   hasError={!!otpError}
                   shakeTrigger={shakeTrigger}
@@ -273,17 +270,11 @@ export default function AdminLoginPage() {
                   <div className="flex-1" />
                 )}
                 <div className="text-right">
-                  {!canResend ? (
+                  {!canResend && (
                     <OtpCountdown
                       key={timerKey}
-                      duration={600}
                       onComplete={() => setCanResend(true)}
                     />
-                  ) : (
-                    <p className="font-label-sm text-label-sm text-error font-semibold flex items-center gap-1 justify-end">
-                      <span className="material-symbols-outlined text-[14px]">warning</span>
-                      Kode kedaluwarsa
-                    </p>
                   )}
                 </div>
               </div>

@@ -1,23 +1,27 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Home, Loader2, RefreshCw, Brain, Sparkles, Activity, History, ChevronDown, ChevronUp } from "lucide-react";
+import { X, Home, RefreshCw, Brain, Activity, History, ChevronDown, ChevronUp } from "lucide-react";
 
 import { getUserProfile } from "@/services/auth.service";
-import { getEisScore } from "@/services/analytics.service";
+import { getEisScore, getSessionAnalytics } from "@/services/analytics.service";
 import { ROUTES } from "@/constants/routes";
 import { Button } from "@/components/ui/Button";
 import { PageLoader } from "@/components/ui/PageLoader";
-import type { UserProfile } from "@/types/user.types";
 import type { EisScore } from "@/types/analytics.types";
 
 export function ScoreContent() {
+  const sessionId = useSearchParams().get("session_id");
+
+  return <ScoreDetails key={sessionId ?? "profile"} sessionId={sessionId} />;
+}
+
+function ScoreDetails({ sessionId }: { sessionId: string | null }) {
   const router = useRouter();
 
   // State Management
-  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [eisScore, setEisScore] = useState<EisScore | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -28,20 +32,31 @@ export function ScoreContent() {
   // State untuk melacak bagian rincian skor yang diperluas
   const [expandedSection, setExpandedSection] = useState<"knowledge" | "engagement" | "retention" | null>(null);
 
-  // Memuat data profil & skor EIS secara paralel
   const loadData = useCallback(async () => {
     setIsLoading(true);
     setErrorMsg(null);
     setAnimatedScore(0);
 
     try {
+      if (sessionId !== null) {
+        if (!/^\d+$/.test(sessionId) || Number(sessionId) <= 0) {
+          setErrorMsg("ID kunjungan tidak valid.");
+          return;
+        }
+        const result = await getSessionAnalytics(sessionId);
+        if (result.success) {
+          setEisScore(result.data.eisScore);
+        } else {
+          setErrorMsg(result.error.message);
+        }
+        return;
+      }
+
       const profileRes = await getUserProfile();
       if (profileRes.success) {
-        setProfile(profileRes.data);
-        
         const scoreRes = await getEisScore(profileRes.data.id);
         if (scoreRes.success) {
-          setEisScore(scoreRes.data);
+          setEisScore(scoreRes.data.finalEisScore == null ? null : scoreRes.data);
         } else {
           setErrorMsg(scoreRes.error.message || "Gagal memuat data Educational Impact Score.");
         }
@@ -54,10 +69,11 @@ export function ScoreContent() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [sessionId]);
 
   useEffect(() => {
-    loadData();
+    const timer = window.setTimeout(loadData, 0);
+    return () => window.clearTimeout(timer);
   }, [loadData]);
 
   // Efek animasi count-up untuk total skor EIS
@@ -65,10 +81,7 @@ export function ScoreContent() {
     if (!eisScore || isLoading) return;
 
     const target = eisScore.finalEisScore;
-    if (target === 0) {
-      setAnimatedScore(0);
-      return;
-    }
+    if (target === 0) return;
 
     const duration = 1500; // 1.5 detik
     const startTime = performance.now();
@@ -278,7 +291,7 @@ export function ScoreContent() {
                     🏆 {badge || gradeDetails.title}
                   </h2>
                   <p className="text-[#79db8d]/90 text-xs italic mt-1.5 leading-relaxed max-w-[240px]">
-                    "{gradeDetails.desc}"
+                    &ldquo;{gradeDetails.desc}&rdquo;
                   </p>
                 </div>
               </div>

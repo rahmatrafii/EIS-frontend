@@ -217,9 +217,12 @@ export default function ExhibitListPage() {
         onConfirm={confirmStatusToggle}
         title={statusToggleTarget?.isActive ? "Nonaktifkan Kandang?" : "Aktifkan Kandang?"}
         description={
-          statusToggleTarget?.isActive
-            ? `Kandang <strong>${statusToggleTarget?.name ?? ""}</strong> akan disembunyikan dari aplikasi pengunjung. Aksi ini tidak menghapus data konten, dan kandang dapat diaktifkan kembali kapan saja.`
-            : `Kandang <strong>${statusToggleTarget?.name ?? ""}</strong> akan ditampilkan kembali di aplikasi pengunjung.`
+          <>
+            Kandang <strong>{statusToggleTarget?.name}</strong>{" "}
+            {statusToggleTarget?.isActive
+              ? "akan disembunyikan dari pengunjung dan dapat diaktifkan kembali kapan saja."
+              : "akan ditampilkan kembali kepada pengunjung."}
+          </>
         }
         confirmLabel={statusToggleTarget?.isActive ? "Nonaktifkan" : "Aktifkan"}
         cancelLabel="Batal"
@@ -233,7 +236,7 @@ export default function ExhibitListPage() {
         onClose={() => setDeleteTarget(null)}
         onConfirm={confirmDelete}
         title="Hapus Kandang Permanen?"
-        description={`Apakah Anda yakin ingin menghapus kandang <strong>${deleteTarget?.name ?? ""}</strong>? Semua data terkait (media, konten edukasi, kuis, dan data interaksi) akan dihapus secara permanen dari database. Aksi ini tidak dapat dibatalkan.`}
+        description={<>Kandang <strong>{deleteTarget?.name}</strong> hanya dapat dihapus jika belum memiliki riwayat interaksi atau kuis. Media, materi edukasi, dan konfigurasi lab akan ikut dihapus.</>}
         confirmLabel="Hapus"
         cancelLabel="Batal"
         variant="danger"

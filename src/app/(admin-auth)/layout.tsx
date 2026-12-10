@@ -45,10 +45,7 @@ export default function AdminAuthLayout({ children }: { children: ReactNode }) {
       className={`${workSans.variable} min-h-screen bg-background`}
       style={adminThemeStyles}
     >
-      <link
-        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-        rel="stylesheet"
-      />
+
       {children}
     </div>
   );

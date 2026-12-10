@@ -1,5 +1,5 @@
 // src/lib/token.ts
-const TOKEN_KEY = "eis_token";
+export const TOKEN_KEY = "eis_token";
 const SESSION_KEY = "eis_active_session";
 
 export function getToken(): string | null {

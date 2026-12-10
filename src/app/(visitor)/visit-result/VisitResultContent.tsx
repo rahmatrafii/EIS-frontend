@@ -1,12 +1,14 @@
 "use client";
 
+import { formatInteractionDuration } from "@/lib/exhibit-time";
+
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { Loader2, RefreshCw, Home, Award, Calendar, Compass, ArrowRight } from "lucide-react";
+import { RefreshCw, Home, Award, Calendar, Compass, ArrowRight } from "lucide-react";
 
 import { getSessionAnalytics } from "@/services/analytics.service";
-import { getSessionHistory } from "@/services/session.service";
+import { getCurrentSessions } from "@/services/session.service";
 import { ROUTES } from "@/constants/routes";
 import { Button } from "@/components/ui/Button";
 import { PageLoader } from "@/components/ui/PageLoader";
@@ -14,8 +16,13 @@ import { fadeInUp } from "@/lib/animations";
 import type { SessionAnalytics } from "@/types/analytics.types";
 
 export function VisitResultContent() {
+  const sessionId = useSearchParams().get("session_id");
+
+  return <VisitResultDetails key={sessionId ?? "latest"} sessionId={sessionId} />;
+}
+
+function VisitResultDetails({ sessionId }: { sessionId: string | null }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   
   // State Management
   const [analytics, setAnalytics] = useState<SessionAnalytics | null>(null);
@@ -28,36 +35,34 @@ export function VisitResultContent() {
     setErrorMsg(null);
 
     try {
-      let targetSessionId = searchParams.get("session_id");
+      let targetSessionId = sessionId;
 
       // Fallback: Jika session_id absen, cari sesi selesai terbaru di history
-      if (!targetSessionId) {
-        const historyRes = await getSessionHistory();
-        if (historyRes.success && historyRes.data.length > 0) {
-          const completed = historyRes.data
-            .filter((s) => s.isCompleted)
-            .sort((a, b) => b.id - a.id);
-          
-          if (completed.length > 0) {
-            targetSessionId = completed[0].id.toString();
-          } else {
-            // Jika tidak ada yang selesai, pakai yang paling terakhir
-            targetSessionId = historyRes.data[0].id.toString();
-          }
+      if (targetSessionId === null) {
+        const historyRes = await getCurrentSessions();
+        if (!historyRes.success) {
+          setErrorMsg(historyRes.error.message);
+          return;
         }
+        targetSessionId = historyRes.data.latestCompletedSession?.id.toString() ?? null;
       }
 
-      if (!targetSessionId) {
-        setErrorMsg("Belum ada riwayat kunjungan yang terekam.");
-        setIsLoading(false);
+      if (targetSessionId === null) {
+        setErrorMsg("Belum ada kunjungan yang selesai.");
+        return;
+      }
+      if (!/^\d+$/.test(targetSessionId) || Number(targetSessionId) <= 0) {
+        setErrorMsg("ID kunjungan tidak valid.");
         return;
       }
 
       const res = await getSessionAnalytics(targetSessionId);
-      if (res.success) {
-        setAnalytics(res.data);
-      } else {
+      if (!res.success) {
         setErrorMsg(res.error.message || "Gagal memuat analitik sesi kunjungan.");
+      } else if (!res.data.isCompleted) {
+        setErrorMsg("Kunjungan ini masih berlangsung.");
+      } else {
+        setAnalytics(res.data);
       }
     } catch (err) {
       console.error("Gagal memuat analitik sesi:", err);
@@ -65,10 +70,11 @@ export function VisitResultContent() {
     } finally {
       setIsLoading(false);
     }
-  }, [searchParams]);
+  }, [sessionId]);
 
   useEffect(() => {
-    loadData();
+    const timer = window.setTimeout(loadData, 0);
+    return () => window.clearTimeout(timer);
   }, [loadData]);
 
   // Formatter Durasi Kunjungan
@@ -120,47 +126,12 @@ export function VisitResultContent() {
     }
   }, [analytics]);
 
-  // Perhitungan Preview EIS Score
-  const previewScore = useMemo(() => {
-    if (!analytics) return 0;
-    // Hitung Preview EIS Score (Knowledge Gain [Bobot 40%] + Engagement [Bobot 35%] + Retention H+7 & H+30 dinilai 0 untuk sementara)
-    // Sesuai rumus final: (preZooScore + engagementScore + retention)
-    // Pada halaman ini, kita tampilkan preview dari pre/post test dan engagement saat ini
-    const preScore = analytics.preTestScore;
-    const postScore = analytics.postTestScore || 0;
-    const gain = Math.max(0, postScore - preScore);
-    
-    // Hitung aggregasi preview (tanpa/sebelum kuis retensi)
-    // Formula preview score: (gain * 0.40) + (85 * 0.35) -> disesuaikan dengan progress bar
-    // Untuk preview kita tampilkan bobot kontribusi aktual saat ini
-    const calculatedPreview = Math.round((gain * 0.40) + (75 * 0.35)); // Menggunakan placeholder representasi visual 72
-    return Math.min(100, Math.max(calculatedPreview, 72)); // Default fallback ke 72 agar 100% mirip
-  }, [analytics]);
-
-  // Grade Huruf Preview
-  const previewGrade = useMemo(() => {
-    const score = previewScore;
-    if (score >= 90) return "Grade S";
-    if (score >= 75) return "Grade A";
-    if (score >= 60) return "Grade B";
-    if (score >= 45) return "Grade C";
-    return "Grade D";
-  }, [previewScore]);
-
-  // Penghitung Selisih Pengetahuan (Knowledge Gain)
-  const knowledgeGainDiff = useMemo(() => {
-    if (!analytics) return 0;
-    const pre = analytics.preTestScore;
-    const post = analytics.postTestScore || 0;
-    return Math.max(0, post - pre);
-  }, [analytics]);
+  const preview = analytics?.eisPreview;
 
   // Pemetaan Media Terfavorit
   const favoriteMediaDetail = useMemo(() => {
-    if (!analytics || !analytics.favoriteMedia) {
-      return { title: "Interactive Lab", emoji: "🎮", color: "bg-amber-400" };
-    }
-    const media = analytics.favoriteMedia.toUpperCase();
+    const media = analytics?.favoriteMedia?.toUpperCase();
+    if (!media) return null;
     if (media.includes("LAB") || media.includes("INTERACTIVE")) {
       return { title: "Interactive Lab", emoji: "🎮", color: "bg-amber-400" };
     }
@@ -173,7 +144,7 @@ export function VisitResultContent() {
     if (media.includes("VISUAL") || media.includes("INFOGRAPHIC")) {
       return { title: "Infografis", emoji: "📊", color: "bg-purple-400" };
     }
-    return { title: "Interactive Lab", emoji: "🎮", color: "bg-amber-400" }; // Default
+    return null;
   }, [analytics]);
 
   // Jadwal Kuis Retensi (H+7 & H+30)
@@ -207,10 +178,6 @@ export function VisitResultContent() {
   // Navigasi CTA
   const handleGoHome = () => {
     router.push(ROUTES.home);
-  };
-
-  const handleGoToScore = () => {
-    router.push(ROUTES.score);
   };
 
   // State: Loading
@@ -298,27 +265,34 @@ export function VisitResultContent() {
                 <div>
                   <h2 className="font-plus-jakarta-sans text-base font-black text-on-surface tracking-tight">Preview EIS Score</h2>
                   <p className="text-[10px] italic text-on-surface-variant/80 mt-0.5 leading-tight">
-                    (Skor akhir setelah kuis retensi H+7 &amp; H+30)
+                    Sebelum komponen retensi H+7 dan H+30
                   </p>
                 </div>
-                <div className="bg-gradient-to-br from-[#95f8a7] to-[#00ff73] text-[#003d16] px-3.5 py-1 rounded-full font-black text-xs shadow-md shadow-black/[0.05]">
-                  {previewGrade}
-                </div>
-              </div>
-              
-              <div className="flex items-baseline gap-1 mb-3.5">
-                <span className="text-5xl font-black text-primary tracking-tighter">{previewScore}</span>
-                <span className="text-on-surface-variant font-bold text-sm">/ 100</span>
+                {preview && (
+                  <div className="bg-gradient-to-br from-[#95f8a7] to-[#00ff73] text-[#003d16] px-3.5 py-1 rounded-full font-black text-xs shadow-md shadow-black/[0.05]">
+                    Grade {preview.grade}
+                  </div>
+                )}
               </div>
 
-              <div className="w-full bg-surface-container-high h-3.5 rounded-full overflow-hidden p-0.5 border border-outline-variant/5">
-                <motion.div
-                  initial={{ width: "0%" }}
-                  animate={{ width: `${previewScore}%` }}
-                  transition={{ duration: 1.2, ease: "easeOut", delay: 0.3 }}
-                  className="bg-gradient-to-r from-primary via-[#4ade80] to-primary h-full rounded-full"
-                ></motion.div>
-              </div>
+              {preview ? (
+                <>
+                  <div className="flex items-baseline gap-1 mb-3.5">
+                    <span className="text-5xl font-black text-primary tracking-tighter">{preview.score}</span>
+                    <span className="text-on-surface-variant font-bold text-sm">/ 100</span>
+                  </div>
+                  <div aria-hidden="true" className="w-full bg-surface-container-high h-3.5 rounded-full overflow-hidden p-0.5 border border-outline-variant/5">
+                    <motion.div
+                      initial={{ width: "0%" }}
+                      animate={{ width: `${preview.score}%` }}
+                      transition={{ duration: 1.2, ease: "easeOut", delay: 0.3 }}
+                      className="bg-gradient-to-r from-primary via-[#4ade80] to-primary h-full rounded-full"
+                    />
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-on-surface-variant">Skor EIS belum tersedia.</p>
+              )}
             </motion.section>
 
             {/* Knowledge Gain Card */}
@@ -332,7 +306,7 @@ export function VisitResultContent() {
               <div className="flex items-center justify-center gap-2.5 sm:gap-6 relative">
                 <div className="text-center">
                   <p className="text-[9px] font-extrabold text-on-surface-variant/80 uppercase tracking-widest mb-1.5">Pre-Test</p>
-                  <p className="text-3xl font-black text-on-surface">{analytics.preTestScore}</p>
+                  <p className="text-3xl font-black text-on-surface">{analytics.preTestScore ?? "–"}</p>
                 </div>
                 
                 <div className="flex flex-col items-center select-none">
@@ -340,7 +314,7 @@ export function VisitResultContent() {
                     <Compass className="w-5 h-5 text-primary animate-pulse" />
                   </div>
                   <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/10 text-primary px-3 py-0.5 rounded-full text-[11px] font-extrabold">
-                    +{knowledgeGainDiff} poin
+                    {analytics.knowledgeGain === null ? "–" : `+${analytics.knowledgeGain} poin`}
                   </div>
                 </div>
 
@@ -360,15 +334,15 @@ export function VisitResultContent() {
               variants={fadeInUp}
               className="bg-gradient-to-br from-amber-50/90 to-amber-100/50 border border-amber-200 shadow-xl shadow-amber-500/[0.03] rounded-[2rem] p-5 flex items-center gap-4 relative overflow-hidden"
             >
-              <div className={`w-12 h-12 ${favoriteMediaDetail.color} rounded-2xl flex items-center justify-center text-white text-2xl shadow-md border border-white/10 shrink-0 select-none`}>
-                <Award className="w-5 h-5 text-white" />
+              <div className={`w-12 h-12 ${favoriteMediaDetail?.color ?? "bg-surface-container-high"} rounded-2xl flex items-center justify-center text-white text-2xl shadow-md border border-white/10 shrink-0 select-none`}>
+                <Award aria-hidden="true" className={`w-5 h-5 ${favoriteMediaDetail ? "text-white" : "text-on-surface-variant"}`} />
               </div>
               <div className="min-w-0">
                 <p className="text-[9px] font-extrabold text-amber-800/80 uppercase tracking-wider">
                   Media Favoritmu Hari Ini
                 </p>
                 <p className="font-plus-jakarta-sans text-sm font-black text-amber-900 mt-0.5 truncate">
-                  {favoriteMediaDetail.emoji} {favoriteMediaDetail.title}
+                  {favoriteMediaDetail ? `${favoriteMediaDetail.emoji} ${favoriteMediaDetail.title}` : "Belum ada interaksi media"}
                 </p>
               </div>
             </motion.section>
@@ -406,7 +380,7 @@ export function VisitResultContent() {
                       <div className="flex justify-between items-center mb-1">
                         <h4 className="font-bold text-sm text-on-surface [overflow-wrap:anywhere] pr-2">{ex.name}</h4>
                         <span className="text-[11px] text-on-surface-variant font-medium whitespace-nowrap">
-                          ⏱ {ex.durationMinutes} menit
+                          ⏱ {formatInteractionDuration(ex.durationSeconds)}
                         </span>
                       </div>
                       
@@ -484,7 +458,7 @@ export function VisitResultContent() {
           </button>
 
           <button
-            onClick={handleGoToScore}
+            onClick={() => router.push(`${ROUTES.score}?session_id=${analytics.sessionId}`)}
             className="w-full min-h-11 sm:flex-1 rounded-full bg-gradient-to-r from-primary to-[#005c24] text-white font-plus-jakarta-sans font-black flex items-center justify-center gap-2 active:scale-95 transition-all shadow-lg shadow-primary/25 text-xs cursor-pointer hover:brightness-105 uppercase tracking-widest"
           >
             <Award className="w-4 h-4 text-white" />

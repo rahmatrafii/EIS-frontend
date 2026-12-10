@@ -1,12 +1,11 @@
 // src/services/cloudinary.service.ts — Upload file ke Cloudinary dari browser
 
 import {
-  CLOUDINARY_UPLOAD_URL,
-  CLOUDINARY_UPLOAD_PRESET,
-  MEDIA_FOLDER_MAP,
   MAX_FILE_SIZE,
   ALLOWED_MIME_TYPES,
 } from "@/constants/cloudinary";
+import { API } from "@/constants/api-endpoints";
+import { apiRequest } from "./api";
 
 /**
  * Hasil validasi file sebelum upload.
@@ -62,6 +61,7 @@ export function validateMediaFile(
   }
 
   // 3. Cek ukuran file
+  if (file.size === 0) return { valid: false, error: "File kosong. Pilih file lain." };
   const maxSize = MAX_FILE_SIZE[mediaType] ?? 50 * 1024 * 1024;
   if (file.size > maxSize) {
     const maxMB = Math.round(maxSize / (1024 * 1024));
@@ -76,7 +76,7 @@ export function validateMediaFile(
 }
 
 /**
- * Upload file ke Cloudinary menggunakan unsigned upload preset.
+ * Upload file ke Cloudinary dengan otorisasi API admin.
  * Menggunakan XMLHttpRequest agar bisa menangkap progress upload.
  *
  * @param file - File yang akan diupload
@@ -85,27 +85,31 @@ export function validateMediaFile(
  * @returns Promise<string> — URL secure_url dari Cloudinary
  * @throws Error jika upload gagal
  */
-export function uploadToCloudinary(
+export async function uploadToCloudinary(
   file: File,
   mediaType: string,
   onProgress?: ProgressCallback
 ): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const folder = MEDIA_FOLDER_MAP[mediaType];
-    if (!folder) {
-      reject(new Error(`Tipe media "${mediaType}" tidak memiliki folder mapping.`));
-      return;
-    }
+  const validation = validateMediaFile(file, mediaType);
+  if (!validation.valid) throw new Error(validation.error);
 
-    // Siapkan FormData
+  const result = await apiRequest<{ uploadUrl: string; fields: Record<string, string> }>(API.admin.uploadSignature, {
+    method: "POST",
+    body: { mediaType, mimeType: file.type, size: file.size },
+    timeoutMs: 15_000,
+  });
+  if (!result.success) throw new Error(result.error.message);
+
+  return new Promise((resolve, reject) => {
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
-    formData.append("folder", folder);
+    for (const [key, value] of Object.entries(result.data.fields)) {
+      formData.append(key, value);
+    }
 
-    // Gunakan XMLHttpRequest untuk progress tracking
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", CLOUDINARY_UPLOAD_URL);
+    xhr.open("POST", result.data.uploadUrl);
+    xhr.timeout = 180_000;
 
     // Progress handler
     xhr.upload.addEventListener("progress", (event) => {
@@ -151,6 +155,9 @@ export function uploadToCloudinary(
     // Abort handler
     xhr.addEventListener("abort", () => {
       reject(new Error("Upload dibatalkan."));
+    });
+    xhr.addEventListener("timeout", () => {
+      reject(new Error("Waktu unggah habis. Periksa koneksi dan coba lagi."));
     });
 
     xhr.send(formData);

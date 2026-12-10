@@ -9,8 +9,10 @@ export interface ActiveUser {
 
 export interface DashboardSummary {
   total_visitors: number;
-  avg_eis_score: number;
-  avg_duration_minutes: number;
+  avg_eis_score: number | null;
+  eis_sample_size: number;
+  avg_duration_minutes: number | null;
+  duration_sample_size: number;
   active_sessions: number;
   active_users: ActiveUser[];
 }
@@ -18,23 +20,33 @@ export interface DashboardSummary {
 export interface TopExhibit {
   exhibit_id: number;
   exhibit_name: string;
+  zone_name?: string;
   avg_duration: number;
+  total_visits?: number;
+  avg_knowledge_gain?: number;
+  age_breakdown?: { anak: number; remaja: number; dewasa: number };
+  media_breakdown?: { audio: number; video: number; infographic: number; interactive: number };
 }
 
 export interface MediaEffectiveness {
   media_type: "AUDIO" | "VIDEO" | "IMAGE_INFOGRAPHIC" | "INTERACTIVE_LAB";
-  avg_knowledge_gain: number;
+  avg_knowledge_gain: number | null;
+  sample_size: number;
 }
 
 export interface AgeCategoryPerformance {
   age_category: "CHILD" | "TEEN" | "ADULT";
-  avg_eis_score: number;
+  avg_eis_score: number | null;
+  avg_knowledge_gain: number | null;
+  sample_size: number;
+  favorite_media?: string | null;
 }
 
 export interface TrendItem {
   name: string;
   visitors: number;
-  eis: number;
+  eis: number | null;
+  eis_sample_size: number;
 }
 
 export interface DashboardAnalytics {
@@ -104,8 +116,8 @@ export interface AdminExhibitDetail extends AdminExhibit {
   stats?: {
     totalVisitors: number;
     avgDurationMinutes: number;
-    favoriteMedia: string;
-    knowledgeGainPercent: number;
+    favoriteMedia?: string | null;
+    knowledgeGainPercent?: number | null;
   };
 }
 
@@ -119,6 +131,7 @@ export interface AdminQuiz {
   exhibitId: number | null;
   exhibitName?: string;
   createdAt: string;
+  questionCount?: number;
   questions: {
     id: number;
     quizId: number;

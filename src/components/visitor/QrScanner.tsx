@@ -1,11 +1,11 @@
 // src/components/visitor/QrScanner.tsx
 "use client";
 
-import { RefObject } from "react";
+import type { Ref } from "react";
 import { cn } from "@/lib/cn";
 
 interface QrScannerProps {
-  videoRef: RefObject<HTMLVideoElement | null>;
+  videoRef: Ref<HTMLVideoElement>;
   isScanning: boolean;
   className?: string;
 }

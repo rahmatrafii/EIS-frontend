@@ -1,15 +1,16 @@
 // src/components/visitor/MatchingGame.tsx
 "use client";
 
-import { useState, useEffect } from "react";
-import { ArrowLeft, Beaker, Trophy, Info, Sparkles, Lightbulb, CheckCircle2, XCircle, Check, RotateCcw, ChevronRight, Link } from "lucide-react";
+import { useState, useEffect, useCallback, type ReactNode } from "react";
+import { ArrowLeft, Trophy, Info, Sparkles, Lightbulb, CheckCircle2, ChevronRight, Link } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { MatchingConfig } from "@/types/admin.types";
 
 interface MatchingGameProps {
   config: MatchingConfig;
-  onComplete: (score: number) => void;
+  onComplete: (answers: string[]) => void;
   onBack: () => void;
+  resultActions: ReactNode;
 }
 
 interface MatchingItem {
@@ -17,7 +18,7 @@ interface MatchingItem {
   text: string;
 }
 
-export function MatchingGame({ config, onComplete, onBack }: MatchingGameProps) {
+export function MatchingGame({ config, onComplete, onBack, resultActions }: MatchingGameProps) {
   const [phase, setPhase] = useState<"playing" | "result">("playing");
   const [leftItems, setLeftItems] = useState<MatchingItem[]>([]);
   const [rightItems, setRightItems] = useState<MatchingItem[]>([]);
@@ -29,11 +30,7 @@ export function MatchingGame({ config, onComplete, onBack }: MatchingGameProps) 
   const [wrongMatch, setWrongMatch] = useState(false);
   const [completionOverlay, setCompletionOverlay] = useState(false);
 
-  useEffect(() => {
-    resetGame();
-  }, [config.pairs]);
-
-  const resetGame = () => {
+  const resetGame = useCallback(() => {
     setPhase("playing");
     setMatchedPairs([]);
     setSelectedLeft(null);
@@ -47,7 +44,12 @@ export function MatchingGame({ config, onComplete, onBack }: MatchingGameProps) 
       .sort(() => Math.random() - 0.5)
       .map((item) => ({ id: item.id, text: item.solution }));
     setRightItems(shuffledRight);
-  };
+  }, [config.pairs]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(resetGame, 0);
+    return () => window.clearTimeout(timer);
+  }, [resetGame]);
 
   const handleLeftClick = (id: string | number) => {
     if (matchedPairs.includes(id)) return;
@@ -76,7 +78,7 @@ export function MatchingGame({ config, onComplete, onBack }: MatchingGameProps) 
             setCompletionOverlay(true);
             setTimeout(() => {
               setPhase("result");
-              onComplete(newMatched.length);
+              onComplete(newMatched.map(String));
             }, 1500);
           }, 500);
         }
@@ -149,23 +151,7 @@ export function MatchingGame({ config, onComplete, onBack }: MatchingGameProps) 
             </div>
           </div>
 
-          {/* Bottom Actions Fixed Centered */}
-          <div className="sticky bottom-0 w-full bg-white/95 backdrop-blur-lg border-t border-outline-variant/20 px-edge-margin pt-3 pb-visitor-safe flex gap-2 z-20 shadow-md">
-            <button
-              onClick={resetGame}
-              className="flex-1 min-h-11 min-w-0 px-2 py-2 rounded-full bg-white border border-outline-variant/35 text-primary font-plus-jakarta-sans text-[13px] font-black tracking-widest uppercase flex items-center justify-center gap-1.5 hover:bg-surface-container-low transition-all cursor-pointer active:scale-[0.98]"
-            >
-              <RotateCcw className="w-4 h-4 text-primary" />
-              Main Lagi
-            </button>
-            <button
-              onClick={onBack}
-              className="flex-1 min-h-11 min-w-0 px-2 py-2 rounded-full bg-gradient-to-r from-primary to-[#005c24] text-white font-plus-jakarta-sans text-[13px] font-black tracking-widest uppercase flex items-center justify-center gap-1.5 hover:brightness-105 transition-all shadow-lg shadow-primary/25 cursor-pointer active:scale-[0.98]"
-            >
-              <Check className="w-4 h-4 text-white stroke-[3]" />
-              Ke Kandang
-            </button>
-          </div>
+          {resultActions}
         </main>
       </div>
     );

@@ -64,19 +64,22 @@ export interface QuizResultComparison {
 export type RetentionQuizStatus = "PENDING" | "SENT" | "COMPLETED" | "EXPIRED";
 
 export interface RetentionScheduleDetail {
+  id: number;
+  sessionId: number;
+  visitDate?: string;
+  quizType: "RETENTION_1W" | "RETENTION_1M";
   status: RetentionQuizStatus;
+  scheduledAt: string;
   sentAt: string | null;
   completedAt: string | null;
-  expiresAt: string;
-  token?: string | null;
-  score?: number | null;
+  expiresAt: string | null;
+  token: string | null;
+  score: number | null;
 }
 
-export type RetentionQuizDetail = RetentionScheduleDetail;
-
 export interface RetentionStatus {
-  h7: RetentionQuizDetail;
-  h30: RetentionQuizDetail;
-  schedules?: any[];
+  h7: RetentionScheduleDetail | null;
+  h30: RetentionScheduleDetail | null;
+  schedules: RetentionScheduleDetail[];
 }
 

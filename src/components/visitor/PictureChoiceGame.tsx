@@ -1,32 +1,27 @@
 // src/components/visitor/PictureChoiceGame.tsx
 "use client";
 
-import { useState } from "react";
-import { ArrowLeft, Beaker, Trophy, Info, Sparkles, Lightbulb, CheckCircle2, XCircle, Check, RotateCcw, HelpCircle, X } from "lucide-react";
+import { MediaImage } from "@/components/ui/MediaImage";
+import { useState, type ReactNode } from "react";
+import { ArrowLeft, Trophy, Info, Sparkles, Check, HelpCircle, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { PictureChoiceConfig } from "@/types/admin.types";
 
 interface PictureChoiceGameProps {
   config: PictureChoiceConfig;
-  onComplete: (score: number) => void;
+  onComplete: (answers: string[]) => void;
   onBack: () => void;
+  resultActions: ReactNode;
 }
 
-export function PictureChoiceGame({ config, onComplete, onBack }: PictureChoiceGameProps) {
+export function PictureChoiceGame({ config, onComplete, onBack, resultActions }: PictureChoiceGameProps) {
   const [phase, setPhase] = useState<"playing" | "result">("playing");
   const [selectedOptionId, setSelectedOptionId] = useState<string | number | null>(null);
   const [wrongOptionIds, setWrongOptionIds] = useState<Set<string | number>>(new Set());
   const [completionOverlay, setCompletionOverlay] = useState(false);
 
-  const resetGame = () => {
-    setPhase("playing");
-    setSelectedOptionId(null);
-    setWrongOptionIds(new Set());
-    setCompletionOverlay(false);
-  };
-
   const handleOptionClick = (optionId: string | number, isCorrect: boolean) => {
-    if (completionOverlay || selectedOptionId) return;
+    if (completionOverlay || selectedOptionId !== null) return;
 
     if (isCorrect) {
       setSelectedOptionId(optionId);
@@ -34,7 +29,7 @@ export function PictureChoiceGame({ config, onComplete, onBack }: PictureChoiceG
         setCompletionOverlay(true);
         setTimeout(() => {
           setPhase("result");
-          onComplete(1); // Score is 1 for a single question correct choice
+          onComplete([String(optionId)]);
         }, 1500);
       }, 600);
     } else {
@@ -83,23 +78,7 @@ export function PictureChoiceGame({ config, onComplete, onBack }: PictureChoiceG
             </div>
           </div>
 
-          {/* Bottom Actions Fixed Centered */}
-          <div className="sticky bottom-0 w-full bg-white/95 backdrop-blur-lg border-t border-outline-variant/20 px-edge-margin pt-3 pb-visitor-safe flex gap-2 z-20 shadow-md">
-            <button
-              onClick={resetGame}
-              className="flex-1 min-h-11 min-w-0 px-2 py-2 rounded-full bg-white border border-outline-variant/35 text-primary font-plus-jakarta-sans text-[13px] font-black tracking-widest uppercase flex items-center justify-center gap-1.5 hover:bg-surface-container-low transition-all cursor-pointer active:scale-[0.98]"
-            >
-              <RotateCcw className="w-4 h-4 text-primary" />
-              Main Lagi
-            </button>
-            <button
-              onClick={onBack}
-              className="flex-1 min-h-11 min-w-0 px-2 py-2 rounded-full bg-gradient-to-r from-primary to-[#005c24] text-white font-plus-jakarta-sans text-[13px] font-black tracking-widest uppercase flex items-center justify-center gap-1.5 hover:brightness-105 transition-all shadow-lg shadow-primary/25 cursor-pointer active:scale-[0.98]"
-            >
-              <Check className="w-4 h-4 text-white stroke-[3]" />
-              Ke Kandang
-            </button>
-          </div>
+          {resultActions}
         </main>
       </div>
     );
@@ -162,7 +141,7 @@ export function PictureChoiceGame({ config, onComplete, onBack }: PictureChoiceG
               >
                 <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-surface-container-low border border-outline-variant/10">
                   {opt.imageUrl ? (
-                    <img
+                    <MediaImage fill sizes="(max-width: 640px) 50vw, 320px"
                       src={opt.imageUrl}
                       alt={opt.label}
                       className="block size-full object-contain"
@@ -201,7 +180,6 @@ export function PictureChoiceGame({ config, onComplete, onBack }: PictureChoiceG
               <Sparkles className="w-12 h-12 text-primary" />
             </div>
             <h2 className="font-plus-jakarta-sans text-[22px] font-black text-on-primary uppercase tracking-wide">Jawaban Benar! 🎉</h2>
-            <p className="font-inter text-xs text-on-primary-container font-semibold">Menyimpan skor Anda...</p>
           </div>
         </div>
       )}

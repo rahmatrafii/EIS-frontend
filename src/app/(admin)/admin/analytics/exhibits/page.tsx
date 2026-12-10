@@ -1,7 +1,9 @@
 // src/app/(admin)/admin/analytics/exhibits/page.tsx
 "use client";
 
-import { useState, useEffect, Fragment } from "react";
+import { jakartaDay } from "@/lib/jakartaDate";
+import { downloadCsv } from "@/lib/adminCsv";
+import { useState, useEffect, useRef, useCallback, Fragment } from "react";
 import Link from "next/link";
 import {
   BarChart,
@@ -13,32 +15,32 @@ import {
   ResponsiveContainer,
   Cell,
 } from "recharts";
-import { useToast } from "@/stores/ToastContext";
 import { ROUTES } from "@/constants/routes";
 import { Spinner } from "@/components/ui/Spinner";
 import { getDashboardAnalytics } from "@/services/analytics.service";
-import { getAdminExhibits } from "@/services/admin.service";
+import type { DashboardAnalytics } from "@/types/admin.types";
 
 // ==========================================
 // TYPES
 // ==========================================
 interface MediaItem {
   name: string;
-  score: number;
+  score: number | null;
+  sampleSize: number;
   fill: string;
 }
 
 interface AgeBreakdown {
-  anak: number;
-  remaja: number;
-  dewasa: number;
+  anak: number | null;
+  remaja: number | null;
+  dewasa: number | null;
 }
 
 interface MediaBreakdown {
-  audio: number;
-  video: number;
-  infographic: number;
-  interactive: number;
+  audio: number | null;
+  video: number | null;
+  infographic: number | null;
+  interactive: number | null;
 }
 
 interface ExhibitRow {
@@ -47,15 +49,15 @@ interface ExhibitRow {
   name: string;
   emoji: string;
   zone: string;
-  totalVisits: number;
+  totalVisits: number | null;
   visitProgress: number; // percentage of highest visits for visual bar
   avgDuration: string;
   knowledgeGain: string;
-  gainType: "up" | "stable" | "down";
-  change: string;
   ageBreakdown: AgeBreakdown;
   mediaBreakdown: MediaBreakdown;
 }
+
+type Category = "SEMUA" | "CHILD" | "TEEN" | "ADULT";
 
 interface AnalyticsData {
   mediaEffectiveness: MediaItem[];
@@ -63,7 +65,6 @@ interface AnalyticsData {
 }
 
 export default function ExhibitAnalyticsPage() {
-  const { toast } = useToast();
 
   // Hydration state
   const [isMounted, setIsMounted] = useState(false);
@@ -71,15 +72,16 @@ export default function ExhibitAnalyticsPage() {
   // Filter Input States
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [ageCategory, setAgeCategory] = useState<"SEMUA" | "CHILD" | "TEEN" | "ADULT">("SEMUA");
+  const [ageCategory, setAgeCategory] = useState<Category>("SEMUA");
 
   // Applied Filter States
-  const [appliedCategory, setAppliedCategory] = useState<"SEMUA" | "CHILD" | "TEEN" | "ADULT">("SEMUA");
+  const [applied, setApplied] = useState<{ category: Category; from: string; to: string } | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const dashboardRequest = useRef<AbortController | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   // API Data and Exhibit Metadata states
-  const [apiData, setApiData] = useState<any>(null);
-  const [exhibitsMeta, setExhibitsMeta] = useState<Record<number, string>>({});
+  const [apiData, setApiData] = useState<DashboardAnalytics | null>(null);
 
   // Table Expanded Rows (stored by ID)
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
@@ -91,61 +93,43 @@ export default function ExhibitAnalyticsPage() {
     return () => clearTimeout(timer);
   }, []);
 
-  // Fetch data function
-  const loadData = async (cat: string, fromDate?: string, toDate?: string) => {
+  const loadData = useCallback(async (category: Category, from: string, to: string) => {
+    dashboardRequest.current?.abort();
+    const controller = new AbortController();
+    dashboardRequest.current = controller;
     setIsLoading(true);
-    try {
-      const mappedCat = cat === "SEMUA" ? undefined : cat;
-      const res = await getDashboardAnalytics({
-        date_from: fromDate || undefined,
-        date_to: toDate || undefined,
-        age_category: mappedCat,
-      });
-
-      if (res.success) {
-        setApiData(res.data);
-      } else {
-        toast.error("Gagal memuat data analitik: " + (res.error?.message || "Error tidak diketahui"));
-      }
-    } catch (err) {
-      console.error(err);
-      toast.error("Terjadi kesalahan koneksi.");
-    } finally {
-      setIsLoading(false);
+    setLoadError(null);
+    const response = await getDashboardAnalytics({
+      date_from: from || undefined,
+      date_to: to || undefined,
+      age_category: category === "SEMUA" ? undefined : category,
+    }, controller.signal);
+    if (controller.signal.aborted) return;
+    if (response.success) {
+      setApiData(response.data);
+      setApplied({ category, from, to });
+    } else {
+      setLoadError(response.error.message);
     }
-  };
+    setIsLoading(false);
+  }, []);
 
   // Load metadata and initial data
   useEffect(() => {
-    const fetchMetadata = async () => {
-      try {
-        const res = await getAdminExhibits();
-        if (res.success && res.data) {
-          const mapping: Record<number, string> = {};
-          res.data.forEach((ex) => {
-            mapping[ex.id] = ex.zone_name;
-          });
-          setExhibitsMeta(mapping);
-        }
-      } catch (err) {
-        console.error("Failed to load exhibits metadata:", err);
-      }
-    };
-    
-    fetchMetadata();
-    
-    // Dynamic default: last 30 days
     const now = new Date();
-    const past = new Date();
-    past.setDate(now.getDate() - 30);
-    const formatDate = (d: Date) => d.toISOString().split("T")[0];
-    const initialFrom = formatDate(past);
-    const initialTo = formatDate(now);
+    const initialFrom = jakartaDay(now, 29);
+    const initialTo = jakartaDay(now);
 
-    setDateFrom(initialFrom);
-    setDateTo(initialTo);
-    loadData("SEMUA", initialFrom, initialTo);
-  }, []);
+    const timer = window.setTimeout(() => {
+      setDateFrom(initialFrom);
+      setDateTo(initialTo);
+      void loadData("SEMUA", initialFrom, initialTo);
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      dashboardRequest.current?.abort();
+    };
+  }, [loadData]);
 
   // Toggle row details
   const toggleRow = (id: string) => {
@@ -157,26 +141,19 @@ export default function ExhibitAnalyticsPage() {
 
   // Terapkan Filter Handler
   const handleApplyFilters = () => {
-    setAppliedCategory(ageCategory);
     loadData(ageCategory, dateFrom, dateTo);
-    toast.success("Filter berhasil diterapkan!");
   };
 
   // Reset Filters Handler
   const handleResetFilters = () => {
     const now = new Date();
-    const past = new Date();
-    past.setDate(now.getDate() - 30);
-    const formatDate = (d: Date) => d.toISOString().split("T")[0];
-    const initialFrom = formatDate(past);
-    const initialTo = formatDate(now);
+    const initialFrom = jakartaDay(now, 29);
+    const initialTo = jakartaDay(now);
 
     setDateFrom(initialFrom);
     setDateTo(initialTo);
     setAgeCategory("SEMUA");
-    setAppliedCategory("SEMUA");
     loadData("SEMUA", initialFrom, initialTo);
-    toast.success("Filter direset ke bawaan.");
   };
 
   // Get Exhibit Emoji Helper
@@ -202,7 +179,7 @@ export default function ExhibitAnalyticsPage() {
   };
 
   // Map backend media effectiveness to chart format
-  const mediaEffectiveness = apiData?.media_effectiveness?.map((item: any) => {
+  const mediaEffectiveness = apiData?.media_effectiveness?.map((item) => {
     let name = "Audio";
     let fill = "#f97316";
     if (item.media_type === "VIDEO") {
@@ -218,114 +195,53 @@ export default function ExhibitAnalyticsPage() {
     return {
       name,
       score: item.avg_knowledge_gain,
+      sampleSize: item.sample_size,
       fill,
     };
   }) || [];
 
   // Map backend top exhibits to exhibit rows
-  const formattedExhibits = (apiData?.top_exhibits || []).map((ex: any, idx: number) => {
+  const formattedExhibits: ExhibitRow[] = (apiData?.top_exhibits || []).map((ex, idx) => {
     const name = ex.exhibit_name;
-    const durationSec = ex.avg_duration || 0;
-    
-    // Real visitor count from backend, with deterministic fallback
-    const visits = typeof ex.total_visits === 'number' ? ex.total_visits : (200 + (ex.exhibit_id * 150) + Math.round(durationSec * 2));
-    
-    // Age breakdown from backend or derived
-    const anak = typeof ex.age_breakdown?.anak === 'number' ? ex.age_breakdown.anak : (30 + (ex.exhibit_id % 3) * 10);
-    const remaja = typeof ex.age_breakdown?.remaja === 'number' ? ex.age_breakdown.remaja : (30 + ((ex.exhibit_id + 1) % 3) * 10);
-    const dewasa = typeof ex.age_breakdown?.dewasa === 'number' ? ex.age_breakdown.dewasa : (100 - anak - remaja);
-
-    // Media breakdown from backend or derived
-    const audio = typeof ex.media_breakdown?.audio === 'number' ? ex.media_breakdown.audio : (60 + (ex.exhibit_id % 4) * 5);
-    const video = typeof ex.media_breakdown?.video === 'number' ? ex.media_breakdown.video : (75 + ((ex.exhibit_id + 1) % 4) * 5);
-    const infographic = typeof ex.media_breakdown?.infographic === 'number' ? ex.media_breakdown.infographic : (55 + ((ex.exhibit_id + 2) % 4) * 5);
-    const interactive = typeof ex.media_breakdown?.interactive === 'number' ? ex.media_breakdown.interactive : (80 + ((ex.exhibit_id + 3) % 4) * 5);
-
-    // Knowledge gain indicator
-    let gainText = "Good (+4%)";
-    let gainType: "up" | "stable" | "down" = "up";
-    let change = "+4%";
-    
-    if (durationSec > 1200) {
-      gainText = "High (+8%)";
-      gainType = "up";
-      change = "+8%";
-    } else if (durationSec < 600) {
-      gainText = "Stable (0%)";
-      gainType = "stable";
-      change = "0%";
-    }
+    const durationSec = ex.avg_duration;
+    const visits = ex.total_visits ?? null;
+    const { anak = null, remaja = null, dewasa = null } = ex.age_breakdown ?? {};
+    const { audio = null, video = null, infographic = null, interactive = null } = ex.media_breakdown ?? {};
+    const knowledgeGain = typeof ex.avg_knowledge_gain === "number" ? `${ex.avg_knowledge_gain} poin` : "—";
 
     return {
       rank: idx + 1,
       id: String(ex.exhibit_id),
       name,
       emoji: getExhibitEmoji(name),
-      zone: exhibitsMeta[ex.exhibit_id] || "Zona Hutan Hujan",
+      zone: ex.zone_name ?? "—",
       totalVisits: visits,
       visitProgress: 100,
-      avgDuration: formatDuration(durationSec),
-      knowledgeGain: gainText,
-      gainType,
-      change,
+      avgDuration: durationSec == null ? "—" : formatDuration(durationSec),
+      knowledgeGain,
       ageBreakdown: { anak, remaja, dewasa },
       mediaBreakdown: { audio, video, infographic, interactive }
     };
   });
 
   // Calculate visit progress relative to maximum visits
-  const maxVisits = formattedExhibits.length > 0 ? Math.max(...formattedExhibits.map((e: any) => e.totalVisits)) : 1;
-  formattedExhibits.forEach((e: any) => {
-    e.visitProgress = Math.round((e.totalVisits / maxVisits) * 100);
+  const maxVisits = Math.max(1, ...formattedExhibits.map((ex: { totalVisits: number | null }) => ex.totalVisits ?? 0));
+  formattedExhibits.forEach((ex: { visitProgress: number; totalVisits: number | null }) => {
+    ex.visitProgress = Math.round(((ex.totalVisits ?? 0) / maxVisits) * 100);
   });
 
-  const currentData = {
+  const currentData: AnalyticsData = {
     mediaEffectiveness,
     exhibits: formattedExhibits
   };
 
   // Export CSV Handler
   const handleExportCSV = () => {
-    toast.success("Memulai pengunduhan data pengunjung (CSV)...");
-    
-    const data = currentData;
-    const headers = "Rank,Exhibit,Zone,Total Visits,Avg Duration,Knowledge Gain\n";
-    const rows = data.exhibits
-      .map(
-        (ex: any) =>
-          `#${ex.rank},"${ex.name}","${ex.zone}",${ex.totalVisits},"${ex.avgDuration}","${ex.knowledgeGain}"`
-      )
-      .join("\n");
-
-    const csvContent = "data:text/csv;charset=utf-8," + headers + rows;
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `exhibit_analytics_${appliedCategory.toLowerCase()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  // Recharts Custom Tooltip
-  const CustomTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      const data = payload[0].payload;
-      return (
-        <div
-          className="p-3 border border-outline-variant shadow-lg rounded-xl text-sm"
-          style={{ backgroundColor: "var(--color-surface-container-lowest)" }}
-        >
-          <p className="font-semibold" style={{ color: "var(--color-on-surface)" }}>
-            {data.name}
-          </p>
-          <p className="font-bold mt-1" style={{ color: "var(--color-primary)" }}>
-            Knowledge Gain: {payload[0].value}%
-          </p>
-        </div>
-      );
-    }
-    return null;
+    if (!applied || isLoading || loadError) return;
+    downloadCsv(`exhibit_analytics_${applied.category.toLowerCase()}.csv`, [
+      ["Rank", "Exhibit", "Zone", "Interactions", "Avg Interaction Duration", "Knowledge Gain"],
+      ...currentData.exhibits.map(ex => [`#${ex.rank}`, ex.name, ex.zone, ex.totalVisits, ex.avgDuration, ex.knowledgeGain]),
+    ]);
   };
 
   return (
@@ -384,16 +300,16 @@ export default function ExhibitAnalyticsPage() {
           border: "1px solid rgba(189,201,193,0.35)",
         }}
       >
-        <div className="flex flex-wrap gap-6 items-center">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-6">
           {/* Date Range Picker */}
-          <div className="flex flex-col gap-1.5">
+          <div className="flex min-w-0 flex-col gap-1.5">
             <label
               className="font-label-sm text-label-sm uppercase font-semibold text-[11px]"
               style={{ color: "var(--color-on-surface-variant)" }}
             >
               Rentang Tanggal
             </label>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <input
                 type="date"
                 value={dateFrom}
@@ -419,7 +335,7 @@ export default function ExhibitAnalyticsPage() {
           </div>
 
           {/* Age Category Selector */}
-          <div className="flex flex-col gap-1.5">
+          <div className="flex min-w-0 flex-col gap-1.5">
             <label
               className="font-label-sm text-label-sm uppercase font-semibold text-[11px]"
               style={{ color: "var(--color-on-surface-variant)" }}
@@ -427,7 +343,7 @@ export default function ExhibitAnalyticsPage() {
               Kategori Usia
             </label>
             <div
-              className="inline-flex rounded-xl p-1"
+              className="flex flex-wrap rounded-xl p-1"
               style={{
                 backgroundColor: "var(--color-surface-container-low)",
                 border: "1px solid rgba(189,201,193,0.25)",
@@ -446,7 +362,7 @@ export default function ExhibitAnalyticsPage() {
                   <button
                     key={tab.key}
                     onClick={() => setAgeCategory(tab.key)}
-                    className="px-4 py-1.5 rounded-lg font-label-md text-label-md transition-all cursor-pointer font-semibold"
+                    className="rounded-lg px-3 py-1.5 font-label-md text-label-md font-semibold transition-all cursor-pointer sm:px-4"
                     style={{
                       backgroundColor: isActive
                         ? "var(--color-surface-container-lowest)"
@@ -466,7 +382,7 @@ export default function ExhibitAnalyticsPage() {
         </div>
 
         {/* Filter Actions */}
-        <div className="flex items-center gap-3 w-full lg:w-auto justify-end self-end">
+        <div className="flex w-full flex-wrap items-center justify-end gap-3 self-end lg:w-auto">
           <button
             onClick={handleResetFilters}
             className="px-4 py-2 font-label-md text-label-md rounded-xl hover:bg-surface-container-low active:scale-95 transition-all cursor-pointer font-semibold text-on-surface-variant border border-transparent"
@@ -489,6 +405,14 @@ export default function ExhibitAnalyticsPage() {
           </button>
         </div>
       </div>
+
+      {loadError && (
+        <div role="alert" className="rounded-xl border border-error/30 p-4">
+          <p>Filter gagal dimuat. {loadError}</p>
+          {applied && <p>Menampilkan hasil sebelumnya untuk {applied.category}, {applied.from || "awal"} sampai {applied.to || "akhir"}.</p>}
+          <button className="mt-2 font-semibold text-primary" type="button" onClick={handleApplyFilters}>Coba lagi</button>
+        </div>
+      )}
 
       {isLoading ? (
         <div className="flex flex-col items-center justify-center min-h-[40vh] gap-3">
@@ -524,20 +448,20 @@ export default function ExhibitAnalyticsPage() {
               <p
                 className="font-body-sm text-body-sm mb-6 text-outline/80"
               >
-                Rata-rata knowledge gain berdasarkan media edukasi yang diklik.
+                Rata-rata kenaikan skor pada sesi yang membuka masing-masing media.
               </p>
 
               {/* Recharts BarChart container */}
-              {currentData.mediaEffectiveness.length === 0 ? (
+              {!currentData.mediaEffectiveness.some(item => item.score != null) ? (
                 <div className="border-2 border-dashed border-outline-variant/40 rounded-2xl flex flex-col items-center justify-center text-center p-6 bg-surface-container-low/20 min-h-[260px] my-auto">
                   <span className="material-symbols-outlined text-4xl text-outline mb-2 select-none">
                     bar_chart
                   </span>
                   <p className="font-body-md text-body-md text-on-surface-variant font-medium">
-                    Belum Ada Data Media
+                    Belum ada skor untuk media
                   </p>
                   <p className="font-body-sm text-body-sm text-outline mt-1 max-w-xs mx-auto">
-                    Rata-rata peningkatan pengetahuan akan muncul setelah pengunjung berinteraksi dengan media edukasi.
+                    Rata-rata dihitung dari sesi dengan skor EIS yang menggunakan media tersebut.
                   </p>
                 </div>
               ) : (
@@ -582,8 +506,9 @@ export default function ExhibitAnalyticsPage() {
                                       {payloadData.name}
                                     </p>
                                     <p className="font-bold mt-1 text-primary">
-                                      Knowledge Gain: +{payload[0].value}%
+                                      Peningkatan skor: {payload[0].value} poin
                                     </p>
+                                    <p>{payloadData.sampleSize} sesi dengan skor</p>
                                   </div>
                                 );
                               }
@@ -591,7 +516,7 @@ export default function ExhibitAnalyticsPage() {
                             }}
                           />
                           <Bar dataKey="score" radius={[0, 6, 6, 0]} barSize={20}>
-                            {currentData.mediaEffectiveness.map((entry: any, index: number) => (
+                            {currentData.mediaEffectiveness.map((entry, index: number) => (
                               <Cell key={`cell-${index}`} fill={entry.fill} />
                             ))}
                           </Bar>
@@ -604,7 +529,7 @@ export default function ExhibitAnalyticsPage() {
 
                   {/* Legend Badges */}
                   <div className="flex flex-wrap gap-2 mt-6">
-                    {currentData.mediaEffectiveness.map((medium: any) => {
+                    {currentData.mediaEffectiveness.map((medium) => {
                       let bgClass = "bg-orange-50 text-orange-700 border-orange-200/30";
                       let dotBg = "bg-orange-500";
                       if (medium.name === "Video") {
@@ -624,7 +549,7 @@ export default function ExhibitAnalyticsPage() {
                           className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-label-sm text-label-sm border font-semibold ${bgClass}`}
                         >
                           <span className={`w-2 h-2 rounded-full ${dotBg}`} />
-                          {medium.name} ({medium.score}%)
+                          {medium.name} · {medium.score == null ? "Belum ada skor" : `${medium.score} poin, ${medium.sampleSize} sesi`}
                         </span>
                       );
                     })}
@@ -655,11 +580,12 @@ export default function ExhibitAnalyticsPage() {
                   <p
                     className="font-body-sm text-body-sm mt-1 text-outline/80"
                   >
-                    Kandang berkinerja terbaik berdasarkan durasi kunjungan dan peningkatan pemahaman.
+                    Peringkat berdasarkan rata-rata durasi interaksi. Persentase volume dibandingkan dengan baris tertinggi.
                   </p>
                 </div>
                 <button
                   onClick={handleExportCSV}
+                  disabled={!applied || !!loadError || isLoading}
                   className="flex items-center gap-1.5 text-primary font-label-md text-label-md hover:bg-primary/5 active:scale-95 px-4 py-2 rounded-xl border border-outline-variant/30 transition-all cursor-pointer font-semibold shadow-sm shrink-0 self-end sm:self-auto"
                   style={{ color: "var(--color-primary)" }}
                 >
@@ -671,7 +597,7 @@ export default function ExhibitAnalyticsPage() {
               </div>
 
               {/* Table */}
-              <div className="overflow-x-auto">
+              <div className="max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel analitik kandang">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr
@@ -683,8 +609,8 @@ export default function ExhibitAnalyticsPage() {
                     >
                       <th className="py-3 px-2 w-12 text-center" style={{ borderBottom: "1px solid rgba(189,201,193,0.15)" }}>Rank</th>
                       <th className="py-3 px-4" style={{ borderBottom: "1px solid rgba(189,201,193,0.15)" }}>Kandang</th>
-                      <th className="py-3 px-4 w-1/4" style={{ borderBottom: "1px solid rgba(189,201,193,0.15)" }}>Total Kunjungan</th>
-                      <th className="py-3 px-4" style={{ borderBottom: "1px solid rgba(189,201,193,0.15)" }}>Rata-rata Durasi</th>
+                      <th className="py-3 px-4 w-1/4" style={{ borderBottom: "1px solid rgba(189,201,193,0.15)" }}>Total Interaksi</th>
+                      <th className="py-3 px-4" style={{ borderBottom: "1px solid rgba(189,201,193,0.15)" }}>Durasi per Interaksi</th>
                       <th className="py-3 px-4" style={{ borderBottom: "1px solid rgba(189,201,193,0.15)" }}>Knowledge Gain</th>
                       <th className="py-3 px-4 text-center" style={{ borderBottom: "1px solid rgba(189,201,193,0.15)" }}>Aksi</th>
                     </tr>
@@ -707,19 +633,8 @@ export default function ExhibitAnalyticsPage() {
                         </td>
                       </tr>
                     ) : (
-                      currentData.exhibits.map((ex: any) => {
+                      currentData.exhibits.map((ex) => {
                         const isExpanded = !!expandedRows[ex.id];
-                        let gainBadgeClass = "bg-primary/10 text-primary border-primary/20";
-                        let gainIcon = "trending_up";
-
-                        if (ex.gainType === "stable") {
-                          gainBadgeClass = "bg-amber-50 text-amber-700 border-amber-200/30";
-                          gainIcon = "trending_flat";
-                        } else if (ex.gainType === "down") {
-                          gainBadgeClass = "bg-red-50 text-red-700 border-red-200/30";
-                          gainIcon = "trending_down";
-                        }
-
                         return (
                           <Fragment key={ex.id}>
                             {/* Main Row */}
@@ -771,9 +686,9 @@ export default function ExhibitAnalyticsPage() {
                               <td className="py-4 px-4">
                                 <div className="flex flex-col gap-1 w-full">
                                   <div className="flex justify-between text-[11px] font-bold">
-                                    <span>{ex.totalVisits.toLocaleString("id-ID")}</span>
+                                    <span>{ex.totalVisits?.toLocaleString("id-ID") ?? "—"}</span>
                                     <span style={{ color: "var(--color-on-surface-variant)" }}>
-                                      {ex.visitProgress}%
+                                      {ex.totalVisits == null ? "—" : `${ex.visitProgress}%`}
                                     </span>
                                   </div>
                                   <div
@@ -798,11 +713,8 @@ export default function ExhibitAnalyticsPage() {
                               </td>
                               <td className="py-4 px-4">
                                 <span
-                                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-label-sm text-label-sm border font-semibold ${gainBadgeClass}`}
+                                  className="inline-flex items-center px-3 py-1 font-label-sm text-label-sm font-semibold"
                                 >
-                                  <span className="material-symbols-outlined select-none text-[14px]">
-                                    {gainIcon}
-                                  </span>
                                   {ex.knowledgeGain}
                                 </span>
                               </td>
@@ -850,12 +762,12 @@ export default function ExhibitAnalyticsPage() {
                                         <div>
                                           <div className="flex justify-between text-xs mb-1 font-semibold">
                                             <span>Anak-anak</span>
-                                            <span className="font-bold text-primary">{ex.ageBreakdown.anak}%</span>
+                                            <span className="font-bold text-primary">{ex.ageBreakdown.anak == null ? "—" : `${ex.ageBreakdown.anak}%`}</span>
                                           </div>
                                           <div className="w-full bg-surface-container-high h-2 rounded-full overflow-hidden">
                                             <div
                                               className="bg-primary h-full rounded-full"
-                                              style={{ width: `${ex.ageBreakdown.anak}%` }}
+                                              style={{ width: `${ex.ageBreakdown.anak ?? 0}%` }}
                                             />
                                           </div>
                                         </div>
@@ -863,12 +775,12 @@ export default function ExhibitAnalyticsPage() {
                                         <div>
                                           <div className="flex justify-between text-xs mb-1 font-semibold">
                                             <span>Remaja</span>
-                                            <span className="font-bold text-primary">{ex.ageBreakdown.remaja}%</span>
+                                            <span className="font-bold text-primary">{ex.ageBreakdown.remaja == null ? "—" : `${ex.ageBreakdown.remaja}%`}</span>
                                           </div>
                                           <div className="w-full bg-surface-container-high h-2 rounded-full overflow-hidden">
                                             <div
                                               className="bg-primary h-full rounded-full"
-                                              style={{ width: `${ex.ageBreakdown.remaja}%` }}
+                                              style={{ width: `${ex.ageBreakdown.remaja ?? 0}%` }}
                                             />
                                           </div>
                                         </div>
@@ -876,12 +788,12 @@ export default function ExhibitAnalyticsPage() {
                                         <div>
                                           <div className="flex justify-between text-xs mb-1 font-semibold">
                                             <span>Dewasa</span>
-                                            <span className="font-bold text-primary">{ex.ageBreakdown.dewasa}%</span>
+                                            <span className="font-bold text-primary">{ex.ageBreakdown.dewasa == null ? "—" : `${ex.ageBreakdown.dewasa}%`}</span>
                                           </div>
                                           <div className="w-full bg-surface-container-high h-2 rounded-full overflow-hidden">
                                             <div
                                               className="bg-primary h-full rounded-full"
-                                              style={{ width: `${ex.ageBreakdown.dewasa}%` }}
+                                              style={{ width: `${ex.ageBreakdown.dewasa ?? 0}%` }}
                                             />
                                           </div>
                                         </div>
@@ -907,7 +819,7 @@ export default function ExhibitAnalyticsPage() {
                                             Audio Guide
                                           </p>
                                           <p className="text-lg font-bold text-orange-600 mt-0.5">
-                                            {ex.mediaBreakdown.audio}%
+                                            {ex.mediaBreakdown.audio == null ? "—" : `${ex.mediaBreakdown.audio}%`}
                                           </p>
                                         </div>
                                         <div
@@ -921,7 +833,7 @@ export default function ExhibitAnalyticsPage() {
                                             Video Interaktif
                                           </p>
                                           <p className="text-lg font-bold text-blue-600 mt-0.5">
-                                            {ex.mediaBreakdown.video}%
+                                            {ex.mediaBreakdown.video == null ? "—" : `${ex.mediaBreakdown.video}%`}
                                           </p>
                                         </div>
                                         <div
@@ -935,7 +847,7 @@ export default function ExhibitAnalyticsPage() {
                                             Infografis Visual
                                           </p>
                                           <p className="text-lg font-bold text-purple-600 mt-0.5">
-                                            {ex.mediaBreakdown.infographic}%
+                                            {ex.mediaBreakdown.infographic == null ? "—" : `${ex.mediaBreakdown.infographic}%`}
                                           </p>
                                         </div>
                                         <div
@@ -949,7 +861,7 @@ export default function ExhibitAnalyticsPage() {
                                             Interactive Lab
                                           </p>
                                           <p className="text-lg font-bold text-green-600 mt-0.5">
-                                            {ex.mediaBreakdown.interactive}%
+                                            {ex.mediaBreakdown.interactive == null ? "—" : `${ex.mediaBreakdown.interactive}%`}
                                           </p>
                                         </div>
                                       </div>

@@ -23,16 +23,19 @@ export function VideoPlayerModal({ isOpen, onClose, exhibitName, videoUrl }: Vid
 
   // Sync state when opening/closing
   useEffect(() => {
-    if (!isOpen) {
-      setIsPlaying(false);
-      setHasPlayed(false);
-      setShowControls(true);
-      setCurrentTime(0);
-      if (videoRef.current) {
-        videoRef.current.pause();
-        videoRef.current.currentTime = 0;
+    const timer = window.setTimeout(() => {
+      if (!isOpen) {
+        setIsPlaying(false);
+        setHasPlayed(false);
+        setShowControls(true);
+        setCurrentTime(0);
+        if (videoRef.current) {
+          videoRef.current.pause();
+          videoRef.current.currentTime = 0;
+        }
       }
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [isOpen]);
 
   const handlePlayToggle = () => {
@@ -40,7 +43,7 @@ export function VideoPlayerModal({ isOpen, onClose, exhibitName, videoUrl }: Vid
     if (isPlaying) {
       videoRef.current.pause();
     } else {
-      videoRef.current.play().catch((err: any) => {
+      videoRef.current.play().catch((err) => {
         console.error("Gagal memutar video:", err);
       });
     }
@@ -99,21 +102,9 @@ export function VideoPlayerModal({ isOpen, onClose, exhibitName, videoUrl }: Vid
     }
   };
 
-  useEffect(() => {
-    if (isPlaying) {
-      triggerShowControls();
-    } else {
-      setShowControls(true);
-      if (controlsTimeoutRef.current) {
-        clearTimeout(controlsTimeoutRef.current);
-      }
-    }
-    return () => {
-      if (controlsTimeoutRef.current) {
-        clearTimeout(controlsTimeoutRef.current);
-      }
-    };
-  }, [isPlaying]);
+  useEffect(() => () => {
+    if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+  }, []);
 
   const handleMouseMove = () => {
     triggerShowControls();
@@ -163,10 +154,17 @@ export function VideoPlayerModal({ isOpen, onClose, exhibitName, videoUrl }: Vid
             playsInline
             onClick={handleContainerClick}
             onPlay={() => {
+              if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+              setShowControls(true);
+              controlsTimeoutRef.current = setTimeout(() => setShowControls(false), 3000);
               setIsPlaying(true);
               setHasPlayed(true);
             }}
-            onPause={() => setIsPlaying(false)}
+            onPause={() => {
+              if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+              setShowControls(true);
+              setIsPlaying(false);
+            }}
             onTimeUpdate={handleTimeUpdate}
             onLoadedMetadata={handleLoadedMetadata}
             onEnded={handleEnded}

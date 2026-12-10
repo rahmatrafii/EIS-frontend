@@ -322,7 +322,7 @@ export default function ExhibitTable({
         }}
         id="exhibit-table-card"
       >
-        <div className="overflow-x-auto">
+        <div className="max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel kandang">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr
@@ -499,7 +499,7 @@ export default function ExhibitTable({
 
                       {/* Actions */}
                       <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                        <div className="flex items-center justify-end gap-1 md:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200">
                           {/* Edit Button */}
                           <button
                             className="rounded-xl p-2 text-outline hover:text-primary hover:bg-primary/10 transition-all active:scale-95 cursor-pointer"
@@ -516,8 +516,9 @@ export default function ExhibitTable({
 
                           {/* Delete Button (Hapus) */}
                           <button
-                            className="rounded-xl p-2 text-outline hover:text-error hover:bg-error/10 transition-all active:scale-95 cursor-pointer"
-                            title="Hapus"
+                            className="rounded-xl p-2 text-outline hover:text-error hover:bg-error/10 transition-all active:scale-95 cursor-pointer disabled:hidden"
+                            title="Hapus permanen"
+                            disabled={exhibit.is_active}
                             onClick={() => onDelete(exhibit.id, exhibit.name)}
                           >
                             <span
@@ -582,7 +583,7 @@ export default function ExhibitTable({
             <span className="font-semibold text-on-surface">{endItem}</span> dari{" "}
             <span className="font-semibold text-on-surface">{totalCount}</span> kandang
           </span>
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {/* Previous */}
             <button
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-outline-variant/60 text-outline hover:text-on-surface hover:bg-surface-container-low transition-all disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-outline cursor-pointer disabled:cursor-not-allowed"

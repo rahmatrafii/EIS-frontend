@@ -13,7 +13,7 @@ const workSans = Work_Sans({
 });
 
 export default function AdminMainLayout({ children }: { children: ReactNode }) {
-  const { adminUser, isLoading } = useAdminAuth();
+  const { adminUser, isLoading, error, checkAuth } = useAdminAuth();
 
   const adminThemeStyles = {
     fontFamily: "var(--font-work-sans), sans-serif",
@@ -63,6 +63,20 @@ export default function AdminMainLayout({ children }: { children: ReactNode }) {
     );
   }
 
+  if (error) {
+    return (
+      <main className={`${workSans.variable} grid min-h-dvh place-items-center p-4`} style={adminThemeStyles}>
+        <div role="alert" className="w-full max-w-md space-y-3 rounded-2xl border border-outline-variant bg-white p-6">
+          <h1 className="text-lg font-semibold">Sesi admin belum bisa diperiksa</h1>
+          <p>{error}</p>
+          <button type="button" className="rounded-xl bg-primary px-4 py-2 font-semibold text-on-primary" onClick={() => void checkAuth()}>
+            Coba lagi
+          </button>
+        </div>
+      </main>
+    );
+  }
+
   if (!adminUser) {
     return null;
   }
@@ -72,11 +86,8 @@ export default function AdminMainLayout({ children }: { children: ReactNode }) {
       className={`${workSans.variable} min-h-screen bg-background`}
       style={adminThemeStyles}
     >
-      <link
-        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-        rel="stylesheet"
-      />
-      <AdminShell>{children}</AdminShell>
+
+      <AdminShell adminUser={adminUser}>{children}</AdminShell>
     </div>
   );
 }

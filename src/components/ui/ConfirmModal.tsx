@@ -1,7 +1,8 @@
 // src/components/ui/ConfirmModal.tsx
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useId, type ReactNode } from "react";
+import { ModalDialog } from "./ModalDialog";
 import { Spinner } from "./Spinner";
 
 interface ConfirmModalProps {
@@ -9,7 +10,7 @@ interface ConfirmModalProps {
   onClose: () => void;
   onConfirm: () => void;
   title: string;
-  description: string;
+  description: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: "danger" | "primary";
@@ -27,44 +28,19 @@ export default function ConfirmModal({
   variant = "danger",
   isLoading = false,
 }: ConfirmModalProps) {
-  const overlayRef = useRef<HTMLDivElement>(null);
-
-  // Close on Escape key
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" && isOpen && !isLoading) {
-        onClose();
-      }
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isLoading, onClose]);
-
-  // Prevent body scroll when modal is open
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [isOpen]);
-
-  if (!isOpen) return null;
+  const titleId = useId();
+  const descriptionId = useId();
 
   const isDanger = variant === "danger";
 
   return (
-    <div
-      ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ backgroundColor: "rgba(25,28,29,0.4)", backdropFilter: "blur(4px)" }}
-      onClick={(e) => {
-        if (e.target === overlayRef.current && !isLoading) onClose();
-      }}
-      id="confirm-modal-overlay"
+    <ModalDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      labelledBy={titleId}
+      describedBy={descriptionId}
+      isBusy={isLoading}
+      className="max-w-md"
     >
       <div
         className="w-full max-w-md overflow-hidden rounded-2xl"
@@ -94,6 +70,7 @@ export default function ConfirmModal({
 
           {/* Title */}
           <h3
+            id={titleId}
             className="font-headline-sm text-headline-sm mb-2"
             style={{ color: "var(--color-on-surface)" }}
           >
@@ -102,10 +79,12 @@ export default function ConfirmModal({
 
           {/* Description */}
           <p
+            id={descriptionId}
             className="font-body-md text-body-md"
             style={{ color: "var(--color-on-surface-variant)" }}
-            dangerouslySetInnerHTML={{ __html: description }}
-          />
+          >
+            {description}
+          </p>
         </div>
 
         {/* Footer */}
@@ -117,15 +96,17 @@ export default function ConfirmModal({
           }}
         >
           <button
+            type="button"
+            autoFocus
             onClick={onClose}
             disabled={isLoading}
             className="rounded-lg px-4 py-2 font-label-md text-label-md transition-colors"
             style={{ color: "var(--color-on-surface-variant)" }}
-            id="confirm-modal-cancel"
           >
             {cancelLabel}
           </button>
           <button
+            type="button"
             onClick={onConfirm}
             disabled={isLoading}
             className="rounded-lg px-4 py-2 font-label-md text-label-md shadow-sm transition-colors disabled:opacity-60"
@@ -137,7 +118,6 @@ export default function ConfirmModal({
                 ? "var(--color-on-error)"
                 : "var(--color-on-primary)",
             }}
-            id="confirm-modal-confirm"
           >
             {isLoading ? (
               <span className="flex items-center gap-2">
@@ -150,6 +130,6 @@ export default function ConfirmModal({
           </button>
         </div>
       </div>
-    </div>
+    </ModalDialog>
   );
 }

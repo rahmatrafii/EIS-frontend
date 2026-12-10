@@ -1,12 +1,10 @@
-// src/components/visitor/LabModal.tsx
-"use client";
+﻿"use client";
 
 import { useRouter, useParams } from "next/navigation";
-import { useEffect, useState } from "react";
 import { X, ChevronRight, Gamepad2, Layers, HelpCircle } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
-import { getVisitorLabGames } from "@/services/track.service";
-import type { AdminLabGame } from "@/types/admin.types";
+import { useVisitorLabGames } from "@/hooks/useVisitorLabGames";
+import { Button } from "@/components/ui/Button";
 import { MediaBottomSheet } from "./MediaBottomSheet";
 
 interface LabModalProps {
@@ -15,27 +13,78 @@ interface LabModalProps {
   exhibitName: string;
 }
 
+const gamePresentation = {
+  DRAG_DROP: {
+    label: "Drag & Drop",
+    icon: Gamepad2,
+    color: "bg-secondary-container text-on-secondary-container border-secondary/20",
+  },
+  MATCHING: {
+    label: "Pasangkan",
+    icon: Layers,
+    color: "bg-surface-variant text-on-surface-variant border-outline-variant/10",
+  },
+  PICTURE_CHOICE: {
+    label: "Pilihan Bergambar",
+    icon: HelpCircle,
+    color: "bg-primary-container text-on-primary-container border-primary/20",
+  },
+};
+
+function LabGameList({ exhibitId, onSelect }: { exhibitId: number; onSelect: (gameId: number) => void }) {
+  const { result, retry } = useVisitorLabGames(exhibitId);
+  if (!result) {
+    return (
+      <div role="status" className="py-12 flex flex-col items-center justify-center gap-3">
+        <div aria-hidden="true" className="size-8 border-3 border-primary border-t-transparent rounded-full motion-safe:animate-spin" />
+        <p className="text-sm font-medium text-on-surface-variant">Memuat daftar game...</p>
+      </div>
+    );
+  }
+
+  if (!result.success) {
+    return (
+      <div className="grid justify-items-center gap-3 py-8 text-center">
+        <p role="alert" className="text-on-surface-variant">Daftar game belum bisa dimuat.</p>
+        <Button type="button" size="lg" onClick={retry} className="rounded-full">Coba Lagi</Button>
+      </div>
+    );
+  }
+
+  if (result.data.length === 0) {
+    return <p className="py-8 text-center text-on-surface-variant">Belum ada game interaktif untuk kandang ini.</p>;
+  }
+
+  return (
+    <div className="space-y-4 pt-6">
+      <p className="text-on-surface-variant">Pilih permainan untuk memulai.</p>
+      {result.data.map(game => {
+        const { label, icon: Icon, color } = gamePresentation[game.gameType];
+        return (
+          <button
+            key={game.id}
+            type="button"
+            onClick={() => onSelect(game.id)}
+            className="group flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-outline-variant/15 bg-white/70 p-3 text-left transition-colors hover:border-primary/25 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:p-4"
+          >
+            <div className={`flex size-11 shrink-0 items-center justify-center rounded-xl border shadow-inner sm:size-14 ${color}`}>
+              <Icon aria-hidden="true" className="size-6" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <span className="block font-plus-jakarta-sans text-sm font-bold text-on-surface [overflow-wrap:anywhere]">{game.title}</span>
+              <span className="mt-0.5 block font-inter text-[11px] font-semibold text-on-surface-variant">{label}</span>
+            </div>
+            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-outline transition-colors group-hover:text-primary" />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function LabModal({ isOpen, onClose, exhibitName }: LabModalProps) {
   const router = useRouter();
-  const params = useParams();
-
-  const exhibitId = (params?.exhibit_id as string) ?? "";
-  const [games, setGames] = useState<AdminLabGame[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (isOpen && exhibitId) {
-      setLoading(true);
-      getVisitorLabGames(Number(exhibitId))
-        .then((res) => {
-          if (res.success) {
-            setGames(res.data);
-          }
-        })
-        .catch((err) => console.error("Gagal mengambil game lab visitor:", err))
-        .finally(() => setLoading(false));
-    }
-  }, [isOpen, exhibitId]);
+  const { exhibit_id: exhibitId } = useParams<{ exhibit_id: string }>();
 
   const customHeader = (
     <header className="px-edge-margin pb-3 shrink-0 flex items-start justify-between gap-3 border-b border-outline-variant/10 select-none">
@@ -44,80 +93,25 @@ export function LabModal({ isOpen, onClose, exhibitName }: LabModalProps) {
         <p className="font-inter text-xs text-on-surface-variant font-medium mt-0.5 [overflow-wrap:anywhere]">{exhibitName}</p>
       </div>
       <button
+        type="button"
         onClick={onClose}
         aria-label="Tutup"
-        className="size-11 shrink-0 rounded-full bg-surface-container flex items-center justify-center text-on-surface hover:bg-surface-variant transition-colors cursor-pointer active:scale-95"
+        className="size-11 shrink-0 rounded-full bg-surface-container flex items-center justify-center text-on-surface hover:bg-surface-variant transition-colors cursor-pointer"
       >
-        <X className="w-5 h-5" />
+        <X aria-hidden="true" className="size-5" />
       </button>
     </header>
   );
 
   return (
-    <MediaBottomSheet isOpen={isOpen} onClose={onClose} customHeader={customHeader}>
-      <div className="space-y-stack-md pt-6">
-        <p className="font-body-main text-body-main text-on-surface-variant mb-4 select-none">
-          Pilih jenis game untuk memulai.
-        </p>
-
-        {loading ? (
-          <div className="py-12 flex flex-col items-center justify-center gap-3">
-            <div className="w-8 h-8 border-3 border-primary border-t-transparent rounded-full animate-spin"></div>
-            <span className="text-body-main text-on-surface-variant text-sm font-medium">Memuat daftar game...</span>
-          </div>
-        ) : games.length === 0 ? (
-          <div className="py-8 text-center text-on-surface-variant text-body-main italic select-none">
-            Belum ada game interaktif untuk kandang ini.
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {games.map((game) => {
-              const icon =
-                game.gameType === "DRAG_DROP" ? (
-                  <Gamepad2 className="w-6 h-6" />
-                ) : game.gameType === "MATCHING" ? (
-                  <Layers className="w-6 h-6" />
-                ) : (
-                  <HelpCircle className="w-6 h-6" />
-                );
-
-              const gameTypeLabel =
-                game.gameType === "DRAG_DROP"
-                  ? "Drag & Drop"
-                  : game.gameType === "MATCHING"
-                  ? "Pasangkan"
-                  : "Pilihan Bergambar";
-
-              const containerColor =
-                game.gameType === "DRAG_DROP"
-                  ? "bg-secondary-container text-on-secondary-container border border-secondary/20"
-                  : game.gameType === "MATCHING"
-                  ? "bg-surface-variant text-on-surface-variant border border-outline-variant/10"
-                  : "bg-primary-container text-on-primary-container border border-primary/20";
-
-              return (
-                <button
-                  key={game.id}
-                  onClick={() => {
-                    onClose();
-                    router.push(`${ROUTES.exhibit.lab(exhibitId)}?gameId=${game.id}`);
-                  }}
-                  className="w-full bg-white/70 hover:bg-white rounded-2xl p-3 sm:p-4 flex items-center gap-3 text-left border border-outline-variant/15 hover:border-primary/25 hover:shadow-md transition-all active:scale-[0.98] group cursor-pointer"
-                >
-                  <div className={`size-11 sm:size-14 rounded-xl ${containerColor} flex items-center justify-center shrink-0 shadow-inner`}>
-                    {icon}
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="font-plus-jakarta-sans text-sm font-bold text-on-surface [overflow-wrap:anywhere]">{game.title}</h3>
-                    <p className="font-inter text-[11px] text-on-surface-variant mt-0.5 font-semibold">{gameTypeLabel}</p>
-                  </div>
-                  <ChevronRight className="w-5 h-5 text-outline group-hover:text-primary transition-colors" />
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
+    <MediaBottomSheet isOpen={isOpen} onClose={onClose} title={`Interactive Lab ${exhibitName}`} customHeader={customHeader}>
+      <LabGameList
+        exhibitId={Number(exhibitId)}
+        onSelect={gameId => {
+          onClose();
+          router.push(`${ROUTES.exhibit.lab(exhibitId)}?gameId=${gameId}`);
+        }}
+      />
     </MediaBottomSheet>
   );
 }

@@ -1,7 +1,7 @@
 // src/app/(visitor)/scan/ScanContent.tsx
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
 import { useRouter as useNextRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ArrowLeft, ArrowRight, Keyboard, CheckCircle2, CameraOff } from "lucide-react";
@@ -12,7 +12,19 @@ import { useToast } from "@/stores/ToastContext";
 import { QrScanner } from "@/components/visitor/QrScanner";
 import { PageTransition } from "@/components/layout/PageTransition";
 import { ROUTES } from "@/constants/routes";
-import { fadeInUp, fadeIn, scaleIn } from "@/lib/animations";
+import { fadeIn, scaleIn } from "@/lib/animations";
+import { CHECK_IN_TIME_KEY } from "@/lib/exhibit-time";
+import type { CheckinResult } from "@/types/tracking.types";
+
+function saveCheckIn({ interaction, exhibit, learningContents, media }: CheckinResult) {
+  sessionStorage.setItem("eis_current_exhibit", JSON.stringify(exhibit));
+  sessionStorage.setItem("eis_current_interaction_id", String(interaction.id));
+  sessionStorage.setItem("eis_current_learning_contents", JSON.stringify(learningContents ?? []));
+  sessionStorage.setItem("eis_current_media", JSON.stringify(media ?? []));
+  sessionStorage.setItem(CHECK_IN_TIME_KEY, JSON.stringify({
+    exhibitId: exhibit.id, interactionId: interaction.id, startTime: interaction.startTime,
+  }));
+}
 
 export function ScanContent() {
   const router = useNextRouter();
@@ -24,68 +36,36 @@ export function ScanContent() {
   const [manualError, setManualError] = useState<string | null>(null);
   const [successExhibitName, setSuccessExhibitName] = useState("");
 
-  const handleScanSuccess = useCallback(
-    async (code: string) => {
-      // 1. Triggers API checkin
+  const { videoRef, isScanning } = useQrScanner({
+    enabled: phase === "scanning",
+    onScan: async (code) => {
       const result = await checkin(code);
-      if (result) {
-        // Save exhibit to sessionStorage
-        sessionStorage.setItem("eis_current_exhibit", JSON.stringify(result.exhibit));
-        sessionStorage.setItem("eis_current_interaction_id", String(result.interaction.id));
-        if (result.learningContents) {
-          sessionStorage.setItem("eis_current_learning_contents", JSON.stringify(result.learningContents));
-        }
-        if (result.media) {
-          sessionStorage.setItem("eis_current_media", JSON.stringify(result.media));
-        }
-        setSuccessExhibitName(result.exhibit.name);
-        setPhase("success");
-
-        // 2. Immersive success feedback, redirect after 2s
-        setTimeout(() => {
-          router.push(ROUTES.exhibit.detail(result.exhibit.id.toString()));
-        }, 2000);
-      } else {
-        // Exhibit not found or server error -> toast error and continue scanning
+      if (!result) {
         toast.error("QR Code tidak dikenali atau kandang tidak ditemukan.");
-        // Restart scanner
-        startScanning();
+        return false;
       }
-    },
-    [checkin, router, toast]
-  );
 
-  const {
-    videoRef,
-    isScanning,
-    permissionStatus,
-    error: scannerError,
-    startScanning,
-    stopScanning,
-  } = useQrScanner({
-    onScanSuccess: handleScanSuccess,
+      saveCheckIn(result);
+      setSuccessExhibitName(result.exhibit.name);
+      setPhase("success");
+
+      setTimeout(() => {
+        router.push(ROUTES.exhibit.detail(result.exhibit.id.toString()));
+      }, 2000);
+      return true;
+    },
     onScanError: () => {
       setPhase("error");
     },
   });
 
-  // Handle auto transitioning to error phase if camera permission is denied
-  useEffect(() => {
-    if (permissionStatus === "denied") {
-      setPhase("error");
-    }
-  }, [permissionStatus]);
-
-  // Restarts scanner when switching back to scanning phase
   const handleSwitchToScanning = () => {
     setPhase("scanning");
     setCheckinError(null);
     setManualError(null);
-    startScanning();
   };
 
   const handleSwitchToManual = () => {
-    stopScanning();
     setPhase("manual");
     setManualError(null);
     setCheckinError(null);
@@ -115,14 +95,7 @@ export function ScanContent() {
 
     const result = await checkin(cleanCode);
     if (result) {
-      sessionStorage.setItem("eis_current_exhibit", JSON.stringify(result.exhibit));
-      sessionStorage.setItem("eis_current_interaction_id", String(result.interaction.id));
-      if (result.learningContents) {
-        sessionStorage.setItem("eis_current_learning_contents", JSON.stringify(result.learningContents));
-      }
-      if (result.media) {
-        sessionStorage.setItem("eis_current_media", JSON.stringify(result.media));
-      }
+      saveCheckIn(result);
       setSuccessExhibitName(result.exhibit.name);
       setPhase("success");
 

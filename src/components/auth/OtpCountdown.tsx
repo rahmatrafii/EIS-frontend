@@ -4,16 +4,11 @@
 import { useEffect, useState } from "react";
 
 interface OtpCountdownProps {
-  duration?: number; // duration in seconds
   onComplete: () => void;
 }
 
-export function OtpCountdown({ duration = 60, onComplete }: OtpCountdownProps) {
-  const [timeLeft, setTimeLeft] = useState(duration);
-
-  useEffect(() => {
-    setTimeLeft(duration);
-  }, [duration]);
+export function OtpCountdown({ onComplete }: OtpCountdownProps) {
+  const [timeLeft, setTimeLeft] = useState(60);
 
   useEffect(() => {
     if (timeLeft <= 0) {
@@ -36,7 +31,7 @@ export function OtpCountdown({ duration = 60, onComplete }: OtpCountdownProps) {
 
   return (
     <p className="font-inter text-[14px] text-on-surface-variant/60">
-      Kode berakhir dalam <span className="font-bold text-on-surface">{formattedTime}</span>
+      Bisa kirim ulang dalam <span className="font-bold text-on-surface">{formattedTime}</span>
     </p>
   );
 }

@@ -66,7 +66,7 @@ export function SessionTimer({ checkInAt, checkInLabel = "09:00 WIB", isComplete
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [checkInAt]);
+  }, [checkInAt, isCompleted]);
 
   return (
     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 fade-in-up sm:justify-end" style={{ animationDelay: "0.3s" }}>

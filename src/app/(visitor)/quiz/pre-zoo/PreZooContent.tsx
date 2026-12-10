@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, X, Loader2, ArrowRight, RefreshCw, Trophy, Sparkles, Compass } from "lucide-react";
@@ -51,32 +51,36 @@ export function PreZooContent() {
   const [activeSessionId, setActiveSessionId] = useState<number | null>(null);
   const [phase, setPhase] = useState<"quiz" | "result">("quiz");
   const [isVerifying, setIsVerifying] = useState(true);
+  const [verificationError, setVerificationError] = useState<string | null>(null);
 
-  // Inisialisasi sesi kunjungan di awal load halaman
-  useEffect(() => {
-    async function start() {
-      try {
-        const sId = await initializeSession({ createIfMissing: true });
-        if (sId) {
-          setActiveSessionId(sId);
-          // Cek apakah user sudah pernah menyelesaikan kuis pre-test di sesi aktif ini
-          const checkResult = await getQuizResult(sId);
-          if (checkResult.success && checkResult.data.hasPreZoo) {
-            router.replace(ROUTES.home);
-          } else {
-            await loadQuiz(sId);
-          }
-        }
-      } catch (err) {
-        console.error("Initial load error:", err);
-      } finally {
-        setIsVerifying(false);
+  const prepareQuiz = useCallback(async () => {
+    try {
+      const sessionId = await initializeSession({ createIfMissing: true });
+      if (!sessionId) return;
+
+      const result = await getQuizResult(sessionId);
+      if (!result.success) {
+        setVerificationError(result.error.message || "Gagal memeriksa status kuis awal.");
+      } else if (result.data.hasPreZoo) {
+        router.replace(ROUTES.home);
+      } else {
+        setActiveSessionId(sessionId);
+        await loadQuiz(sessionId);
       }
+    } catch (err) {
+      console.error("Initial load error:", err);
+      setVerificationError("Gagal menyiapkan kuis awal.");
+    } finally {
+      setIsVerifying(false);
     }
-    start();
   }, [initializeSession, loadQuiz, router]);
 
-  const activeError = sessionError || quizError;
+  useEffect(() => {
+    const timer = setTimeout(prepareQuiz, 0);
+    return () => clearTimeout(timer);
+  }, [prepareQuiz]);
+
+  const activeError = sessionError || verificationError || quizError;
   const isLoading = isSessionLoading || isQuizLoading;
 
 
@@ -123,7 +127,7 @@ export function PreZooContent() {
 
   // Batal kuis / Tutup halaman kuis awal
   function handleClose() {
-    router.push(ROUTES.welcome);
+    router.push(ROUTES.home);
   }
 
   // Arahkan pengunjung ke dashboard /home
@@ -146,17 +150,15 @@ export function PreZooContent() {
         <h3 className="font-plus-jakarta-sans text-[18px] font-bold text-on-surface mb-2">
           Terjadi Kesalahan
         </h3>
-        <p className="font-inter text-sm text-on-surface-variant mb-6 max-w-[280px]">
+        <p role="alert" className="font-inter text-sm text-on-surface-variant mb-6 max-w-[280px]">
           {activeError}
         </p>
         <Button
-          onClick={async () => {
+          onClick={() => {
             reset();
-            const sId = await initializeSession({ createIfMissing: true });
-            if (sId) {
-              setActiveSessionId(sId);
-              loadQuiz(sId);
-            }
+            setVerificationError(null);
+            setIsVerifying(true);
+            void prepareQuiz();
           }}
           className="bg-primary text-on-primary px-6"
         >

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 interface StatsCardProps {
   title: string;
-  value: number;
+  value: number | null;
   icon: string;
   change?: string;
   changeType?: "up" | "down" | "live" | "neutral";
@@ -26,44 +26,26 @@ export default function StatsCard({
 }: StatsCardProps) {
   const [displayValue, setDisplayValue] = useState(0);
   const cardRef = useRef<HTMLDivElement>(null);
-  const hasAnimated = useRef(false);
-
   useEffect(() => {
-    if (hasAnimated.current) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) {
-          hasAnimated.current = true;
-          animateCountUp();
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.5 }
-    );
-
+    if (value == null) return;
+    let frame = 0;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      const started = performance.now();
+      const step = (time: number) => {
+        const progress = Math.min((time - started) / 1200, 1);
+        setDisplayValue(Math.round((1 - Math.pow(1 - progress, 3)) * value));
+        if (progress < 1) frame = requestAnimationFrame(step);
+      };
+      frame = requestAnimationFrame(step);
+    }, { threshold: 0.5 });
     if (cardRef.current) observer.observe(cardRef.current);
-    return () => observer.disconnect();
-  });
-
-  const animateCountUp = () => {
-    const duration = 1200;
-    const startTime = performance.now();
-
-    const step = (currentTime: number) => {
-      const elapsed = currentTime - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      // Ease-out cubic
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplayValue(Math.round(eased * value));
-
-      if (progress < 1) {
-        requestAnimationFrame(step);
-      }
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
     };
-
-    requestAnimationFrame(step);
-  };
+  }, [value]);
 
   const getColorScheme = () => {
     switch (icon) {
@@ -194,8 +176,8 @@ export default function StatsCard({
           className="font-headline-xl text-[32px] font-bold leading-none flex items-baseline gap-1.5"
           style={{ color: "var(--color-on-surface)" }}
         >
-          <span>{displayValue.toLocaleString()}</span>
-          {suffix && (
+          <span>{value == null ? "—" : displayValue.toLocaleString("id-ID")}</span>
+          {value != null && suffix && (
             <span
               className="font-headline-sm text-headline-sm font-semibold"
               style={{ color: "var(--color-outline)" }}

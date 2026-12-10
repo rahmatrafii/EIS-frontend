@@ -3,7 +3,7 @@
 
 import { useState, useCallback } from "react";
 import { startSession as startSessionApi } from "@/services/session.service";
-import { getSessionHistory } from "@/services/session.service";
+import { getCurrentSessions } from "@/services/session.service";
 import { getActiveSessionId, saveActiveSessionId } from "@/lib/token";
 
 export function useSession() {
@@ -24,13 +24,11 @@ export function useSession() {
     setError(null);
 
     try {
-      const historyResult = await getSessionHistory();
+      const historyResult = await getCurrentSessions();
 
       if (historyResult.success) {
         // Cari sesi aktif yang belum selesai (isCompleted: false)
-        const activeSession = historyResult.data.find(
-          (s) => !s.isCompleted
-        );
+        const activeSession = historyResult.data.activeSession;
 
         if (activeSession) {
           // Recovery berhasil — simpan ke sessionStorage dan gunakan
@@ -50,17 +48,15 @@ export function useSession() {
       return null;
     }
 
-    let result = await startSessionApi();
+    const result = await startSessionApi();
 
     // Jika terjadi SESSION_ALREADY_ACTIVE (misal akibat race condition / double-mount di React 18 dev mode),
     // lakukan fallback recovery dari riwayat sesi di database.
     if (!result.success && result.error?.code === "SESSION_ALREADY_ACTIVE") {
       try {
-        const historyResult = await getSessionHistory();
+        const historyResult = await getCurrentSessions();
         if (historyResult.success) {
-          const activeSession = historyResult.data.find(
-            (s) => !s.isCompleted
-          );
+          const activeSession = historyResult.data.activeSession;
           if (activeSession) {
             saveActiveSessionId(activeSession.id.toString());
             setIsLoading(false);

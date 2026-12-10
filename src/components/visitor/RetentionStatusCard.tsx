@@ -3,17 +3,18 @@ import { cn } from "@/lib/cn";
 import Link from "next/link";
 import { ROUTES } from "@/constants/routes";
 
-export type RetentionStatusType = "PENDING" | "SENT" | "COMPLETED" | "EXPIRED" | "LOCKED";
+import type { RetentionScheduleDetail } from "@/types/quiz.types";
 
 interface RetentionStatusCardProps {
   label: string;
   title: string;
-  date: string;
-  status: RetentionStatusType;
-  token?: string | null;
+  schedule?: RetentionScheduleDetail;
 }
 
-export function RetentionStatusCard({ label, title, date, status, token }: RetentionStatusCardProps) {
+export function RetentionStatusCard({ label, title, schedule }: RetentionStatusCardProps) {
+  const status = schedule?.status ?? "UNSCHEDULED";
+  const token = schedule?.token;
+  const date = schedule?.scheduledAt && new Date(schedule.scheduledAt);
   // Map status values to UI presentation
   const config = {
     PENDING: {
@@ -22,9 +23,9 @@ export function RetentionStatusCard({ label, title, date, status, token }: Reten
       badgeClass: "bg-amber-500/10 text-amber-700 border border-amber-500/15",
       cardClass: "border-amber-100/50 bg-gradient-to-b from-white to-amber-50/10",
     },
-    LOCKED: {
-      uiLabel: "Terkunci",
-      iconName: "lock",
+    UNSCHEDULED: {
+      uiLabel: "Belum ada jadwal",
+      iconName: "event_busy",
       badgeClass: "bg-surface-container-high text-on-surface-variant/65 border border-outline-variant/10",
       cardClass: "opacity-60 border-outline-variant/5 bg-white/50",
     },
@@ -62,15 +63,19 @@ export function RetentionStatusCard({ label, title, date, status, token }: Reten
       <div className="flex flex-wrap items-start justify-between gap-1.5">
         <span className="font-plus-jakarta-sans text-[15px] font-black tracking-tight text-on-surface">{label}</span>
         <span className={cn("font-plus-jakarta-sans text-[10px] font-bold px-2 py-1 rounded-full flex items-center gap-1 select-none", config.badgeClass)}>
-          <span className="material-symbols-outlined text-[11px] font-bold">
+          <span aria-hidden="true" className="material-symbols-outlined text-[11px] font-bold">
             {config.iconName}
           </span>
-          {config.uiLabel}
+          <span>{config.uiLabel}</span>
         </span>
       </div>
       <div className="mt-3">
         <p className="text-xs text-on-surface-variant/95 mb-1 font-inter font-medium leading-snug">{title}</p>
-        <p className="text-[11px] font-plus-jakarta-sans font-bold tracking-widest uppercase text-outline/80">{date}</p>
+        {date && !Number.isNaN(date.getTime()) && (
+          <time dateTime={date.toISOString()} className="text-[11px] font-plus-jakarta-sans font-bold tracking-widest uppercase text-outline/80">
+            {date.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })}
+          </time>
+        )}
       </div>
     </>
   );
