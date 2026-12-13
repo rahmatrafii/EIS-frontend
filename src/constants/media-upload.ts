@@ -1,15 +1,10 @@
-// src/constants/cloudinary.ts — Konfigurasi Cloudinary untuk frontend upload
-
-export const CLOUDINARY_CLOUD_NAME =
-  process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ?? "eis-engine";
-
 /**
  * Batas ukuran file per mediaType (dalam bytes).
  * Gambar dibatasi 10MB, selainnya 50MB.
  */
 export const MAX_FILE_SIZE: Record<string, number> = {
   AUDIO: 50 * 1024 * 1024, // 50MB
-  VIDEO: 100 * 1024 * 1024, // 100MB
+  VIDEO: 50 * 1024 * 1024, // 50MB
   IMAGE_INFOGRAPHIC: 10 * 1024 * 1024, // 10MB
   INTERACTIVE_LAB: 50 * 1024 * 1024, // 50MB
 } as const;

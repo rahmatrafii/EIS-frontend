@@ -3,7 +3,7 @@
 
 import { MediaImage } from "@/components/ui/MediaImage";
 import { useState, useEffect, useId } from "react";
-import { uploadToCloudinary } from "@/services/cloudinary.service";
+import { uploadMedia } from "@/services/media-upload.service";
 import type {
   AdminLabGame,
   DragDropConfig,
@@ -53,7 +53,7 @@ function ImageFieldUploader({ value, onChange, label }: ImageFieldUploaderProps)
     setUploading(true);
     setProgress(0);
     try {
-      const url = await uploadToCloudinary(file, "IMAGE_INFOGRAPHIC", (p) => setProgress(p));
+      const url = await uploadMedia(file, "IMAGE_INFOGRAPHIC", (p) => setProgress(p));
       onChange(url);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Gagal mengunggah gambar");

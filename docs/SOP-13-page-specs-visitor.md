@@ -265,7 +265,7 @@ Data diteruskan via `sessionStorage` key `eis_current_exhibit`
 **Komponen**: `InfographicModal.tsx`
 
 **Catatan:**
-- Gambar dari URL Cloudinary (sudah dioptimasi)
+- Gambar berasal dari URL publik Supabase Storage.
 - Gunakan `<img>` biasa (bukan `next/image`) karena URL dinamis dari API
 - Catat interaksi saat gambar pertama kali ditampilkan (on mount)
 

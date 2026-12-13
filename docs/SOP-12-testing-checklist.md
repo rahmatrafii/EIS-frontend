@@ -96,7 +96,7 @@
 - [ ] Hapus exhibit: konfirmasi dulu → sukses → hilang dari list
 
 ### Content & Media
-- [ ] Form tambah konten: upload berhasil via Cloudinary
+- [ ] Form tambah konten berhasil mengunggah file ke Supabase Storage.
 - [ ] Form tambah media: file picker, preview sebelum upload
 - [ ] Validasi tipe file (video/audio/gambar)
 

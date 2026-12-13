@@ -8,21 +8,6 @@ interface TopExhibitListProps {
   exhibits: TopExhibit[];
 }
 
-const getExhibitImage = (name: string): string => {
-  const lower = name.toLowerCase();
-  if (lower.includes("harimau"))
-    return "https://images.unsplash.com/photo-1549366021-9f761d450615?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80";
-  if (lower.includes("gajah"))
-    return "https://images.unsplash.com/photo-1557050543-4d5f4e07ef46?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80";
-  if (lower.includes("orangutan"))
-    return "https://images.unsplash.com/photo-1540324155974-7523202daa3f?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80";
-  if (lower.includes("komodo"))
-    return "https://images.unsplash.com/photo-1629851411546-17b0d778d9b1?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80";
-  if (lower.includes("singa"))
-    return "https://images.unsplash.com/photo-1546182990-dffeafbe841d?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80";
-  return "https://images.unsplash.com/photo-1474511320723-9a56873571b7?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80";
-};
-
 const getRankBadge = (index: number) => {
   const gradients: Record<number, string> = {
     0: "linear-gradient(135deg, #FFE066 0%, #F5B041 100%)", // Gold
@@ -82,12 +67,16 @@ export default function TopExhibitList({ exhibits }: TopExhibitListProps) {
           >
             {/* Image with Rank Badge */}
             <div className="relative shrink-0">
-              <div className="overflow-hidden rounded-xl w-14 h-14 shadow-sm border border-outline-variant/10">
-                <MediaImage width={56} height={56}
-                  src={getExhibitImage(exhibit.exhibit_name)}
-                  alt={exhibit.exhibit_name}
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover/item:scale-110"
-                />
+              <div className="grid place-items-center overflow-hidden rounded-xl w-14 h-14 shadow-sm border border-outline-variant/10 bg-surface-container">
+                {exhibit.image_url ? (
+                  <MediaImage width={56} height={56}
+                    src={exhibit.image_url}
+                    alt=""
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover/item:scale-110"
+                  />
+                ) : (
+                  <span aria-hidden="true" className="material-symbols-outlined text-on-surface-variant">pets</span>
+                )}
               </div>
               {getRankBadge(index)}
             </div>

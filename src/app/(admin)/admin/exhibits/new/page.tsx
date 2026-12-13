@@ -14,7 +14,7 @@ import { createExhibit, getAdminExhibits } from "@/services/admin.service";
 import { validateExhibitForm } from "@/lib/validators";
 import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/cn";
-import { validateMediaFile, uploadToCloudinary } from "@/services/cloudinary.service";
+import { validateMediaFile, uploadMedia } from "@/services/media-upload.service";
 import { Spinner } from "@/components/ui/Spinner";
 
 export default function AddNewExhibitPage() {
@@ -124,13 +124,13 @@ export default function AddNewExhibitPage() {
     setUploadProgress(0);
 
     try {
-      const secureUrl = await uploadToCloudinary(file, "IMAGE_INFOGRAPHIC", (percent: number) => {
+      const secureUrl = await uploadMedia(file, "IMAGE_INFOGRAPHIC", (percent: number) => {
         setUploadProgress(percent);
       });
       setForm((prev) => ({ ...prev, imageUrl: secureUrl }));
       toast.success("Foto utama berhasil diunggah!");
     } catch (err) {
-      console.error("Cloudinary upload error:", err);
+      console.error("Gagal mengunggah foto kandang:", err);
       toast.error(err instanceof Error ? err.message : "Gagal mengunggah foto utama.");
     } finally {
       setIsUploadingPhoto(false);

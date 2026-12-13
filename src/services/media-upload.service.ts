@@ -1,9 +1,7 @@
-// src/services/cloudinary.service.ts — Upload file ke Cloudinary dari browser
-
 import {
   MAX_FILE_SIZE,
   ALLOWED_MIME_TYPES,
-} from "@/constants/cloudinary";
+} from "@/constants/media-upload";
 import { API } from "@/constants/api-endpoints";
 import { apiRequest } from "./api";
 
@@ -21,7 +19,7 @@ interface ValidationResult {
 type ProgressCallback = (percent: number) => void;
 
 /**
- * Validasi file sebelum upload ke Cloudinary.
+ * Validasi file sebelum unggah ke Supabase Storage.
  * Mengecek MIME type dan ukuran file berdasarkan mediaType.
  *
  * @param file - File yang dipilih user dari input
@@ -51,7 +49,7 @@ export function validateMediaFile(
     const friendlyTypes: Record<string, string> = {
       AUDIO: "audio (MP3, WAV, OGG)",
       VIDEO: "video (MP4, WebM)",
-      IMAGE_INFOGRAPHIC: "gambar (JPG, PNG, WebP)",
+      IMAGE_INFOGRAPHIC: "gambar (JPG, PNG, WebP, GIF)",
       INTERACTIVE_LAB: "JSON",
     };
     return {
@@ -76,16 +74,16 @@ export function validateMediaFile(
 }
 
 /**
- * Upload file ke Cloudinary dengan otorisasi API admin.
+ * Upload file langsung ke Supabase Storage dengan otorisasi API admin.
  * Menggunakan XMLHttpRequest agar bisa menangkap progress upload.
  *
  * @param file - File yang akan diupload
- * @param mediaType - Tipe media (menentukan folder tujuan di Cloudinary)
+ * @param mediaType - Tipe media
  * @param onProgress - Callback opsional untuk update progress (0–100)
- * @returns Promise<string> — URL secure_url dari Cloudinary
+ * @returns Promise<string> — URL publik file yang berhasil diunggah
  * @throws Error jika upload gagal
  */
-export async function uploadToCloudinary(
+export async function uploadMedia(
   file: File,
   mediaType: string,
   onProgress?: ProgressCallback
@@ -93,7 +91,7 @@ export async function uploadToCloudinary(
   const validation = validateMediaFile(file, mediaType);
   if (!validation.valid) throw new Error(validation.error);
 
-  const result = await apiRequest<{ uploadUrl: string; fields: Record<string, string> }>(API.admin.uploadSignature, {
+  const result = await apiRequest<{ uploadUrl: string; publicUrl: string }>(API.admin.uploadSignature, {
     method: "POST",
     body: { mediaType, mimeType: file.type, size: file.size },
     timeoutMs: 15_000,
@@ -101,14 +99,9 @@ export async function uploadToCloudinary(
   if (!result.success) throw new Error(result.error.message);
 
   return new Promise((resolve, reject) => {
-    const formData = new FormData();
-    formData.append("file", file);
-    for (const [key, value] of Object.entries(result.data.fields)) {
-      formData.append(key, value);
-    }
-
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", result.data.uploadUrl);
+    xhr.open("PUT", result.data.uploadUrl);
+    xhr.setRequestHeader("Content-Type", file.type);
     xhr.timeout = 180_000;
 
     // Progress handler
@@ -122,34 +115,22 @@ export async function uploadToCloudinary(
     // Success handler
     xhr.addEventListener("load", () => {
       if (xhr.status >= 200 && xhr.status < 300) {
-        try {
-          const response = JSON.parse(xhr.responseText);
-          if (response.secure_url) {
-            resolve(response.secure_url as string);
-          } else {
-            reject(new Error("Response dari Cloudinary tidak mengandung secure_url."));
-          }
-        } catch {
-          reject(new Error("Gagal memproses response dari Cloudinary."));
-        }
-      } else {
-        // Coba parse error message dari Cloudinary
-        let errorMessage = `Upload gagal (HTTP ${xhr.status})`;
-        try {
-          const errorResponse = JSON.parse(xhr.responseText);
-          if (errorResponse.error?.message) {
-            errorMessage = errorResponse.error.message;
-          }
-        } catch {
-          // Gunakan default error message
-        }
-        reject(new Error(errorMessage));
+        resolve(result.data.publicUrl);
+        return;
       }
+      let errorMessage = `Unggahan gagal (HTTP ${xhr.status}).`;
+      try {
+        const errorResponse = JSON.parse(xhr.responseText);
+        if (typeof errorResponse.message === "string") errorMessage = errorResponse.message;
+      } catch {
+        // Gunakan pesan HTTP jika Supabase tidak mengembalikan JSON.
+      }
+      reject(new Error(errorMessage));
     });
 
     // Network error handler
     xhr.addEventListener("error", () => {
-      reject(new Error("Gagal terhubung ke Cloudinary. Periksa koneksi internet Anda."));
+      reject(new Error("Gagal terhubung ke Supabase Storage. Periksa koneksi internet Anda."));
     });
 
     // Abort handler
@@ -160,7 +141,7 @@ export async function uploadToCloudinary(
       reject(new Error("Waktu unggah habis. Periksa koneksi dan coba lagi."));
     });
 
-    xhr.send(formData);
+    xhr.send(file);
   });
 }
 

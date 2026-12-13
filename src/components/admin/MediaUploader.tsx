@@ -2,10 +2,10 @@
 "use client";
 
 import { useState, useRef, useCallback } from "react";
-import { validateMediaFile, uploadToCloudinary, formatFileSize } from "@/services/cloudinary.service";
+import { validateMediaFile, uploadMedia, formatFileSize } from "@/services/media-upload.service";
 import { saveExhibitMedia } from "@/services/admin.service";
 import { useCreationRequest } from "@/hooks/admin/useCreationRequest";
-import { FILE_ACCEPT_MAP, MAX_FILE_SIZE } from "@/constants/cloudinary";
+import { FILE_ACCEPT_MAP, MAX_FILE_SIZE } from "@/constants/media-upload";
 
 // ─── Types ───────────────────────────────────────────────────────
 
@@ -137,8 +137,8 @@ export default function MediaUploader({ exhibitId, onSuccess, onCancel }: MediaU
     setUploadProgress(uploadedUrl ? 100 : 0);
 
     try {
-      // 3. Upload ke Cloudinary
-      const fileUrl = uploadedUrl ?? await uploadToCloudinary(
+      // Gunakan kembali URL saat penyimpanan metadata dicoba ulang.
+      const fileUrl = uploadedUrl ?? await uploadMedia(
         selectedFile,
         mediaType,
         (percent) => setUploadProgress(percent)
@@ -234,7 +234,7 @@ export default function MediaUploader({ exhibitId, onSuccess, onCancel }: MediaU
                 Media berhasil diupload dan disimpan!
               </p>
               <p className="font-body-sm text-body-sm mt-1" style={{ color: "#005320" }}>
-                File telah tersimpan di Cloudinary dan terhubung ke kandang.
+                File tersimpan di Supabase Storage dan sudah terhubung ke kandang.
               </p>
             </div>
           </div>
@@ -481,7 +481,7 @@ export default function MediaUploader({ exhibitId, onSuccess, onCancel }: MediaU
                     className="font-label-sm text-label-sm"
                     style={{ color: "var(--color-on-surface-variant)" }}
                   >
-                    {uploadProgress < 100 ? "Mengupload ke Cloudinary..." : "Menyimpan ke server..."}
+                    {uploadProgress < 100 ? "Mengunggah file..." : "Menyimpan ke server..."}
                   </span>
                   <span
                     className="font-label-sm text-label-sm"

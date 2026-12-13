@@ -8,7 +8,7 @@ import { QRCodeCanvas } from "qrcode.react";
 import { useAdminExhibitDetail } from "@/hooks/admin/useAdminExhibitDetail";
 import { getAdminExhibits } from "@/services/admin.service";
 import { getExhibitTrend, type ExhibitTrendPoint } from "@/services/analytics.service";
-import { validateMediaFile, uploadToCloudinary } from "@/services/cloudinary.service";
+import { validateMediaFile, uploadMedia } from "@/services/media-upload.service";
 import { useToast } from "@/stores/ToastContext";
 import {
   ComposedChart,
@@ -337,7 +337,6 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
     );
   }
 
-  // Handle uploading main photo directly to Cloudinary
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -352,13 +351,13 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
     setUploadProgress(0);
 
     try {
-      const secureUrl = await uploadToCloudinary(file, "IMAGE_INFOGRAPHIC", (percent: number) => {
+      const secureUrl = await uploadMedia(file, "IMAGE_INFOGRAPHIC", (percent: number) => {
         setUploadProgress(percent);
       });
       setMainPhotoUrl(secureUrl);
       toast.success("Foto utama berhasil diunggah! Klik Simpan Perubahan untuk menyimpan.");
     } catch (err) {
-      console.error("Cloudinary upload error:", err);
+      console.error("Gagal mengunggah foto kandang:", err);
       toast.error(err instanceof Error ? err.message : "Gagal mengunggah foto utama.");
     } finally {
       setIsUploadingPhoto(false);

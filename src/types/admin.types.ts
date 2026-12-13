@@ -20,6 +20,7 @@ export interface DashboardSummary {
 export interface TopExhibit {
   exhibit_id: number;
   exhibit_name: string;
+  image_url?: string;
   zone_name?: string;
   avg_duration: number;
   total_visits?: number;
