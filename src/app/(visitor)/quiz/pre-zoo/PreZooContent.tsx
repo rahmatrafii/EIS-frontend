@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, X } from "lucide-react";
+import { ArrowRight, Check, X } from "lucide-react";
 
 import { useSession } from "@/hooks/useSession";
 import { useQuiz } from "@/hooks/useQuiz";
@@ -37,6 +38,7 @@ export function PreZooContent() {
 
   const [activeSessionId, setActiveSessionId] = useState<number | null>(null);
   const [phase, setPhase] = useState<"quiz" | "result">("quiz");
+  const [direction, setDirection] = useState<"forward" | "backward" | null>(null);
   const [isVerifying, setIsVerifying] = useState(true);
   const [verificationError, setVerificationError] = useState<string | null>(null);
 
@@ -103,6 +105,7 @@ export function PreZooContent() {
       }
     } else {
       focusOnChange.current = true;
+      setDirection("forward");
       nextQuestion();
     }
   }
@@ -114,48 +117,66 @@ export function PreZooContent() {
 
   return (
     <main lang="id" className={cn(styles.page, "flex flex-1 px-4 pt-5 pb-visitor-safe sm:px-8 sm:pt-10")}>
-      <div className="mx-auto w-full min-w-0 max-w-[42rem] space-y-4 sm:space-y-5">
-        <header className={cn(styles.header, "rounded-[1.5rem] px-5 pt-4 pb-5 text-white sm:px-8 sm:pt-6 sm:pb-7")}>
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1
-                ref={phase === "result" ? headingRef : undefined}
-                tabIndex={phase === "result" ? -1 : undefined}
-                className="font-plus-jakarta-sans text-[1.75rem] leading-tight font-bold tracking-tight sm:text-4xl"
-              >
-                {phase === "quiz" ? "Kuis Awal" : "Hasil Kuis Awal"}
-              </h1>
-              {phase === "quiz" && (
-                <p className="mt-1 text-sm leading-relaxed text-[#e0eddc]">Sebelum kunjungan</p>
-              )}
-            </div>
-            {phase === "quiz" && !isSubmitting && (
-              <Link className={styles.exit} href={ROUTES.home} aria-label="Tutup kuis">
-                <X aria-hidden="true" className="size-5" />
-              </Link>
+      <div className="mx-auto w-full min-w-0 max-w-[45rem] space-y-4 sm:space-y-5">
+        <header className={styles.header}>
+          <div className={styles.headerTitle}>
+            <h1 ref={phase === "result" ? headingRef : undefined} tabIndex={phase === "result" ? -1 : undefined}>
+              {phase === "quiz" ? "Kuis awal" : "Hasil kuis awal"}
+            </h1>
+            {phase === "quiz" && (
+              <p>Sebelum kunjungan</p>
             )}
           </div>
-          {phase === "quiz" && totalQuestions > 0 && !isLoading && !loadError && (
-            <div className="mt-5 sm:mt-7">
-              <p className="mb-2 text-sm font-semibold text-[#e0eddc]">
-                Soal {currentStep} dari {totalQuestions}
-              </p>
-              <progress className={styles.progress} aria-label="Progres kuis" max={totalQuestions} value={currentStep} />
+          <div className={styles.habitat} aria-hidden="true">
+            <Image
+              src="/images/welcome/rainforest.webp"
+              alt=""
+              fill
+              unoptimized
+              loading="eager"
+              fetchPriority="high"
+              className={styles.forest}
+            />
+            <Image src="/images/welcome/frog.webp" alt="" width={210} height={154} sizes="112px" className={styles.frog} />
+          </div>
+          {phase === "quiz" && !isSubmitting && (
+            <Link className={styles.exit} href={ROUTES.home} aria-label="Tutup kuis">
+              <X aria-hidden="true" className="size-5" />
+            </Link>
+          )}
+          {phase === "quiz" && !loadError && (isLoading || totalQuestions > 0) && (
+            <div className={styles.headerDetail}>
+              {isLoading ? (
+                <div aria-hidden="true" className={styles.progressPlaceholder} />
+              ) : (
+                <>
+                  <p className="mb-2 text-sm font-semibold">
+                    Soal {currentStep} dari {totalQuestions}
+                  </p>
+                  <progress className="sr-only" aria-label="Progres kuis" max={totalQuestions} value={currentStep} />
+                  <div className={styles.progressTrack} aria-hidden="true">
+                    <div className={styles.progressFill} style={{ scale: `${currentStep / totalQuestions} 1` }} />
+                  </div>
+                </>
+              )}
             </div>
           )}
           {phase === "result" && submittedResult && (
-            <p className="mt-4 flex flex-wrap items-baseline gap-x-3 text-sm text-[#e0eddc] sm:mt-6">
-              <strong className="font-plus-jakarta-sans text-4xl font-bold tracking-tight text-white">
-                {submittedResult.correctAnswers}
-                <span className="text-2xl font-medium text-[#c7e59f]"> / {submittedResult.totalQuestions}</span>
-              </strong>
-              jawaban benar
-            </p>
+            <div className={cn(styles.headerDetail, styles.resultDetails)}>
+              <p className={styles.score}>
+                <strong>{submittedResult.correctAnswers}<span> / {submittedResult.totalQuestions}</span></strong>
+                jawaban benar
+              </p>
+              <Link href={ROUTES.home} className={cn(styles.action, styles.primary, "w-full px-4 sm:w-auto")}>
+                Mulai Jelajahi Kebun Binatang
+                <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+              </Link>
+            </div>
           )}
         </header>
 
         {isLoading || loadError || !quiz || !currentQuestion ? (
-          <section className={cn(styles.panel, "p-5 sm:p-8")}>
+          <section className={cn(styles.panel, styles.state, "p-5 sm:p-7")}>
             {isLoading ? (
               <p role="status" className="text-sm text-[var(--quiz-muted)]">Menyiapkan kuis…</p>
             ) : (
@@ -169,11 +190,12 @@ export function PreZooContent() {
                     type="button"
                     onClick={() => {
                       reset();
+                      setDirection(null);
                       setVerificationError(null);
                       setIsVerifying(true);
                       void prepareQuiz();
                     }}
-                    className={cn(styles.action, "mt-4")}
+                    className={cn(styles.action, styles.primary, "mt-4")}
                   >
                     Muat ulang kuis
                   </Button>
@@ -183,15 +205,20 @@ export function PreZooContent() {
           </section>
         ) : phase === "quiz" ? (
           <form
-            className={styles.panel}
+            className={cn(styles.panel, styles.quizForm)}
             onSubmit={(event) => {
               event.preventDefault();
               void handleNextStep();
             }}
           >
-            <fieldset disabled={isSubmitting} className="min-w-0 p-4 sm:p-7">
+            <fieldset
+              key={currentQuestion.id}
+              disabled={isSubmitting}
+              data-direction={direction ?? undefined}
+              className={cn(styles.question, "min-w-0 p-4 sm:p-7")}
+            >
               <legend className="sr-only">{currentQuestion.questionText}</legend>
-              <h2 key={currentQuestion.id} ref={headingRef} tabIndex={-1} className="font-plus-jakarta-sans text-[1.375rem] leading-[1.35] font-bold tracking-tight text-balance [overflow-wrap:anywhere] sm:text-[1.75rem]">
+              <h2 ref={headingRef} tabIndex={-1} className="font-plus-jakarta-sans text-[1.375rem] leading-[1.35] font-bold tracking-tight text-balance [overflow-wrap:anywhere] sm:text-[1.75rem]">
                 {currentQuestion.questionText}
               </h2>
               <p className="mt-1.5 text-sm text-[var(--quiz-muted)]">Pilih satu jawaban.</p>
@@ -221,7 +248,7 @@ export function PreZooContent() {
                         value={choice}
                         checked={isSelected}
                         onChange={() => selectAnswer(currentQuestion.id, choice)}
-                        className="size-4 accent-primary"
+                        className="size-4"
                       />
                     </label>
                   );
@@ -240,7 +267,7 @@ export function PreZooContent() {
                 <p>{submitError} Pilihan Anda masih tersimpan di kuis ini.</p>
               </div>
             )}
-            <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--quiz-line)] p-4 sm:px-7">
+            <footer className={cn(styles.actions, "border-t border-[var(--quiz-line)] p-4 sm:px-7")}>
               {currentIndex > 0 && (
                 <Button
                   type="button"
@@ -248,9 +275,10 @@ export function PreZooContent() {
                   disabled={isSubmitting}
                   onClick={() => {
                     focusOnChange.current = true;
+                    setDirection("backward");
                     prevQuestion();
                   }}
-                  className={cn(styles.action, "px-3")}
+                  className={cn(styles.action, styles.secondary, "px-3")}
                 >
                   Kembali
                 </Button>
@@ -260,8 +288,8 @@ export function PreZooContent() {
                 disabled={!selectedOption || isSubmitting}
                 className={cn(
                   styles.action,
-                  "ml-auto px-4 sm:px-5",
-                  currentIndex === 0 && "w-full sm:w-auto",
+                  styles.primary,
+                  "px-3 sm:px-5",
                 )}
               >
                 {isSubmitting ? "Mengirim…" : isLastQuestion ? (submitError ? "Coba kirim lagi" : "Selesai & Lihat Hasil") : "Selanjutnya"}
@@ -271,7 +299,7 @@ export function PreZooContent() {
             </footer>
           </form>
         ) : (
-          <section className={cn(styles.panel, "p-4 sm:p-7")} aria-labelledby="pre-quiz-review">
+          <section className={cn(styles.panel, styles.review, "p-4 sm:p-7")} aria-labelledby="pre-quiz-review">
             <h2 id="pre-quiz-review" className="font-plus-jakarta-sans text-xl font-bold tracking-tight">Ringkasan jawaban</h2>
             <ol className="mt-4 divide-y divide-[var(--quiz-line)] border-y border-[var(--quiz-line)]">
               {quiz.questions.map((question, index) => {
@@ -281,30 +309,26 @@ export function PreZooContent() {
 
                 return (
                   <li key={question.id} className="flex min-w-0 gap-3 py-4">
-                    <span className="w-6 shrink-0 text-sm font-bold text-primary tabular-nums" aria-hidden="true">{index + 1}.</span>
+                    <span className={styles.reviewNumber} aria-hidden="true">{index + 1}.</span>
                     <div className="min-w-0 flex-1 space-y-1.5 [overflow-wrap:anywhere]">
                       <h3 className="text-sm leading-snug font-semibold sm:text-base">{question.questionText}</h3>
                       <p className="text-sm leading-relaxed text-[var(--quiz-muted)]">Jawaban Anda: <span className="font-medium text-[var(--quiz-ink)]">{choice ? question[`option${choice}`] : "Belum dijawab"}</span></p>
                       {answer && (
-                        <p className={cn("text-sm font-semibold", answer.isCorrect ? "text-primary" : "text-error")}>
+                        <p className={cn(styles.reviewStatus, answer.isCorrect ? styles.correct : styles.incorrect)}>
+                          {answer.isCorrect
+                            ? <Check aria-hidden="true" className="size-4 shrink-0" />
+                            : <X aria-hidden="true" className="size-4 shrink-0" />}
                           {answer.isCorrect ? "Benar" : "Kurang tepat"}
                         </p>
                       )}
                       {answer && !answer.isCorrect && correct && (
-                        <p className="text-sm leading-relaxed text-primary"><span className="font-semibold">Kunci jawaban</span> {question[`option${correct}`]}</p>
+                        <p className="text-sm leading-relaxed text-[var(--quiz-green)]"><span className="font-semibold">Kunci jawaban</span> {question[`option${correct}`]}</p>
                       )}
                     </div>
                   </li>
                 );
               })}
             </ol>
-
-            <Link
-              href={ROUTES.home}
-              className={cn(styles.action, "mt-4 w-full px-4 sm:w-auto", styles.primaryLink)}
-            >
-              Mulai Jelajahi Kebun Binatang
-            </Link>
           </section>
         )}
       </div>

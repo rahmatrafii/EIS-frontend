@@ -1,6 +1,7 @@
 // src/app/(admin)/admin/quizzes/[quiz_id]/page.tsx
 "use client";
 
+import { APP_NAME } from "@/constants/env";
 import { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useToast } from "@/stores/ToastContext";
@@ -408,7 +409,7 @@ export default function QuizBuilderPage() {
                 onClick={() => router.push(ROUTES.admin.dashboard)}
                 className="hover:text-primary transition-colors cursor-pointer font-semibold"
               >
-                ZooLogix Admin
+                {APP_NAME} Admin
               </button>
             </li>
             <li>

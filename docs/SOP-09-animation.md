@@ -2,6 +2,8 @@
 
 > **Library**: Framer Motion `^12`. Digunakan untuk animasi yang butuh kontrol (mount/unmount, gesture, stagger). Animasi sederhana (hover, transition) cukup dengan Tailwind CSS.
 
+Gerak membantu pengguna mengikuti perubahan konteks. Ilustrasi Welcome mendapat pengungkapan satu kali. Kuis, pemindai, dan admin mengutamakan respons langsung saat perubahan soal, izin kamera, atau filter. Gunakan pola gerak dari [DESIGN.md](../DESIGN.md).
+
 ---
 
 ## 1. Kapan Pakai Framer Motion vs Tailwind
@@ -14,7 +16,7 @@
 | List item muncul berurutan (stagger) | Framer Motion |
 | Drag & drop | Framer Motion |
 | Progress bar animasi | Framer Motion |
-| Page transition | Framer Motion |
+| Perpindahan rute | Fade terpusat melalui `RouteTransition` |
 | Skeleton loading | Tailwind `animate-pulse` |
 
 ---
@@ -179,38 +181,11 @@ export function Modal({ isOpen, onClose, children }: ModalProps) {
 
 ## 4. Page Transition
 
-```tsx
-// Wrap konten page dengan ini untuk transisi halaman
-// src/components/layout/PageTransition.tsx
-'use client'
+Fade 200 ms berjalan saat rute berubah dan diarahkan ke area konten yang ditandai jika tersedia. Navigasi dan kontrol yang menetap tetap stabil. Saat `prefers-reduced-motion` aktif, konten muncul langsung. [Transisi rute](../src/components/layout/RouteTransition.tsx)
 
-import { motion } from 'framer-motion'
-import { fadeIn } from '@/lib/animations'
-import type { ReactNode } from 'react'
+Welcome mengarahkan perhatian dari habitat ke judul dan tombol dengan gerak masuk satu kali. Pada pengurangan gerak, komposisi dan aksinya langsung terlihat. [Gaya Welcome](../src/components/visitor/welcome.module.css)
 
-export function PageTransition({ children }: { children: ReactNode }) {
-  return (
-    <motion.div
-      variants={fadeIn}
-      initial="hidden"
-      animate="visible"
-    >
-      {children}
-    </motion.div>
-  )
-}
-```
-
-Pakai di setiap `page.tsx` yang membutuhkan transisi:
-```tsx
-export default function DashboardPage() {
-  return (
-    <PageTransition>
-      <main>...</main>
-    </PageTransition>
-  )
-}
-```
+Daftar, Masuk, dan Verifikasi email menampilkan isi panel dengan fade dan pergeseran pendek selama 360 ms, termasuk pada kunjungan langsung. Ilustrasi habitat muncul dengan skala ringan. Saat langkah Masuk berubah antara email dan kode, isi panel bergerak selama 300 ms sementara ilustrasi tetap di tempat. Semua gerak masuk ini mengikuti `prefers-reduced-motion`. [Gaya halaman autentikasi](../src/components/auth/auth.module.css)
 
 ---
 
@@ -256,7 +231,7 @@ export function EisProgressBar({
 ## 6. Aturan Animasi
 
 - ✅ Selalu import variant dari `@/lib/animations` — jangan definisikan variant inline di komponen
-- ✅ Durasi animasi: entri 0.3–0.5s, exit 0.15–0.25s (exit lebih cepat dari entri)
+- Durasi dialog atau panel mengikuti perubahan konteks. Perpindahan rute memakai 200 ms. Jadikan informasi dan perubahan status tetap tersedia saat pengurangan gerak aktif.
 - ✅ Easing: gunakan `[0.16, 1, 0.3, 1]` (ease out expo) sebagai default — terasa natural
 - ❌ Jangan animasi lebih dari 3 properti sekaligus
 - ❌ Jangan gunakan `spring` untuk animasi layout (gunakan `duration` + `ease`)

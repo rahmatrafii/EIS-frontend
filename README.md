@@ -1,4 +1,6 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SatwaGo
+
+SatwaGo adalah aplikasi edukasi kunjungan kebun binatang. Pengunjung memindai QR kandang untuk membuka materi satwa dan mengikuti kuis. Staf mengelola konten serta melihat analitik kunjungan melalui SatwaGo Admin. [Dokumentasi proyek](docs/SOP-00-project-overview.md) · [Panduan desain](DESIGN.md)
 
 ## Getting Started
 

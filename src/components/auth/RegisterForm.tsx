@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { ArrowRight } from "lucide-react";
 
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -12,8 +12,8 @@ import { registerUser, requestOtp } from "@/services/auth.service";
 import { validateRegisterForm } from "@/lib/validators";
 import { calculateAge, getAgeCategoryLabel } from "@/lib/age";
 import { ROUTES } from "@/constants/routes";
-import { fadeInUp } from "@/lib/animations";
 import type { RegisterPayload } from "@/types/user.types";
+import styles from "./auth.module.css";
 
 interface RegisterFormState {
   name: string;
@@ -52,13 +52,15 @@ export function RegisterForm() {
     };
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     // Validasi input form client-side
     const validationErrors = validateRegisterForm(form);
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
+      const firstInvalidField = e.currentTarget.elements.namedItem(Object.keys(validationErrors)[0]);
+      if (firstInvalidField instanceof HTMLInputElement) firstInvalidField.focus();
       return;
     }
 
@@ -129,11 +131,11 @@ export function RegisterForm() {
   const maxDateString = new Date().toISOString().split("T")[0];
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-stack-md h-full">
-      {/* Input Nama Lengkap */}
+    <form onSubmit={handleSubmit} noValidate method="post" className={styles.form}>
       <Input
-        label="Nama Lengkap"
-        placeholder="Masukkan nama lengkapmu"
+        name="name"
+        label="Nama lengkap"
+        autoComplete="name"
         value={form.name}
         onChange={handleChange("name")}
         error={errors.name}
@@ -141,24 +143,28 @@ export function RegisterForm() {
         disabled={isSubmitting}
       />
 
-      {/* Input Email */}
       <Input
+        name="email"
         label="Email"
         type="email"
+        autoComplete="email"
+        autoCapitalize="none"
+        spellCheck={false}
         placeholder="contoh@email.com"
         value={form.email}
         onChange={handleChange("email")}
         error={errors.email}
-        hint="Kode OTP akan dikirim ke email ini"
+        hint="Kode verifikasi akan dikirim ke email ini."
         required
         disabled={isSubmitting}
       />
 
-      {/* Input Tanggal Lahir */}
-      <div className="flex flex-col w-full">
+      <div>
         <Input
-          label="Tanggal Lahir"
+          name="dob"
+          label="Tanggal lahir"
           type="date"
+          autoComplete="bday"
           max={maxDateString}
           value={form.dob}
           onChange={handleChange("dob")}
@@ -167,32 +173,19 @@ export function RegisterForm() {
           disabled={isSubmitting}
         />
 
-        {/* Dynamic Age Chip (Framer Motion) */}
-        {form.dob && !errors.dob && (
-          <motion.div
-            variants={fadeInUp}
-            initial="hidden"
-            animate="visible"
-            className="mt-2"
-          >
-            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container text-xs font-semibold shadow-xs">
-              {ageCategoryLabel}
-            </span>
-          </motion.div>
+        {ageCategoryLabel && !errors.dob && (
+          <span className={`${styles.age} fade-in-up`}>{ageCategoryLabel}</span>
         )}
       </div>
 
-      {/* Spacer */}
-      <div className="flex-1 min-h-[24px]" />
-
-      {/* Submit Button */}
       <Button
         type="submit"
         size="lg"
         isLoading={isSubmitting}
-        className="min-h-12 w-full px-4 py-2.5 bg-primary text-on-primary rounded-full font-plus-jakarta-sans text-base font-semibold flex items-center justify-center gap-2 hover:bg-primary/95 transition-colors active:scale-[0.98] duration-100 mt-auto shadow-md"
+        className={styles.submit}
       >
-        Kirim Kode OTP →
+        Kirim kode verifikasi
+        {!isSubmitting && <ArrowRight aria-hidden="true" size={18} />}
       </Button>
     </form>
   );

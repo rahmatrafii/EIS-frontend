@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ProfileContent } from "./ProfileContent"; 
 
 export const metadata: Metadata = {
-  title: "Profil Penjelajah - ZOO",
+  title: "Profil Penjelajah",
   description: "Lihat data diri Anda, tinjau riwayat petualangan edukasi Anda, dan periksa status kuis retensi kunjungan Kebun Binatang.",
 };
 

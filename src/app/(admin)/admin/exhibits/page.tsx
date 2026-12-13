@@ -1,6 +1,7 @@
 // src/app/(admin)/admin/exhibits/page.tsx
 "use client";
 
+import { APP_NAME } from "@/constants/env";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -150,7 +151,7 @@ export default function ExhibitListPage() {
                   href={ROUTES.admin.dashboard}
                   className="transition-colors hover:text-primary font-semibold"
                 >
-                  ZooLogix Admin
+                  {APP_NAME} Admin
                 </Link>
               </li>
               <li>

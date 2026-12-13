@@ -19,7 +19,7 @@ export default function AdminShell({ children, adminUser }: AdminShellProps) {
     <div className="flex min-h-dvh">
       <Sidebar isCollapsed={isCollapsed} onToggle={() => setIsCollapsed(!isCollapsed)} />
       <div
-        className={`ml-14 flex h-dvh min-w-0 flex-1 flex-col transition-[margin] duration-300 ease-in-out ${isCollapsed ? "md:ml-[78px]" : "md:ml-[260px]"}`}
+        className={`ml-14 flex h-dvh min-w-0 flex-1 flex-col motion-safe:transition-[margin] motion-safe:duration-200 motion-safe:ease-out ${isCollapsed ? "md:ml-[78px]" : "md:ml-[260px]"}`}
         id="main-content"
       >
         <Topbar adminUser={adminUser} />
@@ -27,7 +27,9 @@ export default function AdminShell({ children, adminUser }: AdminShellProps) {
           className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-6"
           style={{ backgroundColor: "var(--color-surface-container-low)" }}
         >
-          <div className="max-w-[1440px] mx-auto">{children}</div>
+          <div data-route-content="admin" className="max-w-[1440px] mx-auto">
+            {children}
+          </div>
         </main>
       </div>
     </div>

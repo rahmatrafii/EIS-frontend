@@ -5,9 +5,9 @@ Halaman Home Dashboard adalah pusat komando utama bagi pengunjung selama petuala
 
 ## 2. Alur Pengguna (User Flow)
 1. Pengunjung berhasil masuk atau memverifikasi email melalui OTP, lalu dialihkan ke halaman dashboard `/home`.
-2. Halaman memuat profil pengunjung dan mendeteksi atau menginisialisasi sesi kunjungan fisik kebun binatang yang aktif.
-3. Pengunjung melihat sambutan personal ("Halo, Rahmat! 👋") dan timer digital real-time yang menunjukkan durasi kunjungan mereka saat ini (misalnya: `00:35:12` sejak check-in).
-4. Pengunjung dapat mengeklik tombol utama **"Scan Kandang Satwa"** untuk membuka kamera pemindai QR Code (`/scan`).
+2. Halaman memuat profil dan sesi aktif atau kunjungan terakhir.
+3. Pengunjung melihat sapaan dan status kunjungan. Pada sesi aktif, penghitung menunjukkan waktu sejak check-in.
+4. Aksi utama menyesuaikan keadaan kunjungan. Pengunjung memulai sesi baru, melanjutkan kuis awal, atau memakai **Buka kamera** untuk membuka `/scan`.
 5. Pengunjung memantau progress petualangan mereka:
    * Melihat kartu-kartu kandang satwa yang baru saja mereka kunjungi beserta durasi waktu belajar di kandang tersebut (misalnya: 🐅 Harimau Sumatera, 🐘 Gajah Sumatra).
    * Memantau performa pemahaman satwa liar mereka melalui persentase grafik nilai kuis pengetahuan awal (pre-test).
@@ -15,28 +15,21 @@ Halaman Home Dashboard adalah pusat komando utama bagi pengunjung selama petuala
 
 ## 3. Spesifikasi Teknis & Rute (Route)
 * **Route Path**: `/home`
-* **Target Device**: Mobile Web (Touch-friendly, optimized max-width `430px`)
-* **Layout Shell**: `MobileShell.tsx` dengan integrasi `BottomNav.tsx`
+* **Target Device**: Ponsel, tablet, dan desktop.
+* **Layout Shell**: `MobileShell.tsx` dan `PageTransition.tsx`.
 * **Status Otorisasi**: Protected / Private (Memerlukan token otentikasi JWT yang valid)
 
 ## 4. Struktur Antarmuka (UI Structure) & Komponen Pendukung
-Antarmuka didesain secara premium dengan elemen berlapis dan transisi halus:
-* **Header / Greeting Area (Warna Latar Gradien dari `bg-primary` ke `bg-primary-container`)**:
-  * Judul aplikasi "**ZOO**" dan tombol notifikasi bell di sudut kanan atas.
-  * Teks sambutan personal besar menggunakan `font-plus-jakarta-sans` tebal.
-  * Komponen **SessionTimer** yang menampilkan status sesi aktif dan jam check-in pengunjung.
-* **Scan QR Card (Tumpang Tindih / Overlap Card)**:
-  * Memiliki latar belakang putih bersih (`bg-surface-container-lowest`) dengan bayangan halus.
-  * Ikon pemindai besar dan tombol utama "Buka Kamera" yang melingkar penuh (`rounded-full`).
-* **Main Content Area (Scrollable)**:
-  * **Kandang Dikunjungi**: Menampilkan daftar kandang dengan emoji satwa, nama kandang, zona, jam kunjungan, serta tag durasi waktu belajar.
-  * **Skor Pre-Test**: Menampilkan persentase pencapaian pre-test menggunakan bar progres horizontal dan dekorasi emblem kelulusan (`school`) transparan.
-  * **Kuis Lanjutan**: Grid 2 kolom yang menampung kartu status kuis retensi H+7 dan H+30.
+Logo dan tautan profil berada di bilah atas. Ilustrasi habitat mengikuti tema Welcome, dengan panel krem untuk sapaan, status sesi, dan tombol kuning. Di ponsel, ilustrasi tampil di atas panel. Di layar lebar, keduanya berdampingan. [Arah desain SatwaGo](../../../DESIGN.md)
+
+* **Jelajahi kandang** menampilkan hingga dua pilihan di ponsel dan tiga di layar lebar, dengan foto, nama, dan zona. **Lihat semua kandang** membuka `/exhibits`. Penanda **Sudah dikunjungi** mengikuti sesi aktif.
+* **Kandang dikunjungi** muncul setelah ada aktivitas dan menampilkan nama, zona, jam, dan durasi.
+* **Skor kuis awal** menampilkan nilai aktual dengan indikator dari 0 sampai 100.
+* **Kuis lanjutan** menampilkan status H+7 dan H+30 apabila terjadwal.
 
 ### Komponen yang Digunakan:
 * `MobileShell.tsx` (`src/components/layout/visitor/MobileShell.tsx`): Wrapper viewport mobile.
 * `PageTransition.tsx` (`src/components/layout/PageTransition.tsx`): Wrapper animasi transisi halaman.
-* `BottomNav.tsx` (`src/components/layout/visitor/BottomNav.tsx`): Navigasi tab bar bawah mobile (Home, Progress, Profile).
 * `SessionTimer.tsx` (`src/components/visitor/SessionTimer.tsx`): Penghitung durasi kunjungan real-time sejak check-in.
 * `RetentionStatusCard.tsx` (`src/components/visitor/RetentionStatusCard.tsx`): Kartu visualisasi status kuis retensi H+7 & H+30.
 

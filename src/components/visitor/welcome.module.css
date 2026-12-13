@@ -1,0 +1,376 @@
+.page {
+  --paper: #fff9ee;
+  --ink: #192e24;
+  --muted: #48584b;
+  --green: #205737;
+  --sun: #ffbe3b;
+  min-block-size: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: #eeeade;
+  color: var(--ink);
+}
+
+.welcome {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  inline-size: 100%;
+}
+
+.scene {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-block-size: clamp(13.5rem, min(51svh, 100svh - 20rem), 28rem);
+  background: #4e8c4e;
+}
+
+.forest {
+  object-fit: cover;
+  object-position: 58% 74%;
+  filter: saturate(0.9);
+}
+
+.tiger {
+  position: absolute;
+  inset-block-end: 12%;
+  inset-inline-start: 32%;
+  inline-size: 49%;
+  block-size: 72%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 9px 5px rgb(34 45 18 / 32%));
+}
+
+.foliage {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: -14%;
+  inline-size: 62%;
+  block-size: auto;
+  mask-image: linear-gradient(to right, black 74%, transparent);
+}
+
+.sceneDetail {
+  position: absolute;
+  block-size: auto;
+  pointer-events: none;
+}
+
+.monkey {
+  inset-block-start: -6%;
+  inset-inline-end: -2%;
+  inline-size: clamp(6rem, 29%, 11rem);
+}
+
+.macaw {
+  inset-block-start: 23%;
+  inset-inline-start: 6%;
+  inline-size: clamp(4.5rem, 24%, 9.5rem);
+}
+
+.butterfly {
+  inset-block-start: 60%;
+  inset-inline-start: 16%;
+  inline-size: clamp(1.25rem, 8%, 3rem);
+  rotate: -23deg;
+}
+
+.fern {
+  inset-block-end: -12%;
+  inset-inline-end: -7%;
+  inline-size: clamp(5rem, 27%, 11rem);
+  rotate: -27deg;
+  filter: brightness(0.82) saturate(0.94);
+}
+
+.frog {
+  inset-block-end: 9%;
+  inset-inline-end: 3%;
+  inline-size: clamp(2.5rem, 15%, 5.75rem);
+  filter: drop-shadow(0 4px 4px rgb(34 45 18 / 28%));
+}
+
+.brand {
+  position: absolute;
+  inset-block-start: max(1rem, env(safe-area-inset-top, 0px));
+  inset-inline-start: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.75rem 0.375rem 0.375rem;
+  border-radius: 0.875rem;
+  background: var(--paper);
+  font-family: var(--font-plus-jakarta-sans), sans-serif;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.content {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  flex: 1;
+  align-items: center;
+  justify-items: center;
+  margin-block-start: -1.5rem;
+  padding: 1.75rem clamp(1.25rem, 6vw, 3.5rem)
+    max(1.75rem, env(safe-area-inset-bottom, 0px));
+  border-radius: 1.5rem 1.5rem 0 0;
+  background: radial-gradient(ellipse at top right, #f2eed4, transparent 55%),
+    var(--paper);
+}
+
+.content::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: clamp(6rem, 22vw, 12rem);
+  block-size: clamp(7rem, 24vw, 13.5rem);
+  border-start-end-radius: inherit;
+  background: url("/images/welcome/fern.webp") right -1rem top -2rem / 84% auto no-repeat;
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+.intro {
+  inline-size: 100%;
+  max-inline-size: 25rem;
+}
+
+.title {
+  max-inline-size: 11ch;
+  font-family: var(--font-plus-jakarta-sans), sans-serif;
+  font-size: clamp(2.25rem, 1.4rem + 4.3vw, 4.125rem);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+
+.title span {
+  color: var(--green);
+}
+
+.description {
+  max-inline-size: 34ch;
+  margin-block-start: 0.875rem;
+  color: var(--muted);
+  font-size: clamp(0.9375rem, 0.875rem + 0.275vw, 1.0625rem);
+  line-height: 1.65;
+}
+
+.actions {
+  display: grid;
+  gap: 0.75rem;
+  margin-block-start: clamp(1.5rem, 3.5vw, 2.25rem);
+}
+
+.register,
+.login {
+  display: flex;
+  min-block-size: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 0.875rem;
+  font-family: var(--font-plus-jakarta-sans), sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  transition: background-color 160ms ease;
+}
+
+.register {
+  background: var(--sun);
+  color: #282308;
+}
+
+.register:hover,
+.register:active {
+  background: #f4ae23;
+}
+
+.login {
+  border-color: #708471;
+  color: var(--green);
+}
+
+.login:hover,
+.login:active {
+  background: #eef1e5;
+}
+
+.register:focus-visible,
+.login:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .welcome {
+    --welcome-ease: cubic-bezier(0.2, 0.65, 0.35, 1);
+  }
+
+  /* Draw attention to the habitat first, then guide the eye to the actions. */
+  .forest {
+    animation: forest-reveal 880ms var(--welcome-ease);
+  }
+
+  .tiger {
+    animation: settle-in 590ms var(--welcome-ease) 50ms backwards;
+  }
+
+  .macaw {
+    animation: fly-in 690ms var(--welcome-ease) 80ms backwards;
+  }
+
+  .butterfly {
+    animation: flutter-in 620ms var(--welcome-ease) 200ms backwards;
+  }
+
+  .title,
+  .description,
+  .actions {
+    animation: intro-reveal 425ms var(--welcome-ease) backwards;
+  }
+
+  .title {
+    animation-delay: 120ms;
+  }
+
+  .description {
+    animation-delay: 170ms;
+  }
+
+  .actions {
+    animation-delay: 220ms;
+  }
+
+  .actions:focus-within {
+    animation: none;
+  }
+
+  @keyframes forest-reveal {
+    from { scale: 1.065; }
+  }
+
+  @keyframes settle-in {
+    from {
+      opacity: 0.65;
+      translate: 0 14px;
+    }
+  }
+
+  @keyframes fly-in {
+    from {
+      opacity: 0.25;
+      translate: -30px 15px;
+      rotate: -8deg;
+    }
+  }
+
+  @keyframes flutter-in {
+    from {
+      opacity: 0.55;
+      translate: -12px 12px;
+      scale: 0.65 1;
+    }
+
+    48% {
+      translate: -3px -4px;
+      scale: 0.82 1;
+    }
+  }
+
+  @keyframes intro-reveal {
+    from {
+      opacity: 0.82;
+      translate: 0 9px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .register svg {
+    transition: translate 160ms ease;
+  }
+
+  .register:is(:hover, :focus-visible) svg {
+    translate: 5px;
+  }
+}
+
+@media (min-width: 36rem) {
+  .page {
+    padding: clamp(1.25rem, 4vw, 3.75rem);
+  }
+
+  .welcome {
+    max-inline-size: 72rem;
+    margin: auto;
+    border-radius: 1.5rem;
+    overflow: clip;
+    box-shadow: 0 12px 36px rgb(49 63 43 / 10%);
+  }
+
+  .content {
+    padding-block: 2.5rem;
+  }
+}
+
+@media (min-width: 52rem) {
+  .welcome {
+    flex: initial;
+    display: grid;
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+    min-block-size: clamp(32rem, 78svh, 43rem);
+  }
+
+  .tiger {
+    inset-block-end: 16%;
+    inset-inline-start: 26%;
+    inline-size: 57%;
+  }
+
+  .foliage {
+    inset-inline-start: -9%;
+    inline-size: 63%;
+  }
+
+  .macaw {
+    inset-block-start: 20%;
+    inset-inline-start: 9%;
+  }
+
+  .monkey {
+    inset-inline-end: 4%;
+  }
+
+  .fern {
+    inset-block-end: -9%;
+    inset-inline-end: -5%;
+  }
+
+  .frog {
+    inset-block-end: 12%;
+    inset-inline-end: 4%;
+  }
+
+  .brand {
+    inset: 1.75rem auto auto 1.75rem;
+  }
+
+  .content {
+    margin: 0;
+    border-radius: 0;
+    padding-inline: clamp(2rem, 4.25vw, 4.5rem);
+  }
+}

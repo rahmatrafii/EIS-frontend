@@ -1,6 +1,7 @@
 // src/app/(admin)/admin/exhibits/new/page.tsx
 "use client";
 
+import { APP_NAME } from "@/constants/env";
 import { MediaImage } from "@/components/ui/MediaImage";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -237,7 +238,7 @@ export default function AddNewExhibitPage() {
               onClick={() => router.push(ROUTES.admin.dashboard)}
               className="hover:text-primary transition-colors cursor-pointer font-semibold"
             >
-              ZooLogix Admin
+              {APP_NAME} Admin
             </button>
           </li>
           <li>

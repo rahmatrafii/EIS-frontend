@@ -1,5 +1,8 @@
+import { APP_NAME } from "@/constants/env";
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, Inter } from "next/font/google";
+import { MotionConfig } from "framer-motion";
+import { RouteTransition } from "@/components/layout/RouteTransition";
 import { ToastProvider } from "@/stores/ToastContext";
 import { ToastContainer } from "@/components/ui/ToastContainer";
 import "./globals.css";
@@ -17,8 +20,10 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "ZOO - Aplikasi Kebun Binatang Interaktif",
-  description: "Selamat datang di ZOO, aplikasi penjelajahan dan edukasi kebun binatang interaktif.",
+  applicationName: APP_NAME,
+  title: { default: APP_NAME, template: `%s | ${APP_NAME}` },
+  description: "Jelajahi kandang, kenali satwa, dan uji pengetahuanmu lewat kuis interaktif.",
+  icons: { icon: "/images/logo.svg" },
 };
 
 export default function RootLayout({
@@ -43,10 +48,12 @@ export default function RootLayout({
         className="min-h-full flex flex-col font-inter bg-background text-on-background"
         suppressHydrationWarning
       >
-        <ToastProvider>
-          {children}
-          <ToastContainer />
-        </ToastProvider>
+        <MotionConfig reducedMotion="user">
+          <ToastProvider>
+            <RouteTransition>{children}</RouteTransition>
+            <ToastContainer />
+          </ToastProvider>
+        </MotionConfig>
       </body>
     </html>
   );

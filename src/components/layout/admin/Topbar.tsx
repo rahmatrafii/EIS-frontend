@@ -1,6 +1,7 @@
 // src/components/layout/admin/Topbar.tsx
 "use client";
 
+import { APP_NAME } from "@/constants/env";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { removeToken } from "@/lib/token";
@@ -33,8 +34,8 @@ export default function Topbar({ adminUser }: { adminUser: UserProfile }) {
     >
       {/* Left: Breadcrumbs Page Indicator */}
       <div className="flex min-w-0 items-center gap-1 text-on-surface-variant/75 sm:gap-2">
-        <span className="font-label-sm text-[11px] hidden uppercase tracking-wider font-semibold select-none sm:inline">
-          ZooLogix
+        <span className="font-label-sm text-[11px] hidden tracking-wider font-semibold select-none sm:inline">
+          {APP_NAME}
         </span>
         <span className="material-symbols-outlined hidden text-[14px] select-none sm:inline">
           chevron_right
@@ -88,7 +89,7 @@ export default function Topbar({ adminUser }: { adminUser: UserProfile }) {
         onClose={() => setIsConfirmLogoutOpen(false)}
         onConfirm={handleLogout}
         title="Konfirmasi Keluar"
-        description="Apakah Anda yakin ingin keluar dari panel admin ZooLogix?"
+        description={`Apakah Anda yakin ingin keluar dari panel admin ${APP_NAME}?`}
         confirmLabel="Keluar"
         cancelLabel="Batal"
         variant="danger"

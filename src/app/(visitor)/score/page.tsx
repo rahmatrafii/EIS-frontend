@@ -1,19 +1,16 @@
 import { Suspense } from "react";
-import { PageTransition } from "@/components/layout/PageTransition";
-import { PageLoader } from "@/components/ui/PageLoader";
+import { VisitorOverview, VisitorOverviewState } from "@/components/visitor/VisitorOverview";
 import { ScoreContent } from "./ScoreContent";
 
 export const metadata = {
-  title: "ZOO - Educational Impact Score",
-  description: "Lihat pencapaian dan nilai evaluasi hasil kunjungan belajarmu di ZOO.",
+  title: "Educational Impact Score",
+  description: "Lihat pencapaian dan nilai evaluasi hasil kunjungan belajarmu.",
 };
 
 export default function ScorePage() {
   return (
-    <PageTransition>
-      <Suspense fallback={<PageLoader text="Menghitung nilai rapor belajarmu..." minHeight="min-h-[60vh]" />}>
-        <ScoreContent />
-      </Suspense>
-    </PageTransition>
+    <Suspense fallback={<VisitorOverview title="Skor EIS"><VisitorOverviewState message="Memuat skor…" /></VisitorOverview>}>
+      <ScoreContent />
+    </Suspense>
   );
 }

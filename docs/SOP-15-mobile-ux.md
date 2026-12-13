@@ -1,14 +1,15 @@
 # SOP-15 — Mobile UX & Layout (Visitor App)
 
-> **Berlaku untuk**: Semua 18 halaman Visitor App. Baca SOP ini sebelum mengerjakan halaman apapun di Visitor App.
+> Panduan layout untuk antarmuka pengunjung. Palet dan pola visual mengikuti [DESIGN.md](../DESIGN.md). Cuplikan di halaman ini mendokumentasikan pola tata letak. Gunakan token di panduan desain saat menyelaraskan warna dan komponen.
 
 ---
 
 ## 1. Prinsip Dasar Mobile-First
 
 ```
-1. Semua layout didesain untuk lebar 375px terlebih dahulu
-2. Max-width konten: 430px — lebih dari itu tetap centered
+1. Mulai dari 375px dan pastikan konten tetap terbaca pada 320px
+2. Gunakan lebar baca sekitar 430px untuk alur satu kolom. Beri ruang lebih untuk
+   komposisi Welcome di layar lebar, media, dan konten lab yang membutuhkannya
 3. Tidak ada horizontal scroll
 4. Setiap elemen interaktif min-height 44px (standar Apple HIG)
 5. Touch target min-width 44px (tidak ada tombol kecil berdampingan)
@@ -20,7 +21,7 @@
 
 ## 2. Shell & Wrapper Utama
 
-Setiap halaman visitor **wajib** dibungkus dengan `MobileShell.tsx`:
+Gunakan `MobileShell.tsx` untuk alur pengunjung yang memakai tata letak bersama. Welcome memiliki layout ilustrasi dan panel sendiri. Layar media penuh menyesuaikan ruang dengan kontennya.
 
 ```tsx
 // src/components/layout/visitor/MobileShell.tsx
@@ -52,9 +53,8 @@ export function MobileShell({ children, className, noPadding }: MobileShellProps
 ```
 
 **Aturan penggunaan:**
-- `noPadding={true}` hanya untuk: halaman Scan QR (V-07), halaman Video Player (V-10), halaman Infografis fullscreen (V-11)
-- `pb-20` adalah ruang untuk bottom navigation bar (80px)
-- Jangan tambahkan padding lain di luar `MobileShell`
+- Beri ruang sebesar tinggi navigasi bawah dan safe area saat navigasi tampil.
+- Untuk kamera dan media layar penuh, sediakan ruang bagi kontrol dan teks di dalam safe area.
 
 ---
 
@@ -93,23 +93,9 @@ Untuk HP modern dengan notch atau home indicator, gunakan CSS environment variab
 
 Ada 3 jenis header yang digunakan di Visitor App:
 
-### Header Type 1 — Hero Header (halaman utama section)
-Digunakan di: Welcome (V-01), Home (V-06), Hasil Kunjungan (V-14), EIS Score (V-15)
+### Header ilustrasi dan ringkasan
 
-```tsx
-// Background penuh, konten di atasnya
-<header className={cn(
-  'safe-area-top',
-  'bg-emerald-700 px-4 pb-8 pt-4',
-  'rounded-b-3xl'  // sudut bawah melengkung
-)}>
-  <div className="flex items-center justify-between">
-    <span className="text-sm font-bold text-white">ZOO</span>
-    {/* aksi kanan opsional */}
-  </div>
-  {/* konten hero */}
-</header>
-```
+Pada Welcome, letakkan adegan di atas panel krem. Gunakan crop yang menjaga satwa utama terlihat dan sisakan ruang untuk logo serta safe area. Pada layar lebar, letakkan adegan di samping panel jika judul dan tombol masih punya ruang baca. Di Beranda, Hasil Kunjungan, dan EIS Score, utamakan aksi kunjungan atau ringkasan. Gunakan crop yang lebih ringkas jika ilustrasi menambah konteks. [Spesifikasi Welcome](features/visitor/V-01-welcome.md)
 
 ### Header Type 2 — Navigation Header (halaman dalam)
 Digunakan di: Kandang (V-08), Audio (V-09), Video (V-10), Profil (V-16), Status Retensi (V-18)
@@ -429,33 +415,19 @@ Ada 2 jenis card di Visitor App:
 ### Long Press
 - Tidak digunakan di Visitor App — hindari gesture yang tidak intuitif
 
-### Pinch Zoom
-- Hanya di halaman Infografis (V-11): implementasi manual via touch events
-- Semua halaman lain: `touch-action: pan-y` (hanya scroll vertikal)
+### Zoom
 
-```css
-/* globals.css — prevent accidental pinch zoom di halaman lain */
-body {
-  touch-action: pan-y;
-}
-
-/* Exception untuk halaman infografis */
-.pinch-zoom-container {
-  touch-action: none;
-}
-```
+Pertahankan pembesaran bawaan browser. Jika infografis menyediakan gestur zoom khusus, batasi ke area media dan sediakan kontrol pembesaran yang dapat digunakan dengan keyboard.
 
 ---
 
 ## 13. Animasi Mobile
 
-Prinsip animasi di mobile berbeda dari desktop:
+Gunakan fade rute 200 ms. Gerak masuk berlapis mengikuti komposisi Welcome. Pada layar tugas, jaga gerak tetap singkat agar pengguna bisa segera melanjutkan. [Panduan animasi](SOP-09-animation.md)
 
 ```
-- Durasi lebih pendek: 200-300ms (desktop bisa 300-500ms)
 - Hindari animasi berat saat scroll
 - Gunakan transform (translate, scale) bukan animasi yang trigger layout
-- Hindari animasi simultan lebih dari 2 elemen
 - Selalu sediakan reduced-motion alternative
 ```
 
@@ -482,19 +454,7 @@ export function AnimatedCard({ children }: { children: ReactNode }) {
 
 ## 14. Warna & Kontras Mobile
 
-Layar HP sering digunakan di luar ruangan — kontras harus lebih tinggi:
-
-```
-Text utama pada background putih: gray-900 (kontras 21:1) ✅
-Text sekunder pada background putih: gray-600 (kontras 7:1) ✅
-Text caption pada background putih: gray-400 (kontras 3:1) — minimum ✅
-Text putih pada emerald-600: (kontras 4.5:1) ✅
-
-HINDARI:
-- gray-300 pada putih (kontras 1.88:1) ❌
-- emerald-300 pada putih (terlalu terang) ❌
-- Text kuning pada putih ❌
-```
+Pakai teks gelap pada panel krem dan pada tombol kuning. Teks kecil, termasuk caption, tetap membutuhkan kontras minimal 4,5:1. Teks besar dan indikator kontrol memerlukan minimal 3:1. Periksa keadaan fokus, tekan, dan terpilih pada latar yang sebenarnya. Untuk kamera atau ilustrasi, gunakan bidang solid atau lapisan yang kontrasnya teruji. [Palet dan contoh rasio](../DESIGN.md#palet-dan-peran-warna)
 
 ---
 
@@ -550,10 +510,9 @@ export default function ScanPage() {
 Selain checklist di SOP-12, halaman visitor wajib melewati ini:
 
 **Layout:**
-- [ ] Dibungkus `MobileShell`
-- [ ] Tidak ada elemen yang keluar dari max-width 430px
-- [ ] Tidak ada horizontal scroll yang tidak disengaja
-- [ ] `pb-20` ada di MobileShell untuk ruang bottom nav (kecuali halaman fullscreen)
+- [ ] Layout terbaca di lebar 320 dan 375 px, landscape, dan saat teks diperbesar
+- [ ] Gulir horizontal hanya terjadi pada komponen yang memang perlu digulir
+- [ ] Navigasi, CTA tetap, dan keyboard layar memberi ruang bagi isi, aksi, dan fokus
 
 **Touch & Interaksi:**
 - [ ] Semua tombol dan link min 44×44px

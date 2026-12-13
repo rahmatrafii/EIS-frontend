@@ -20,6 +20,12 @@ test.beforeEach(async ({ page, context, baseURL }) => {
   await page.route("**/api/v1/users/profile", route => route.fulfill({
     json: { success: true, data: { id: 1, name: "Pengunjung Uji", age: 24, ageCategory: "ADULT", role: "VISITOR" } },
   }));
+  await page.route("**/api/v1/sessions/current", route => route.fulfill({
+    json: { success: true, data: { activeSession: null, latestCompletedSession: null } },
+  }));
+  await page.route("**/api/v1/exhibits", route => route.fulfill({
+    json: { success: true, data: { items: [] } },
+  }));
 });
 
 test("pre-visit quiz retains answers after a failed submission on a small phone", async ({ page }) => {
@@ -101,4 +107,43 @@ test("pre-visit shows loading, load retry, an empty quiz and a working exit", as
   await expect(page.getByRole("heading", { name: "Soal kuis belum tersedia" })).toBeVisible();
   await page.getByRole("link", { name: "Tutup kuis" }).click();
   await expect(page).toHaveURL(/\/home$/);
+});
+
+test("question motion follows navigation direction and stops with reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.route("**/api/v1/quizzes/fetch?*", route => route.fulfill({
+    json: { success: true, data: { id: 9, quizType: "PRE_ZOO", questions } },
+  }));
+  await page.addInitScript(() => {
+    document.addEventListener("animationstart", ({ target }) => {
+      if (!(target instanceof HTMLFieldSetElement)) return;
+      const offset = Number.parseFloat(getComputedStyle(target).translate);
+      const previous = document.body.dataset.questionMotion ?? "";
+      document.body.dataset.questionMotion = `${previous}${Math.sign(offset)},`;
+    });
+  });
+
+  await page.goto("/quiz/pre-zoo");
+  const firstQuestion = page.getByRole("heading", { name: questions[0].questionText });
+  const secondQuestion = page.getByRole("heading", { name: questions[1].questionText });
+  const next = page.getByRole("button", { name: "Selanjutnya" });
+  const motion = page.locator("body");
+
+  await expect(motion).toHaveAttribute("data-question-motion", "0,");
+  await page.getByRole("radio", { name: questions[0].optionA }).check();
+  await next.click();
+  await expect(secondQuestion).toBeFocused();
+  await expect(motion).toHaveAttribute("data-question-motion", "0,1,");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+  await page.getByRole("button", { name: "Kembali", exact: true }).click();
+  await expect(firstQuestion).toBeFocused();
+  await expect(motion).toHaveAttribute("data-question-motion", "0,1,-1,");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await next.click();
+  await expect(secondQuestion).toBeFocused();
+  await expect(page.locator("fieldset")).toHaveCSS("animation-name", "none");
+  await expect(motion).toHaveAttribute("data-question-motion", "0,1,-1,");
 });

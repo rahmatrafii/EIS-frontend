@@ -121,6 +121,7 @@ export function OtpInput({
             type="text"
             inputMode="numeric"
             aria-label={`Digit kode OTP ${i + 1}`}
+            aria-invalid={hasError || undefined}
             pattern="[0-9]*"
             maxLength={1}
             value={values[i]}

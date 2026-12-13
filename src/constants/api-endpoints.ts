@@ -1,5 +1,6 @@
 // src/constants/api-endpoints.ts
 export const API = {
+  exhibits: "/exhibits",
   users: {
     register:   "/users/register",
     requestOtp: "/users/request-otp",

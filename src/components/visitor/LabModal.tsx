@@ -1,11 +1,11 @@
 ﻿"use client";
 
 import { useRouter, useParams } from "next/navigation";
-import { X, ChevronRight, Gamepad2, Layers, HelpCircle } from "lucide-react";
+import { ArrowRight, Gamepad2, Layers, Image as ImageIcon } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
 import { useVisitorLabGames } from "@/hooks/useVisitorLabGames";
-import { Button } from "@/components/ui/Button";
 import { MediaBottomSheet } from "./MediaBottomSheet";
+import styles from "./media-sheet.module.css";
 
 interface LabModalProps {
   isOpen: boolean;
@@ -15,19 +15,16 @@ interface LabModalProps {
 
 const gamePresentation = {
   DRAG_DROP: {
-    label: "Drag & Drop",
+    label: "Geser dan tempatkan",
     icon: Gamepad2,
-    color: "bg-secondary-container text-on-secondary-container border-secondary/20",
   },
   MATCHING: {
     label: "Pasangkan",
     icon: Layers,
-    color: "bg-surface-variant text-on-surface-variant border-outline-variant/10",
   },
   PICTURE_CHOICE: {
-    label: "Pilihan Bergambar",
-    icon: HelpCircle,
-    color: "bg-primary-container text-on-primary-container border-primary/20",
+    label: "Kuis bergambar",
+    icon: ImageIcon,
   },
 };
 
@@ -46,7 +43,7 @@ function LabGameList({ exhibitId, onSelect }: { exhibitId: number; onSelect: (ga
     return (
       <div className="grid justify-items-center gap-3 py-8 text-center">
         <p role="alert" className="text-on-surface-variant">Daftar game belum bisa dimuat.</p>
-        <Button type="button" size="lg" onClick={retry} className="rounded-full">Coba Lagi</Button>
+        <button type="button" onClick={retry} className={styles.action}>Coba lagi</button>
       </div>
     );
   }
@@ -56,25 +53,24 @@ function LabGameList({ exhibitId, onSelect }: { exhibitId: number; onSelect: (ga
   }
 
   return (
-    <div className="space-y-4 pt-6">
-      <p className="text-on-surface-variant">Pilih permainan untuk memulai.</p>
+    <div className={styles.stack}>
       {result.data.map(game => {
-        const { label, icon: Icon, color } = gamePresentation[game.gameType];
+        const { label, icon: Icon } = gamePresentation[game.gameType];
         return (
           <button
             key={game.id}
             type="button"
             onClick={() => onSelect(game.id)}
-            className="group flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-outline-variant/15 bg-white/70 p-3 text-left transition-colors hover:border-primary/25 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:p-4"
+            className={styles.selectGame}
           >
-            <div className={`flex size-11 shrink-0 items-center justify-center rounded-xl border shadow-inner sm:size-14 ${color}`}>
+            <span className={styles.gameIcon}>
               <Icon aria-hidden="true" className="size-6" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <span className="block font-plus-jakarta-sans text-sm font-bold text-on-surface [overflow-wrap:anywhere]">{game.title}</span>
-              <span className="mt-0.5 block font-inter text-[11px] font-semibold text-on-surface-variant">{label}</span>
-            </div>
-            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-outline transition-colors group-hover:text-primary" />
+            </span>
+            <span className={styles.gameLabel}>
+              <strong>{game.title}</strong>
+              <small>{label}</small>
+            </span>
+            <ArrowRight aria-hidden="true" size={18} className="shrink-0" />
           </button>
         );
       })}
@@ -86,25 +82,8 @@ export function LabModal({ isOpen, onClose, exhibitName }: LabModalProps) {
   const router = useRouter();
   const { exhibit_id: exhibitId } = useParams<{ exhibit_id: string }>();
 
-  const customHeader = (
-    <header className="px-edge-margin pb-3 shrink-0 flex items-start justify-between gap-3 border-b border-outline-variant/10 select-none">
-      <div>
-        <h1 className="font-plus-jakarta-sans text-lg font-black text-on-surface uppercase tracking-wider">Interactive Lab</h1>
-        <p className="font-inter text-xs text-on-surface-variant font-medium mt-0.5 [overflow-wrap:anywhere]">{exhibitName}</p>
-      </div>
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Tutup"
-        className="size-11 shrink-0 rounded-full bg-surface-container flex items-center justify-center text-on-surface hover:bg-surface-variant transition-colors cursor-pointer"
-      >
-        <X aria-hidden="true" className="size-5" />
-      </button>
-    </header>
-  );
-
   return (
-    <MediaBottomSheet isOpen={isOpen} onClose={onClose} title={`Interactive Lab ${exhibitName}`} customHeader={customHeader}>
+    <MediaBottomSheet isOpen={isOpen} onClose={onClose} title="Lab interaktif" subtitle={exhibitName}>
       <LabGameList
         exhibitId={Number(exhibitId)}
         onSelect={gameId => {

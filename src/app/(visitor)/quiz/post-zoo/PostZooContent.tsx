@@ -1,30 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { VisitorConfirmDialog } from "@/components/visitor/VisitorConfirmDialog";
-import { motion, AnimatePresence } from "framer-motion";
-import { Check, X, RefreshCw, TrendingUp, AlertTriangle } from "lucide-react";
+import { ArrowRight, Check, TriangleAlert, X } from "lucide-react";
 
+import { Button } from "@/components/ui/Button";
+import { VisitorConfirmDialog } from "@/components/visitor/VisitorConfirmDialog";
+import { VisitScoreComparison } from "@/components/visitor/VisitScoreComparison";
+import { ROUTES } from "@/constants/routes";
 import { useSession } from "@/hooks/useSession";
 import { useQuiz } from "@/hooks/useQuiz";
+import { cn } from "@/lib/cn";
+import { clearActiveSessionId } from "@/lib/token";
 import { endSession } from "@/services/session.service";
 import { getQuizResult } from "@/services/quiz.service";
-import { ROUTES } from "@/constants/routes";
-import { Button } from "@/components/ui/Button";
-import { QuizOption } from "@/components/visitor/QuizOption";
-import { PageLoader } from "@/components/ui/PageLoader";
-import { clearActiveSessionId } from "@/lib/token";
 import type { QuizResultComparison } from "@/types/quiz.types";
 
-// Peta jawaban benar statis untuk seluruh 37 pertanyaan di database.
-// Digunakan untuk menampilkan review detail jawaban benar/salah secara instan di Phase 2.
-const CORRECT_OPTIONS_MAP: Record<number, "A" | "B" | "C" | "D"> = {
-  1: "A", 2: "C", 3: "A", 4: "B", 5: "B", 6: "C", 7: "A", 8: "B", 9: "A", 10: "C",
-  11: "A", 12: "C", 13: "B", 14: "B", 15: "A", 16: "B", 17: "B", 18: "B", 19: "B", 20: "C",
-  21: "B", 22: "B", 23: "B", 24: "A", 25: "B", 26: "B", 27: "A", 28: "A", 29: "C", 30: "C",
-  31: "B", 32: "C", 33: "B", 34: "B", 35: "B", 36: "B", 37: "B"
-};
+import styles from "../pre-zoo/pre-zoo.module.css";
+
+const choices = ["A", "B", "C", "D"] as const;
 
 export function PostZooContent() {
   const router = useRouter();
@@ -45,6 +41,7 @@ export function PostZooContent() {
   } = useQuiz("POST_ZOO");
 
   const [activeSessionId, setActiveSessionId] = useState<number | null>(null);
+  const [direction, setDirection] = useState<"forward" | "backward" | null>(null);
   const [phase, setPhase] = useState<"quiz" | "result">("quiz");
   const [showExitModal, setShowExitModal] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
@@ -53,7 +50,6 @@ export function PostZooContent() {
   const [comparison, setComparison] = useState<QuizResultComparison | null>(null);
   const finishingRef = useRef(false);
 
-  // Inisialisasi sesi kunjungan di awal load halaman
   const loadVisitQuiz = useCallback(async () => {
     try {
       const sessionId = await initializeSession({ createIfMissing: false });
@@ -78,25 +74,30 @@ export function PostZooContent() {
     return () => window.clearTimeout(timer);
   }, [loadVisitQuiz]);
 
-  const activeError = sessionError || (!quiz ? quizError : null);
-  const isLoading = isSessionLoading || isQuizLoading;
-  const preTestScore = comparison?.hasPreZoo === false ? null : comparison?.preZooScore ?? null;
-  const postTestScore = comparison?.postZooScore ?? submittedResult?.finalScore;
-  const knowledgeGain = preTestScore === null ? null : comparison?.knowledgeGain ?? null;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const focusOnChange = useRef(false);
+  const submitErrorRef = useRef<HTMLDivElement>(null);
+  const isLoading = isSessionLoading || isQuizLoading || isVerifying;
+  const loadError = sessionError || (!quiz ? quizError : null);
+  const submitError = quiz && phase === "quiz" ? quizError : null;
+  const hasSavedAnswers = !!(submittedResult || comparison?.hasPostZoo);
+  const selected = currentQuestion ? answers[currentQuestion.id] : undefined;
+  const total = quiz?.questions.length ?? 0;
+  const step = currentIndex + 1;
+  const hasQuestion = phase === "quiz" && !hasSavedAnswers && !!currentQuestion;
+  const heading = phase === "result" ? "Hasil kuis akhir" : "Kuis akhir";
+  const resultHref = `${ROUTES.visitResult}?session_id=${activeSessionId}`;
 
-  // Fungsi dinamis untuk memetakan nama kandang dan emoji berdasarkan teks soal
-  const getExhibitBadge = (questionText: string): string => {
-    const text = questionText.toLowerCase();
-    if (text.includes("singa")) return "🦁 Singa";
-    if (text.includes("komodo")) return "🦎 Komodo";
-    if (text.includes("harimau")) return "🐯 Harimau Sumatera";
-    if (text.includes("gajah")) return "🐘 Gajah Sumatra";
-    if (text.includes("orangutan")) return "🦧 Orangutan Kalimantan";
-    if (text.includes("badak")) return "🦏 Badak Jawa";
-    if (text.includes("penyu")) return "🐢 Penyu Raksasa";
-    if (text.includes("burung") || text.includes("kolibri") || text.includes("pinguin") || text.includes("kelelawar")) return "🐦 Fauna Avian";
-    return "🐾 Satwa ZOO";
-  };
+  useEffect(() => {
+    if (focusOnChange.current && headingRef.current) {
+      headingRef.current.focus();
+      focusOnChange.current = false;
+    }
+  }, [currentIndex, phase]);
+
+  useEffect(() => {
+    if (!isFinishing && (submitError || finishError)) submitErrorRef.current?.focus();
+  }, [submitError, finishError, isFinishing]);
 
   async function handleFinishVisit() {
     if (!activeSessionId || finishingRef.current) return;
@@ -133,6 +134,7 @@ export function PostZooContent() {
       const result = await getQuizResult(activeSessionId);
       if (result.success && result.data.hasPostZoo) setComparison(result.data);
 
+      focusOnChange.current = true;
       setPhase("result");
       window.scrollTo(0, 0);
     } catch (err) {
@@ -144,352 +146,184 @@ export function PostZooContent() {
     }
   }
 
-  async function handleNextStep() {
-    if (!quiz || !currentQuestion || !answers[currentQuestion.id]) return;
-    if (currentIndex < quiz.questions.length - 1) {
-      nextQuestion();
-      return;
-    }
-    await handleFinishVisit();
+  function navigateQuestion(nextDirection: "forward" | "backward") {
+    focusOnChange.current = true;
+    setDirection(nextDirection);
+    if (nextDirection === "forward") nextQuestion();
+    else prevQuestion();
   }
-
-  // State: Loading
-  if (isLoading || isFinishing || isVerifying) {
-    return (
-      <PageLoader
-        text={isFinishing ? "Menyelesaikan kunjungan..." : "Menyiapkan kuis untuk Anda..."}
-        minHeight="min-h-[60vh]"
-      />
-    );
-  }
-
-  // State: Error
-  if (activeError) {
-    return (
-      <div className="flex-1 flex flex-col justify-center items-center bg-background p-6 text-center min-h-[60vh]">
-        <div className="p-4 bg-error-container/40 rounded-full mb-4">
-          <RefreshCw className="h-8 w-8 text-error animate-spin" />
-        </div>
-        <h3 className="font-plus-jakarta-sans text-[18px] font-bold text-on-surface mb-2">
-          Terjadi Kesalahan
-        </h3>
-        <p className="font-inter text-sm text-on-surface-variant mb-6 max-w-[280px]">
-          {activeError}
-        </p>
-        <Button
-          onClick={() => {
-            setIsVerifying(true);
-            void loadVisitQuiz();
-          }}
-          className="bg-primary text-on-primary px-6 rounded-full"
-        >
-          Coba Lagi
-        </Button>
-      </div>
-    );
-  }
-
-  if (phase === "quiz" && (submittedResult || comparison?.hasPostZoo)) {
-    return (
-      <main className="flex min-h-[60vh] flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-        <h1 className="text-lg font-bold text-on-surface">Jawaban kuis akhir sudah tersimpan</h1>
-        <div className="max-w-sm text-sm text-on-surface-variant">
-          {finishError ? (
-            <p role="alert" className="text-error">Kunjungan belum berhasil diakhiri. {finishError}</p>
-          ) : (
-            <p>Akhiri kunjungan untuk melihat ringkasan.</p>
-          )}
-        </div>
-        <Button onClick={handleFinishVisit} className="min-h-12 rounded-full px-6">
-          {finishError ? "Coba Lagi Akhiri Kunjungan" : "Akhiri Kunjungan"}
-        </Button>
-      </main>
-    );
-  }
-
-  if (!quiz || quiz.questions.length === 0) {
-    return (
-      <div className="flex-1 flex flex-col justify-center items-center bg-background p-6 min-h-[60vh]">
-        <p className="font-inter text-sm text-on-surface-variant">Soal kuis tidak tersedia.</p>
-      </div>
-    );
-  }
-
-  const questions = quiz.questions;
-  const currentQ = questions[currentIndex];
-  const progressPercent = ((currentIndex + 1) / questions.length) * 100;
-  const selectedOption = answers[currentQ.id];
 
   return (
-    <div className="flex flex-col min-h-dvh bg-background">
-      {/* Header */}
-      <header className="bg-primary-container text-on-primary sticky top-0 z-40 transition-all duration-300">
-        <div className="flex items-center justify-between px-edge-margin min-h-14 max-w-xl mx-auto">
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => setShowExitModal(true)}
-            aria-label="Tutup kuis"
-            className="size-11 shrink-0 flex items-center justify-center rounded-full active:scale-95 transition-transform"
-          >
-            <X className="w-6 h-6 text-on-primary" />
-          </button>
-          <h1 className="font-plus-jakarta-sans text-lg font-bold text-on-primary">Kuis Akhir</h1>
-          <div className="bg-white/20 px-3 py-1 rounded-full">
-            <span className="text-[10px] font-bold tracking-wider text-on-primary">POST-TEST</span>
+    <main lang="id" className={cn(styles.page, "flex flex-1 px-4 pt-5 pb-visitor-safe sm:px-8 sm:pt-9")}>
+      <div className="mx-auto w-full min-w-0 max-w-[45rem] space-y-4 sm:space-y-5">
+        <header className={styles.header}>
+          <div className={styles.headerTitle}>
+            <h1 ref={phase === "result" ? headingRef : undefined} tabIndex={phase === "result" ? -1 : undefined}>
+              {heading}
+            </h1>
+            {phase === "quiz" && <p>Setelah menjelajah</p>}
           </div>
-        </div>
-        <div className="pb-3 px-edge-margin text-center">
-          <p className="text-on-primary/70 text-sm font-medium">Seberapa banyak yang kamu pelajari hari ini?</p>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="flex-1 pb-5">
-        <AnimatePresence mode="wait">
-          {phase === "quiz" ? (
-            <motion.div
-              key="quiz-phase"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.3 }}
-              className="mx-auto mt-4 w-full max-w-xl space-y-4 px-edge-margin"
-            >
-              {/* Quiz Progress Header */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-plus-jakarta-sans text-xs font-bold text-on-surface-variant">
-                  Soal {currentIndex + 1} dari {questions.length}
-                </span>
-                <div className="bg-secondary-container text-on-secondary-container px-3 py-1 rounded-full text-xs font-semibold">
-                  {getExhibitBadge(currentQ.questionText)}
-                </div>
-              </div>
-
-              {/* Progress Bar */}
-              <div className="w-full h-2 bg-surface-container-highest rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-primary-container transition-all duration-500 ease-out"
-                  style={{ width: `${progressPercent}%` }}
-                ></div>
-              </div>
-
-              {/* Question Card */}
-              <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-outline-variant/30">
-                <span className="inline-block bg-primary/10 text-primary px-3 py-1 rounded-full text-[10px] font-bold mb-3 uppercase tracking-widest">
-                  Soal {currentIndex + 1}
-                </span>
-                <h2 className="font-plus-jakarta-sans text-lg font-bold text-on-surface leading-snug text-balance [overflow-wrap:anywhere]">
-                  {currentQ.questionText}
-                </h2>
-              </div>
-
-              {/* Options */}
-              <div className="space-y-3">
-                {(["A", "B", "C", "D"] as const).map((opt) => {
-                  const optionText =
-                    opt === "A"
-                      ? currentQ.optionA
-                      : opt === "B"
-                      ? currentQ.optionB
-                      : opt === "C"
-                      ? currentQ.optionC
-                      : currentQ.optionD;
-
-                  return (
-                    <QuizOption
-                      key={opt}
-                      label={opt}
-                      text={optionText}
-                      isSelected={selectedOption === opt}
-                      onSelect={() => selectAnswer(currentQ.id, opt)}
-                    />
-                  );
-                })}
-              </div>
-            </motion.div>
-          ) : (
-            <motion.div
-              key="results-phase"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.3 }}
-              className="mx-auto mt-4 w-full max-w-xl space-y-4 px-edge-margin"
-            >
-              {/* Comparison Card */}
-              <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-outline-variant/30 text-center overflow-hidden relative">
-                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-secondary"></div>
-                <h3 className="font-plus-jakarta-sans text-sm font-bold text-on-surface mb-6">
-                  Perkembangan Pengetahuanmu 📈
-                </h3>
-
-                <div className="flex justify-around items-center mb-6">
-                  <div className="flex flex-col items-center">
-                    <span className="text-on-surface-variant font-plus-jakarta-sans text-xs font-bold mb-1">
-                      Sebelum
-                    </span>
-                    <div className="text-3xl font-extrabold text-on-surface-variant/40">
-                      {preTestScore ?? "–"}
-                    </div>
+          <div className={styles.habitat} aria-hidden="true">
+            <Image src="/images/welcome/rainforest.webp" alt="" fill unoptimized className={styles.forest} />
+            <Image src="/images/welcome/macaw.webp" alt="" width={140} height={186} sizes="112px" className={cn(styles.frog, "max-h-[95%] object-contain object-bottom")} />
+          </div>
+          {hasQuestion && !isFinishing && (
+            <button type="button" className={styles.exit} aria-label="Tutup kuis" aria-haspopup="dialog" onClick={() => setShowExitModal(true)}>
+              <X aria-hidden="true" size={20} />
+            </button>
+          )}
+          {(isLoading || hasQuestion) && (
+            <div className={styles.headerDetail}>
+              {isLoading ? <div className={styles.progressPlaceholder} aria-hidden="true" /> : (
+                <>
+                  <p className="mb-2 text-sm font-semibold">Soal {step} dari {total}</p>
+                  <progress className="sr-only" aria-label="Progres kuis" max={total} value={step} />
+                  <div className={styles.progressTrack} aria-hidden="true">
+                    <div className={styles.progressFill} style={{ scale: `${step / total} 1` }} />
                   </div>
-                  <div className="flex flex-col items-center">
-                    <TrendingUp className="text-secondary w-10 h-10 font-bold" />
-                    <span className="text-secondary font-bold text-xs mt-1">
-                      {knowledgeGain === null ? "–" : `+${knowledgeGain}%`}
-                    </span>
-                  </div>
-                  <div className="flex flex-col items-center">
-                    <span className="text-on-surface-variant font-plus-jakarta-sans text-xs font-bold mb-1">
-                      Sesudah
-                    </span>
-                    <div className="text-5xl font-extrabold text-primary">
-                      {postTestScore}
-                    </div>
-                  </div>
-                </div>
+                </>
+              )}
+            </div>
+          )}
+          {phase === "result" && submittedResult && (
+            <div className={cn(styles.headerDetail, styles.resultDetails)}>
+              <p className={styles.score}>
+                <strong>{submittedResult.correctAnswers}<span> / {submittedResult.totalQuestions}</span></strong>
+                jawaban benar
+              </p>
+              <Link href={resultHref} className={cn(styles.action, styles.primary, "w-full px-4 sm:w-auto")}>
+                Lihat hasil kunjungan <ArrowRight aria-hidden="true" size={17} />
+              </Link>
+            </div>
+          )}
+        </header>
 
-                {knowledgeGain !== null && knowledgeGain > 0 && (
-                  <div className="bg-secondary-container/30 text-on-secondary-container px-4 py-3 rounded-xl inline-flex items-center gap-2">
-                    <span className="text-xl">🚀</span>
-                    <span className="font-bold text-xs">
-                      Pengetahuanmu meningkat +{knowledgeGain} poin!
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* Answer Summary */}
-              <div className="space-y-4">
-                <h4 className="font-plus-jakarta-sans text-sm font-bold text-on-surface px-1">
-                  Ringkasan Jawaban
-                </h4>
-                {questions.map((q) => {
-                  const userAns = answers[q.id];
-                  const serverAns = submittedResult?.answers?.find((ans) => ans.questionId === q.id);
-                  const correctAns = serverAns?.correctOption || CORRECT_OPTIONS_MAP[q.id] || "A";
-                  const isCorrect = serverAns ? serverAns.isCorrect : (userAns === correctAns);
-
-                  const correctText =
-                    correctAns === "A"
-                      ? q.optionA
-                      : correctAns === "B"
-                      ? q.optionB
-                      : correctAns === "C"
-                      ? q.optionC
-                      : q.optionD;
-
-                  return (
-                    <div
-                      key={q.id}
-                      className="bg-white rounded-xl p-4 border border-outline-variant/30 flex gap-4 items-start shadow-sm"
-                    >
-                      <div
-                        className={`mt-1 w-8 h-8 flex-shrink-0 rounded-full flex items-center justify-center ${
-                          isCorrect ? "bg-secondary/10 text-secondary" : "bg-error/10 text-error"
-                        }`}
-                      >
-                        {isCorrect ? (
-                          <Check className="w-5 h-5 font-bold" />
-                        ) : (
-                          <X className="w-5 h-5 font-bold" />
-                        )}
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex justify-between items-start mb-1">
-                          <span className="font-plus-jakarta-sans text-xs font-bold text-on-surface-variant">
-                            {getExhibitBadge(q.questionText)}
-                          </span>
+        {isLoading ? (
+          <section className={cn(styles.panel, styles.state, "p-5 sm:p-7")}>
+            <p role="status" className="text-sm text-[var(--quiz-muted)]">Menyiapkan kuis…</p>
+          </section>
+        ) : phase === "result" ? (
+          <>
+            <VisitScoreComparison
+              before={comparison?.hasPreZoo === false ? null : comparison?.preZooScore ?? null}
+              after={comparison?.postZooScore ?? submittedResult?.finalScore ?? null}
+            />
+            {quiz && (
+              <section className={cn(styles.panel, styles.review, "p-4 sm:p-7")} aria-labelledby="post-quiz-review">
+                <h2 id="post-quiz-review" className="font-plus-jakarta-sans text-xl font-bold tracking-tight">Ringkasan jawaban</h2>
+                <ol className="mt-3 divide-y divide-[var(--quiz-line)]">
+                  {quiz.questions.map((question, index) => {
+                    const answer = submittedResult?.answers?.find(entry => entry.questionId === question.id);
+                    const chosen = answer?.chosenOption ?? answers[question.id];
+                    return (
+                      <li key={question.id} className="flex min-w-0 gap-3 py-3">
+                        <span className={styles.reviewNumber} aria-hidden="true">{index + 1}.</span>
+                        <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
+                          <h3 className="text-sm font-semibold sm:text-base">{question.questionText}</h3>
+                          {chosen && <p className="text-sm text-[var(--quiz-muted)]">Jawabanmu: {question[`option${chosen}`]}</p>}
+                          {answer && (
+                            <p className={cn(styles.reviewStatus, answer.isCorrect ? styles.correct : styles.incorrect)}>
+                              {answer.isCorrect ? <Check aria-hidden="true" size={16} /> : <X aria-hidden="true" size={16} />}
+                              {answer.isCorrect ? "Benar" : "Kurang tepat"}
+                            </p>
+                          )}
+                          {answer && !answer.isCorrect && answer.correctOption && (
+                            <p className="text-sm text-[var(--quiz-green)]">
+                              <strong>Kunci jawaban</strong> {question[`option${answer.correctOption}`]}
+                            </p>
+                          )}
                         </div>
-                        <p className="text-sm font-medium text-on-surface leading-snug line-clamp-2">
-                          {q.questionText}
-                        </p>
-                        {!isCorrect && (
-                          <p className="mt-2 text-xs text-secondary font-semibold">
-                            Jawaban benar: {correctText}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            )}
+          </>
+        ) : hasSavedAnswers ? (
+          <section className={cn(styles.panel, styles.state, "space-y-3 p-5 sm:p-7")}>
+            <h2 className="font-plus-jakarta-sans text-xl font-bold">Jawaban kuis akhir sudah tersimpan</h2>
+            {finishError
+              ? <div ref={submitErrorRef} role="alert" tabIndex={-1} className="text-sm text-error">{finishError}</div>
+              : <p className="text-sm text-[var(--quiz-muted)]">Akhiri kunjungan untuk melihat ringkasannya.</p>}
+            <Button type="button" className={cn(styles.action, styles.primary, "px-4")} onClick={handleFinishVisit} disabled={isFinishing}>
+              {isFinishing ? "Menyelesaikan…" : finishError ? "Coba akhiri kunjungan lagi" : "Akhiri kunjungan"}
+            </Button>
+            {isFinishing && <p className="sr-only" role="status">Menyelesaikan kunjungan.</p>}
+          </section>
+        ) : loadError || !currentQuestion ? (
+          <section className={cn(styles.panel, styles.state, "space-y-3 p-5 sm:p-7")}>
+            <h2 className="font-plus-jakarta-sans text-xl font-bold">
+              {loadError ? "Kuis belum bisa dimuat" : activeSessionId ? "Soal kuis belum tersedia" : "Belum ada kunjungan aktif"}
+            </h2>
+            {loadError && <p role="alert" className="text-sm text-error">{loadError}</p>}
+            <div className="flex flex-wrap gap-2">
+              {loadError && (
+                <Button type="button" className={cn(styles.action, styles.primary, "px-4")} onClick={() => {
+                  setIsVerifying(true);
+                  void loadVisitQuiz();
+                }}>Muat ulang kuis</Button>
+              )}
+              <Link href={ROUTES.home} className={cn(styles.action, loadError ? styles.secondary : styles.primary, "px-4")}>
+                Kembali ke beranda
+              </Link>
+            </div>
+          </section>
+        ) : (
+          <form className={cn(styles.panel, styles.quizForm)} onSubmit={event => {
+            event.preventDefault();
+            if (!selected || isFinishing) return;
+            if (step === total) void handleFinishVisit();
+            else navigateQuestion("forward");
+          }}>
+            <fieldset key={currentQuestion.id} aria-labelledby="post-quiz-question" disabled={isFinishing} data-direction={direction ?? undefined} className={cn(styles.question, "min-w-0 p-4 sm:p-7")}>
+              <h2 id="post-quiz-question" tabIndex={-1} ref={headingRef} className="font-plus-jakarta-sans text-[1.375rem] leading-[1.35] font-bold tracking-tight text-balance [overflow-wrap:anywhere] sm:text-[1.75rem]">
+                {currentQuestion.questionText}
+              </h2>
+              <p className="mt-1.5 text-sm text-[var(--quiz-muted)]">Pilih satu jawaban.</p>
+              <div className="mt-4 grid gap-2.5 sm:mt-5">
+                {choices.map(choice => (
+                  <label key={choice} className={styles.answer} data-selected={choice === selected}>
+                    <span aria-hidden="true" className={styles.optionKey}>{choice}</span>
+                    <span className="min-w-0 text-sm leading-relaxed font-medium [overflow-wrap:anywhere] sm:text-base">{currentQuestion[`option${choice}`]}</span>
+                    <input className="size-4" type="radio" name="post-visit-answer" value={choice} checked={choice === selected} onChange={() => selectAnswer(currentQuestion.id, choice)} />
+                  </label>
+                ))}
               </div>
-
-              {/* Results CTA */}
-              <button
-                onClick={() => router.push(`${ROUTES.visitResult}?session_id=${activeSessionId}`)}
-                className="w-full bg-primary-container text-on-primary py-4 rounded-full font-bold flex items-center justify-center gap-2 shadow-lg active:scale-95 transition-all text-sm"
-              >
-                Lihat Ringkasan Kunjungan 📊
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </main>
-
-      {/* Fixed Navigation Bottom */}
-      {phase === "quiz" && (
-        <div className="sticky bottom-0 w-full bg-surface/95 backdrop-blur-md px-edge-margin pt-3 pb-visitor-safe border-t border-outline-variant/30 z-30">
-          {(finishError || quizError) && (
-            <p role="alert" className="mx-auto mb-2 max-w-lg text-sm text-error">
-              {finishError || quizError} Pilih Selesai untuk mencoba lagi.
-            </p>
-          )}
-          <div className="mx-auto flex w-full max-w-lg gap-2 sm:gap-4">
-            <button
-              onClick={prevQuestion}
-              disabled={currentIndex === 0}
-              className={`flex-1 min-h-12 min-w-0 px-3 rounded-full font-bold transition-all text-sm ${
-                currentIndex === 0
-                  ? "bg-surface-container-highest text-on-surface-variant/40 cursor-not-allowed"
-                  : "bg-surface-container-high text-on-surface active:scale-95"
-              }`}
-            >
-              Kembali
-            </button>
-            <button
-              onClick={handleNextStep}
-              disabled={!selectedOption}
-              className={`flex-[1.5] min-h-12 min-w-0 px-3 rounded-full font-bold transition-all shadow-md flex items-center justify-center gap-2 text-sm ${
-                !selectedOption
-                  ? "bg-primary-container/40 text-on-primary/60 cursor-not-allowed"
-                  : "bg-primary-container text-on-primary active:scale-95"
-              }`}
-            >
-              {currentIndex === questions.length - 1 ? "Selesai" : "Selanjutnya"}
-              <ArrowRightIcon />
-            </button>
-          </div>
-        </div>
-      )}
+            </fieldset>
+            {submitError && (
+              <div className="mx-4 mb-3 rounded-xl border border-error/35 bg-error-container/35 p-3 text-sm leading-relaxed text-on-error-container sm:mx-7" ref={submitErrorRef} role="alert" tabIndex={-1}>
+                <p className="font-semibold">Pengiriman jawaban belum terkonfirmasi.</p>
+                <p>{submitError} Pilihanmu masih tersimpan di kuis ini.</p>
+              </div>
+            )}
+            <footer className={cn(styles.actions, "border-t border-[var(--quiz-line)] p-4 sm:px-7")}>
+              {step > 1 && (
+                <Button type="button" variant="ghost" className={cn(styles.action, styles.secondary, "px-3")} disabled={isFinishing} onClick={() => navigateQuestion("backward")}>
+                  Kembali
+                </Button>
+              )}
+              <Button type="submit" disabled={!selected || isFinishing} className={cn(styles.action, styles.primary, "px-3 sm:px-5")}>
+                {isFinishing ? "Menyimpan…" : step < total ? "Selanjutnya" : submitError ? "Coba kirim lagi" : "Selesai & lihat hasil"}
+                {!isFinishing && <ArrowRight aria-hidden="true" size={17} className="shrink-0" />}
+              </Button>
+              {isFinishing && <span className="sr-only" role="status">Menyimpan jawaban kuis dan mengakhiri kunjungan.</span>}
+            </footer>
+          </form>
+        )}
+      </div>
 
       <VisitorConfirmDialog
         isOpen={showExitModal}
-        title="Batalkan Kuis?"
-        description="Progres kuis kamu tidak akan tersimpan jika kamu keluar sekarang."
-        icon={AlertTriangle}
-        cancelLabel="Lanjutkan Kuis"
-        confirmLabel="Ya, Keluar Saja"
+        title="Keluar dari kuis akhir?"
+        description="Pilihan jawaban yang belum dikirim akan hilang."
+        icon={TriangleAlert}
+        cancelLabel="Lanjutkan kuis"
+        confirmLabel="Keluar dari kuis"
         danger
         onClose={() => setShowExitModal(false)}
         onConfirm={() => router.push(ROUTES.home)}
       />
-    </div>
-  );
-}
-
-// Komponen SVG Panah ke Kanan Sederhana untuk Tombol Navigasi
-function ArrowRightIcon() {
-  return (
-    <svg
-      className="w-4 h-4 text-current"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      viewBox="0 0 24 24"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
-    </svg>
+    </main>
   );
 }

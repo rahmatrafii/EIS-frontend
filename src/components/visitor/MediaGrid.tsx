@@ -1,29 +1,31 @@
 "use client";
 
-import { cn } from "@/lib/cn";
+import { Gamepad2, Headphones, Image as ImageIcon, Play } from "lucide-react";
 import { recordInteraction } from "@/services/track.service";
 
-const mediaTypeMap = {
-  audio: "AUDIO",
-  video: "VIDEO",
-  infographic: "IMAGE_INFOGRAPHIC",
-  lab: "INTERACTIVE_LAB",
-} as const;
+import type { MediaType } from "@/types/exhibit.types";
 
-type ExhibitMedia = keyof typeof mediaTypeMap;
+import styles from "./media-grid.module.css";
+
+const mediaOptions = [
+  { type: "audio", trackingType: "AUDIO", label: "Audio", icon: Headphones },
+  { type: "video", trackingType: "VIDEO", label: "Video", icon: Play },
+  { type: "infographic", trackingType: "IMAGE_INFOGRAPHIC", label: "Infografis", icon: ImageIcon },
+  { type: "lab", trackingType: "INTERACTIVE_LAB", label: "Lab interaktif", icon: Gamepad2 },
+] as const;
 
 interface MediaGridProps {
   interactionId: number | null;
-  onMediaClick: (type: ExhibitMedia) => void;
-  className?: string;
+  mediaUrls: Record<Exclude<MediaType, "lab">, string | undefined>;
+  onMediaClick: (type: MediaType) => void;
 }
 
-export function MediaGrid({ interactionId, onMediaClick, className }: MediaGridProps) {
-  function handleMediaClick(type: ExhibitMedia) {
+export function MediaGrid({ interactionId, mediaUrls, onMediaClick }: MediaGridProps) {
+  function handleMediaClick({ type, trackingType }: (typeof mediaOptions)[number]) {
     onMediaClick(type);
     if (!interactionId) return;
 
-    void recordInteraction({ interactionId, mediaType: mediaTypeMap[type] })
+    void recordInteraction({ interactionId, mediaType: trackingType })
       .then((result) => {
         if (!result.success) console.warn("Gagal mencatat interaksi:", result.error.message);
       })
@@ -31,73 +33,29 @@ export function MediaGrid({ interactionId, onMediaClick, className }: MediaGridP
   }
 
   return (
-    <div className={cn("grid grid-cols-2 gap-2.5 sm:gap-3.5", className)}>
-      {/* Audio Card */}
-      <button
-        onClick={() => handleMediaClick("audio")}
-        className="bg-white/60 hover:bg-white min-w-0 p-3 sm:p-4 rounded-2xl flex flex-col gap-2.5 items-start border border-outline-variant/15 hover:border-primary/25 hover:shadow-md transition-all duration-300 text-left cursor-pointer w-full select-none active:scale-[0.97]"
-      >
-        <div className="w-11 h-11 rounded-2xl bg-orange-100/50 flex items-center justify-center text-orange-600 shadow-inner shrink-0 border border-orange-200/20">
-          <span className="material-symbols-outlined font-variation-fill" style={{ fontVariationSettings: "'FILL' 1" }}>
-            music_note
-          </span>
-        </div>
-        <div>
-          <div className="font-plus-jakarta-sans text-sm text-on-surface font-bold [overflow-wrap:anywhere]">Audio</div>
-          <div className="font-inter text-xs text-on-surface-variant font-medium mt-0.5">Dengar suaranya</div>
-        </div>
-      </button>
+    <div className={styles.grid}>
+      {mediaOptions.map((option) => {
+        const { type, label, icon: Icon } = option;
+        const unavailable = type !== "lab" && !mediaUrls[type];
 
-      {/* Video Card */}
-      <button
-        onClick={() => handleMediaClick("video")}
-        className="bg-white/60 hover:bg-white min-w-0 p-3 sm:p-4 rounded-2xl flex flex-col gap-2.5 items-start border border-outline-variant/15 hover:border-primary/25 hover:shadow-md transition-all duration-300 text-left cursor-pointer w-full select-none active:scale-[0.97]"
-      >
-        <div className="w-11 h-11 rounded-2xl bg-blue-100/50 flex items-center justify-center text-blue-600 shadow-inner shrink-0 border border-blue-200/20">
-          <span className="material-symbols-outlined font-variation-fill" style={{ fontVariationSettings: "'FILL' 1" }}>
-            movie
-          </span>
-        </div>
-        <div>
-          <div className="font-plus-jakarta-sans text-sm text-on-surface font-bold [overflow-wrap:anywhere]">Video</div>
-          <div className="font-inter text-xs text-on-surface-variant font-medium mt-0.5">Tonton videonya</div>
-        </div>
-      </button>
-
-      {/* Infographic Card */}
-      <button
-        onClick={() => handleMediaClick("infographic")}
-        className="bg-white/60 hover:bg-white min-w-0 p-3 sm:p-4 rounded-2xl flex flex-col gap-2.5 items-start border border-outline-variant/15 hover:border-primary/25 hover:shadow-md transition-all duration-300 text-left cursor-pointer w-full select-none active:scale-[0.97]"
-      >
-        <div className="w-11 h-11 rounded-2xl bg-purple-100/50 flex items-center justify-center text-purple-600 shadow-inner shrink-0 border border-purple-200/20">
-          <span className="material-symbols-outlined font-variation-fill" style={{ fontVariationSettings: "'FILL' 1" }}>
-            image
-          </span>
-        </div>
-        <div>
-          <div className="font-plus-jakarta-sans text-sm text-on-surface font-bold [overflow-wrap:anywhere]">Infografis</div>
-          <div className="font-inter text-xs text-on-surface-variant font-medium mt-0.5">Lihat faktanya</div>
-        </div>
-      </button>
-
-      {/* Interactive Lab Card */}
-      <button
-        onClick={() => handleMediaClick("lab")}
-        className="bg-white/60 hover:bg-white min-w-0 p-3 sm:p-4 rounded-2xl flex flex-col gap-2.5 items-start border border-outline-variant/15 hover:border-primary/25 hover:shadow-md transition-all duration-300 text-left relative overflow-hidden cursor-pointer w-full select-none active:scale-[0.97]"
-      >
-        <div className="absolute top-0 right-0 bg-primary-container text-on-primary-container font-plus-jakarta-sans text-[9px] px-2.5 py-1 rounded-bl-xl font-bold uppercase tracking-wider">
-          3 GAME
-        </div>
-        <div className="w-11 h-11 rounded-2xl bg-[#95f8a7]/30 flex items-center justify-center text-primary shadow-inner shrink-0 border border-primary/20">
-          <span className="material-symbols-outlined font-variation-fill" style={{ fontVariationSettings: "'FILL' 1" }}>
-            sports_esports
-          </span>
-        </div>
-        <div>
-          <div className="font-plus-jakarta-sans text-sm text-on-surface font-bold [overflow-wrap:anywhere]">Lab Interaktif</div>
-          <div className="font-inter text-xs text-on-surface-variant font-medium mt-0.5">Mainkan gamenya</div>
-        </div>
-      </button>
+        return (
+          <button
+            key={type}
+            type="button"
+            className={styles.option}
+            data-media={type}
+            disabled={unavailable}
+            aria-haspopup={unavailable ? undefined : "dialog"}
+            onClick={() => handleMediaClick(option)}
+          >
+            <span className={styles.icon}>
+              <Icon aria-hidden="true" />
+            </span>
+            <span className={styles.label}>{label}</span>
+            {unavailable && <span className={styles.unavailable}>Belum tersedia</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -1,12 +1,14 @@
-// src/app/(visitor)/home/HomeContent.tsx
+﻿// src/app/(visitor)/home/HomeContent.tsx
 "use client";
 
+import { APP_NAME } from "@/constants/env";
 import { formatInteractionDuration } from "@/lib/exhibit-time";
 
 import { useEffect, useState, useCallback } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, RefreshCw } from "lucide-react";
-import { motion } from "framer-motion";
+import { ArrowRight, Binoculars, Compass, LogOut, MapPin, PawPrint, RefreshCw, ScanLine } from "lucide-react";
 
 import { getUserProfile } from "@/services/auth.service";
 import { getCurrentSessions, startSession } from "@/services/session.service";
@@ -15,10 +17,15 @@ import { getRetentionStatus } from "@/services/quiz.service";
 import { ROUTES } from "@/constants/routes";
 import { PageTransition } from "@/components/layout/PageTransition";
 import { SessionTimer } from "@/components/visitor/SessionTimer";
+import { ExhibitCatalog } from "@/components/visitor/ExhibitCatalog";
 import { VisitorConfirmDialog } from "@/components/visitor/VisitorConfirmDialog";
 import { RetentionStatusCard } from "@/components/visitor/RetentionStatusCard";
-import { PageLoader } from "@/components/ui/PageLoader";
+import styles from "@/components/visitor/visit.module.css";
+import home from "./home.module.css";
+import { VisitGuide, WildlifePortrait, WildlifeQuiz } from "./WildlifeExplorer";
+import { HomeSectionLink } from "./HomeSectionLink";
 import { clearActiveSessionId, saveActiveSessionId } from "@/lib/token";
+import { cn } from "@/lib/cn";
 import { useToast } from "@/stores/ToastContext";
 
 import type { UserProfile } from "@/types/user.types";
@@ -135,6 +142,12 @@ export function HomeContent() {
     return () => controller.abort();
   }, [latestCompletedId, retentionAttempt]);
 
+  useEffect(() => {
+    if (isLoadingData || errorMsg) return;
+    const sectionId = window.location.hash.slice(1);
+    if (sectionId) document.getElementById(sectionId)?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [isLoadingData, errorMsg]);
+
   // Formatting dates & labels cleanly
   const hasActiveVisit = Boolean(activeSession && !activeSession.isCompleted);
   const greetingName = profile?.name ? profile.name.split(" ")[0] : "Penjelajah";
@@ -146,7 +159,7 @@ export function HomeContent() {
         minute: "2-digit",
         timeZone: "Asia/Jakarta",
       }) + " WIB"
-    : "09:00 WIB";
+    : undefined;
 
   const visitedExhibitsList = analytics?.visitedExhibits || [];
 
@@ -154,281 +167,205 @@ export function HomeContent() {
   const canScan = hasActiveVisit && preTestScore !== null;
   const visitAction = canScan
     ? {
-        icon: "qr_code_scanner",
-        title: "Scan QR Kandang",
-        description: "Scan kode QR di depan kandang untuk membuka fakta satwa, kuis, dan permainan.",
-        label: "Buka Kamera",
+        title: "Ayo pindai QR!",
+        description: "Cari kode QR di depan kandang. Pindai untuk membuka cerita satwa, kuis, dan permainan.",
+        label: "Buka kamera",
         onClick: () => router.push(ROUTES.scan),
       }
     : hasActiveVisit
       ? {
-          icon: "quiz",
-          title: "Kuis Awal",
-          description: "Kuis awal belum dikerjakan. Selesaikan untuk membuka pemindai QR.",
-          label: "Lanjutkan Kuis Awal",
+          title: "Ayo lanjutkan petualangan!",
+          description: "Selesaikan kuis awal, lalu kamu bisa memindai kode QR di kandang.",
+          label: "Lanjutkan kuis awal",
           onClick: () => router.push(ROUTES.quiz.preZoo),
         }
       : {
-          icon: "explore",
-          title: "Kunjungan Baru",
-          description: "Kerjakan kuis awal untuk memulai kunjungan barumu.",
-          label: isStartingNewVisit ? "Menyiapkan Sesi..." : "Mulai Kunjungan Baru",
+          title: "Siap bertemu satwa?",
+          description: "Jawab kuis singkat, lalu jelajahi kandang dan temukan cerita di balik setiap kode QR.",
+          label: isStartingNewVisit ? "Menyiapkan sesi…" : "Mulai kunjungan baru",
           onClick: handleStartNewVisit,
         };
 
   const schedules = retention?.success
     ? retention.data.schedules.filter(schedule => schedule.sessionId === latestCompletedId)
     : [];
-
-  // Main page error boundary
-  if (errorMsg) {
-    return (
-      <div className="flex-1 flex flex-col justify-center items-center bg-background p-6 text-center min-h-[600px]">
-        <div className="p-4 bg-error-container/40 rounded-full mb-4">
-          <RefreshCw className="h-8 w-8 text-error animate-pulse" />
-        </div>
-        <h3 className="font-plus-jakarta-sans text-[18px] font-bold text-on-surface mb-2">
-          Gagal Memuat Dashboard
-        </h3>
-        <p role="alert" className="font-inter text-sm text-on-surface-variant mb-6 max-w-[280px]">
-          {errorMsg}
-        </p>
-        <button
-          onClick={() => setDashboardAttempt(attempt => attempt + 1)}
-          className="bg-primary text-on-primary px-6 py-2.5 rounded-full font-plus-jakarta-sans text-sm font-semibold flex items-center gap-2 hover:opacity-90 active:scale-95 transition-all shadow-md"
-        >
-          Coba Lagi
-        </button>
-      </div>
-    );
-  }
-
-  // Dashboard Loader Skeleton
-  if (isLoadingData) {
-    return <PageLoader text="Menyiapkan petualanganmu..." minHeight="min-h-[600px]" />;
-  }
+  const hasQuizNotes = preTestScore !== null || latestCompletedId !== null;
+  const hasVisitNotes = visitedExhibitsList.length > 0 || hasQuizNotes;
 
   return (
-    <PageTransition className="overflow-x-clip relative pb-8 bg-[#f7faf6] select-none">
-      {/* Decorative Ambient Background Blobs */}
-      <div className="absolute right-[-100px] top-[150px] w-[350px] h-[350px] rounded-full bg-primary/5 blur-3xl z-0 pointer-events-none" />
-      <div className="absolute left-[-100px] bottom-[200px] w-[300px] h-[300px] rounded-full bg-[#95f8a7]/10 blur-3xl z-0 pointer-events-none" />
-
-      {/* Header / Greeting Card */}
-      <header className="bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] rounded-b-[2.5rem] px-edge-margin pt-6 pb-6 sm:pt-10 sm:pb-8 relative text-on-primary shadow-lg overflow-hidden">
-        {/* Glow Effects inside header */}
-        <div
-          aria-hidden="true"
-          className="absolute w-72 h-72 rounded-full bg-[#95f8a7]/15 blur-3xl -right-20 -top-20 z-0 pointer-events-none"
-        ></div>
-        <div
-          aria-hidden="true"
-          className="absolute w-60 h-60 rounded-full bg-primary/25 blur-3xl -left-20 -bottom-20 z-0 pointer-events-none"
-        ></div>
-
-        <div className="flex justify-between items-center mb-6 relative z-10">
-          <span className="font-plus-jakarta-sans font-black text-[22px] tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-white via-[#95f8a7] to-white drop-shadow-md select-none">
-            ZOO
-          </span>
-          <button
-            onClick={() => router.push(ROUTES.profile)}
-            className="size-11 rounded-full bg-gradient-to-tr from-[#95f8a7] to-[#00ff73] p-[2px] active:scale-95 hover:brightness-110 transition-all shadow-md shadow-black/15 cursor-pointer flex items-center justify-center"
-            aria-label="Profil Pengguna"
-          >
-            <div className="w-full h-full rounded-full bg-gradient-to-br from-[#003d16] to-[#001f0a] flex items-center justify-center">
-              <span className="font-plus-jakarta-sans font-black text-sm text-transparent bg-clip-text bg-gradient-to-r from-white via-[#95f8a7] to-white select-none">
-                {greetingName.charAt(0).toUpperCase()}
-              </span>
-            </div>
-          </button>
-        </div>
-        
-        <div className="relative z-10 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-5">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <span className="block text-[9px] uppercase tracking-[0.25em] text-[#95f8a7] font-extrabold mb-1">
-              Pusat Penjelajahan
-            </span>
-            <h1 className="font-plus-jakarta-sans text-[clamp(1.5rem,7vw,1.75rem)] font-black tracking-tight leading-tight [overflow-wrap:anywhere] drop-shadow-sm fade-in-up" style={{ animationDelay: "0.1s" }}>
-              Halo, <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#95f8a7] via-[#d0ffdb] to-white">{greetingName}</span>! 👋
-            </h1>
-            <p className="text-white/80 font-inter text-xs leading-relaxed max-w-[280px] fade-in-up" style={{ animationDelay: "0.2s" }}>
-              Siap melanjutkan ekspedisi belajarmu hari ini?
-            </p>
+    <PageTransition className={cn(styles.page, home.page)}>
+      <main className={cn(styles.wrap, home.wrap)}>
+        <header className={cn(styles.topbar, home.topbar)}>
+          <div className={cn(styles.brand, home.brand)}>
+            <Image src="/images/logo.svg" alt="" width={34} height={34} />
+            {APP_NAME}
           </div>
-
-          <div className="flex min-w-0 flex-col gap-1 sm:items-end">
-            {activeSession && (
-              <SessionTimer
-                checkInAt={activeSession.checkInAt}
-                checkInLabel={checkInHourFormatted}
-                isCompleted={activeSession.isCompleted}
-              />
-            )}
-
-            {canScan && (
-              <div className="mt-3 fade-in-up" style={{ animationDelay: "0.35s" }}>
-                <button
-                  type="button"
-                  aria-haspopup="dialog"
-                  onClick={() => setShowEndConfirm(true)}
-                  className="bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-500/35 min-h-11 px-4 py-2 rounded-full font-plus-jakarta-sans text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 backdrop-blur-md transition-all active:scale-[0.97] duration-150 cursor-pointer w-fit shadow-lg shadow-red-500/5"
-                >
-                  <span aria-hidden="true" className="material-symbols-outlined text-xs font-black">logout</span>
-                  <span>Akhiri Kunjungan</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <main className="relative z-10 mt-6 grid items-start gap-6 px-edge-margin sm:mt-8 sm:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] sm:gap-5 lg:gap-6">
-        <div className="flex min-w-0 flex-col gap-6">
-          <section className="@container rounded-3xl border border-outline-variant/25 bg-white p-5 shadow-sm fade-in-up sm:p-6" style={{ animationDelay: "0.4s" }}>
-            <div className="grid justify-items-center gap-3 text-center @min-[25rem]:grid-cols-[auto_minmax(0,1fr)] @min-[25rem]:justify-items-start @min-[25rem]:gap-x-4 @min-[25rem]:text-left">
-              <div aria-hidden="true" className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary @min-[25rem]:row-span-2">
-                <span className="material-symbols-outlined text-3xl">
-                  {visitAction.icon}
-                </span>
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-balance font-plus-jakarta-sans text-xl font-extrabold text-on-surface">
-                  {visitAction.title}
-                </h2>
-                <p className="mt-1.5 text-pretty text-sm leading-relaxed text-on-surface-variant">
-                  {visitAction.description}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={visitAction.onClick}
-                disabled={!hasActiveVisit && isStartingNewVisit}
-                className="group mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-center font-plus-jakarta-sans text-sm font-bold text-on-primary shadow-sm transition-colors hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 sm:max-w-64 @min-[25rem]:col-start-2 @min-[25rem]:w-fit"
-              >
-                <span>{visitAction.label}</span>
-                <span aria-hidden="true" className="material-symbols-outlined shrink-0 text-sm transition-transform group-hover:translate-x-1">
-                  {hasActiveVisit ? "arrow_forward" : "play_arrow"}
-                </span>
-              </button>
-            </div>
-          </section>
-
-          {/* Progress Kunjungan */}
-          <section className="fade-in-up" style={{ animationDelay: "0.5s" }}>
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="font-plus-jakarta-sans text-[16px] font-black text-on-surface tracking-tight">Kandang Dikunjungi</h3>
-              <span className="bg-primary/10 text-primary font-plus-jakarta-sans text-[11px] font-bold px-3 py-1 rounded-full border border-primary/10">
-                {visitedExhibitsList.length} Kandang
-              </span>
-            </div>
-
-            <div className="flex flex-col gap-3.5">
-              {visitedExhibitsList.length === 0 ? (
-                <div className="bg-white rounded-[2rem] p-8 text-center border border-outline-variant/10 shadow-xs flex flex-col items-center">
-                  <span className="material-symbols-outlined text-[36px] text-on-surface-variant/60 mb-2">
-                    pets
-                  </span>
-                  <p className="font-inter text-xs text-on-surface-variant leading-relaxed max-w-[200px]">
-                    Belum ada kandang dikunjungi.{canScan ? " Ayo scan QR pertamamu!" : ""}
-                  </p>
-                </div>
-              ) : (
-                visitedExhibitsList.map((exhibit, idx) => (
-                  <motion.div
-                    key={`${exhibit.id || 'exhibit'}-${idx}`}
-                    whileHover={{ x: 4, scale: 1.01 }}
-                    className="bg-white rounded-2xl p-3 sm:p-4 flex items-start gap-3 shadow-xs border border-outline-variant/10 transition-all duration-300 hover:border-primary/20 hover:shadow-md hover:shadow-black/[0.01]"
-                  >
-                    <div className="size-10 sm:size-13 rounded-xl bg-surface-container-highest flex items-center justify-center text-3xl shadow-inner shrink-0 bg-gradient-to-br from-surface to-surface-container-highest">
-                      {exhibit.emoji || "🐅"}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h4 className="font-plus-jakarta-sans text-[15px] font-bold text-on-surface [overflow-wrap:anywhere]">
-                        {exhibit.name}
-                      </h4>
-                      <p className="text-[11px] text-on-surface-variant/80 mt-0.5 font-inter [overflow-wrap:anywhere]">
-                        <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary/50"></span>
-                        {exhibit.zone} {exhibit.visitedAt && <> <span className="text-outline">•</span> {exhibit.visitedAt}</>}
-                      </p>
-                    </div>
-                    <div className="text-right shrink-0 bg-primary/[0.04] border border-primary/5 rounded-2xl px-3 py-1.5">
-                      <span className="text-[9px] text-primary/80 block font-plus-jakarta-sans font-bold uppercase tracking-wider mb-0.5">Durasi</span>
-                      <span className="font-plus-jakarta-sans text-primary text-[12px] font-extrabold tracking-wider">
-                        {formatInteractionDuration(exhibit.durationSeconds)}
-                      </span>
-                    </div>
-                  </motion.div>
-                ))
-              )}
-            </div>
-          </section>
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-6">
-          {preTestScore !== null && (
-            <section className="fade-in-up" style={{ animationDelay: "0.6s" }}>
-              <div className="bg-gradient-to-br from-white to-surface-container-lowest border border-outline-variant/15 rounded-[2.5rem] p-7 relative overflow-hidden shadow-sm">
-                <div className="relative z-10">
-                  <h3 className="font-plus-jakarta-sans text-primary text-[10px] font-extrabold tracking-widest uppercase mb-4">
-                    Hasil Asesmen Awal
-                  </h3>
-                  <div className="flex items-end gap-1.5 mb-3.5">
-                    <span className="font-plus-jakarta-sans text-[52px] font-black text-primary leading-none tracking-tighter">
-                      {preTestScore}
-                    </span>
-                    <span className="text-sm text-on-surface-variant/75 pb-1 font-bold">/ 100</span>
-                  </div>
-                  <div className="w-full bg-surface-container-high rounded-full h-3.5 overflow-hidden mb-3.5 border border-outline-variant/5 p-0.5">
-                    <div
-                      className="bg-gradient-to-r from-primary via-[#4ade80] to-primary h-full rounded-full transition-all duration-1000 ease-out"
-                      style={{ width: `${preTestScore}%` }}
-                    ></div>
-                  </div>
-                  <p className="text-xs text-on-surface-variant/90 leading-relaxed font-inter">
-                    Skor pengetahuanmu sebelum memulai petualangan. Selesaikan kuis akhir untuk melihat kenaikan skormu!
-                  </p>
-                </div>
-                {/* Decorative school emblem */}
-                <span
-                  aria-hidden="true"
-                  className="material-symbols-outlined absolute -right-6 -bottom-6 text-[120px] text-primary/[0.04] select-none font-variation-fill"
-                  style={{ fontVariationSettings: "'FILL' 1" }}
-                >
-                  school
-                </span>
-              </div>
-            </section>
+          {profile && (
+            <Link href={ROUTES.profile} className={styles.profile} aria-label="Profil Pengguna">
+              {greetingName.charAt(0).toUpperCase()}
+            </Link>
           )}
+        </header>
 
-          {/* Status Kuis Retensi */}
-          <section className="fade-in-up" style={{ animationDelay: "0.7s" }}>
-            <h3 className="font-plus-jakarta-sans text-[16px] font-black text-on-surface tracking-tight mb-4">Kuis Evaluasi Lanjutan</h3>
-            <div aria-live="polite">
-              {latestCompletedId === null ? (
-                <p className="rounded-2xl border border-outline-variant/30 bg-white p-4 text-sm text-on-surface-variant">Belum ada jadwal</p>
-              ) : !retention ? (
-                <p className="text-sm text-on-surface-variant">Memuat jadwal retensi…</p>
-              ) : !retention.success ? (
-                <div className="rounded-2xl border border-outline-variant/30 bg-white p-4">
-                  <p className="text-sm text-on-surface-variant">Jadwal retensi belum bisa dimuat.</p>
-                  <button type="button" onClick={() => {
-                    setRetention(null);
-                    setRetentionAttempt(attempt => attempt + 1);
-                  }} className="min-h-11 font-semibold text-primary">
-                    Coba lagi muat jadwal
-                  </button>
-                </div>
-              ) : schedules.length === 0 ? (
-                <p className="rounded-2xl border border-outline-variant/30 bg-white p-4 text-sm text-on-surface-variant">Belum ada jadwal</p>
-              ) : (
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
-                  <RetentionStatusCard label="H+7" title="Kuis 1 Minggu" schedule={schedules.find(item => item.quizType === "RETENTION_1W")} />
-                  <RetentionStatusCard label="H+30" title="Kuis 1 Bulan" schedule={schedules.find(item => item.quizType === "RETENTION_1M")} />
-                </div>
-              )}
-            </div>
+        {isLoadingData || errorMsg ? (
+          <section className={cn(styles.enter, "py-5 sm:py-7")}>
+            {isLoadingData ? (
+              <p className={styles.muted} role="status">Menyiapkan beranda…</p>
+            ) : (
+              <>
+                <h1 className={styles.sectionTitle}>Beranda belum bisa dimuat</h1>
+                <p role="alert" className={cn(styles.muted, "mt-2")}>{errorMsg}</p>
+                <button type="button" onClick={() => setDashboardAttempt(attempt => attempt + 1)} className={cn(styles.primary, "mt-4")}>
+                  <RefreshCw aria-hidden="true" size={17} />
+                  Coba lagi
+                </button>
+              </>
+            )}
           </section>
-        </div>
+        ) : (
+          <>
+            <section id="mulai-kunjungan" tabIndex={-1} className={cn(home.hero, styles.enter)} aria-labelledby="home-title">
+              <Image src="/images/welcome/foliage.webp" alt="" width={600} height={360} unoptimized className={home.heroFoliage} />
+              <div className={home.heroBody}>
+                <header>
+                  <p className={home.greeting}>Halo, {greetingName}!</p>
+                  <h1 id="home-title" className={home.title}>{visitAction.title}</h1>
+                </header>
+                <p className={home.description}>{visitAction.description}</p>
+
+                <div className={home.actions}>
+                  <button
+                    type="button"
+                    onClick={visitAction.onClick}
+                    disabled={!hasActiveVisit && isStartingNewVisit}
+                    className={cn(styles.primary, home.primary)}
+                  >
+                    {visitAction.label}
+                    {canScan ? <ScanLine aria-hidden="true" size={20} /> : <ArrowRight aria-hidden="true" size={20} />}
+                  </button>
+                  {canScan && (
+                    <button
+                      type="button"
+                      aria-haspopup="dialog"
+                      onClick={() => setShowEndConfirm(true)}
+                      className={cn(styles.textButton, home.endVisit)}
+                    >
+                      <LogOut aria-hidden="true" size={16} />
+                      Akhiri Kunjungan
+                    </button>
+                  )}
+                </div>
+                {activeSession && (
+                  <div className={home.session}>
+                    <SessionTimer
+                      checkInAt={activeSession.checkInAt}
+                      checkInLabel={checkInHourFormatted}
+                      isCompleted={activeSession.isCompleted}
+                    />
+                  </div>
+                )}
+              </div>
+              <WildlifePortrait />
+            </section>
+
+            <nav className={home.shortcuts} aria-label="Jelajahi beranda">
+              <HomeSectionLink href="#jelajahi-kandang">
+                <span className={home.shortcutIcon}><MapPin aria-hidden="true" size={20} /></span>
+                Pilih zona
+              </HomeSectionLink>
+              <HomeSectionLink href="#tebak-satwa">
+                <span className={home.shortcutIcon}><Binoculars aria-hidden="true" size={20} /></span>
+                Main tebak satwa
+              </HomeSectionLink>
+              <HomeSectionLink href="#panduan-kunjungan">
+                <span className={home.shortcutIcon}><Compass aria-hidden="true" size={20} /></span>
+                Panduan kunjungan
+              </HomeSectionLink>
+            </nav>
+
+            <ExhibitCatalog preview />
+
+            <WildlifeQuiz />
+
+            {hasVisitNotes && (
+              <section className={cn(home.notes, styles.enter)} aria-labelledby="home-notes">
+                <h2 id="home-notes" className={home.notesTitle}>Catatan kunjungan</h2>
+                <div className={home.notesGrid}>
+                  {visitedExhibitsList.length > 0 && (
+                    <section className={home.noteSection} aria-labelledby="home-exhibits">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <h3 id="home-exhibits" className={styles.sectionTitle}>Kandang dikunjungi</h3>
+                        <span className={styles.muted}>{visitedExhibitsList.length} kandang</span>
+                      </div>
+
+                      <ul className="mt-1">
+                        {visitedExhibitsList.map((exhibit, index) => (
+                          <li key={`${exhibit.id ?? "exhibit"}-${index}`} className={styles.visitRow}>
+                            <span aria-hidden="true" className={styles.activityIcon}><PawPrint size={21} /></span>
+                            <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                              <h4 className="font-plus-jakarta-sans font-bold">{exhibit.name}</h4>
+                              <p className={cn(styles.muted, "flex flex-wrap gap-x-2")}>
+                                {exhibit.zone && <span>{exhibit.zone}</span>}
+                                {exhibit.visitedAt && <span className="whitespace-nowrap">{exhibit.visitedAt}</span>}
+                              </p>
+                            </div>
+                            <div className="ml-auto text-right">
+                              <span className={cn(styles.muted, "block")}>Durasi</span>
+                              <span className="text-sm font-semibold tabular-nums">
+                                {formatInteractionDuration(exhibit.durationSeconds)}
+                              </span>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+
+                  {hasQuizNotes && <div className={home.summary}>
+                    {preTestScore !== null && (
+                      <section className={cn(home.noteSection, "grid gap-3")} aria-labelledby="home-initial-score">
+                        <h3 id="home-initial-score" className={styles.sectionTitle}>Skor kuis awal</h3>
+                        <p className="font-plus-jakarta-sans font-extrabold leading-none tabular-nums text-[var(--visit-green)]">
+                          <strong className="text-[2.5rem]">{preTestScore}</strong>
+                          <span className={styles.muted}> / 100</span>
+                        </p>
+                        <meter className={cn(styles.scoreMeter, "max-w-md")} min={0} max={100} value={preTestScore} aria-label="Skor kuis awal" />
+                        <p className={styles.muted}>Bandingkan skormu setelah mengerjakan kuis akhir.</p>
+                      </section>
+                    )}
+
+                    {latestCompletedId !== null && <section className={home.noteSection} aria-labelledby="home-follow-up">
+                      <h3 id="home-follow-up" className={styles.sectionTitle}>Kuis lanjutan</h3>
+                      <div className="mt-2" aria-live="polite">
+                        {!retention ? (
+                          <p className={styles.muted}>Memuat jadwal kuis…</p>
+                        ) : !retention.success ? (
+                          <>
+                            <p className={styles.muted}>Jadwal kuis belum bisa dimuat.</p>
+                            <button type="button" onClick={() => {
+                              setRetention(null);
+                              setRetentionAttempt(attempt => attempt + 1);
+                            }} className={styles.textButton}>
+                              Coba muat lagi
+                            </button>
+                          </>
+                        ) : schedules.length === 0 ? (
+                          <p className={styles.muted}>Belum ada jadwal.</p>
+                        ) : (
+                          <div>
+                            <RetentionStatusCard label="H+7" title="Kuis 1 Minggu" schedule={schedules.find(item => item.quizType === "RETENTION_1W")} />
+                            <RetentionStatusCard label="H+30" title="Kuis 1 Bulan" schedule={schedules.find(item => item.quizType === "RETENTION_1M")} />
+                          </div>
+                        )}
+                      </div>
+                    </section>}
+                  </div>}
+                </div>
+              </section>
+            )}
+            <VisitGuide />
+          </>
+        )}
       </main>
 
       <VisitorConfirmDialog

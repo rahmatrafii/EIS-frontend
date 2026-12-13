@@ -7,5 +7,5 @@ interface PageProps {
 
 export default async function RetentionQuizPage({ params }: PageProps) {
   const { token } = await params;
-  return <RetentionQuizContent token={token} />;
+  return <RetentionQuizContent key={token} token={token} />;
 }

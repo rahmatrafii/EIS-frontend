@@ -1,16 +1,12 @@
-// src/app/(auth)/verify-otp/page.tsx
+﻿// src/app/(auth)/verify-otp/page.tsx
 "use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Mail, Check } from "lucide-react";
 
-import { MobileShell } from "@/components/layout/visitor/MobileShell";
-import { PageTransition } from "@/components/layout/PageTransition";
-import { PageHeader } from "@/components/layout/visitor/PageHeader";
-import { Button } from "@/components/ui/Button";
-import { OtpInput } from "@/components/auth/OtpInput";
-import { OtpCountdown } from "@/components/auth/OtpCountdown";
+import { AuthPage } from "@/components/auth/AuthPage";
+import { AuthOtpForm } from "@/components/auth/AuthOtpForm";
+import styles from "@/components/auth/auth.module.css";
 import { useToast } from "@/stores/ToastContext";
 import { verifyOtp, requestOtp } from "@/services/auth.service";
 import { saveToken, saveActiveSessionId } from "@/lib/token";
@@ -139,127 +135,36 @@ export default function VerifyOtpPage() {
     }
   }
 
-  // Mencegah rendering penuh jika email kosong (menghindari visual flash sebelum redirect)
   if (!email) {
     return (
-      <MobileShell>
-        <div className="flex items-center justify-center min-h-screen bg-surface-container-low text-on-surface">
-          <p className="font-inter text-sm">Loading...</p>
-        </div>
-      </MobileShell>
+      <div className={`${styles.page} ${styles.loading}`} role="status">
+        Menyiapkan verifikasi…
+      </div>
     );
   }
 
   return (
-    <MobileShell>
-      <PageTransition className="sm:flex-row sm:items-stretch sm:bg-surface">
-        {/* Header Section (approx 40% width on tablet) */}
-        <section className="bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] pt-4 pb-9 px-edge-margin relative sm:flex sm:w-2/5 sm:shrink-0 sm:flex-col sm:justify-center sm:rounded-r-3xl sm:px-6 sm:py-12 md:px-10 overflow-hidden">
-          {/* Glow Effect */}
-          <div
-            aria-hidden="true"
-            className="absolute w-72 h-72 rounded-full bg-[#95f8a7]/10 blur-3xl z-0 pointer-events-none"
-          ></div>
-          
-          <PageHeader
-            backHref={ROUTES.register}
-            className="mb-3 sm:absolute sm:top-4 sm:left-edge-margin sm:mb-0 sm:w-auto"
-          />
-
-          <div className="text-center sm:text-left z-10 relative sm:mt-8 select-none">
-            <span className="block text-[10px] md:text-[12px] uppercase tracking-[0.25em] text-[#95f8a7] font-bold mb-2">
-              Zoo Exploration
-            </span>
-            <h1 className="font-plus-jakarta-sans text-[26px] md:text-[34px] font-bold text-on-primary mb-2 leading-[1.3]">
-              Verifikasi Email
-            </h1>
-            <p className="font-inter text-[14px] md:text-[16px] text-on-primary/80 leading-[1.6]">
-              Verifikasi identitas penjelajahmu
-            </p>
-          </div>
-        </section>
-
-        {/* Main Canvas Area (approx 60% width on tablet) */}
-        <main className="flex-1 bg-surface-container-lowest rounded-t-3xl sm:rounded-none px-edge-margin pt-6 pb-visitor-safe sm:px-6 sm:py-8 md:px-10 z-20 relative flex min-w-0 flex-col items-center sm:justify-center -mt-5 sm:mt-0">
-          <div className="w-full max-w-[400px] mx-auto flex flex-col justify-center items-center">
-            {/* Illustration envelope */}
-            <div className="size-16 sm:size-20 bg-surface-container-high rounded-full flex items-center justify-center mb-4 shadow-sm">
-              <Mail className="size-8 sm:size-10 text-primary stroke-[1.5]" />
-            </div>
-
-            {/* Instructions */}
-            <div className="text-center mb-8 w-full">
-              <h2 className="font-plus-jakarta-sans text-[24px] font-bold text-on-surface mb-2 leading-[1.3]">
-                Cek emailmu!
-              </h2>
-              <p className="font-inter text-[14px] text-on-surface-variant mb-2 leading-[1.6]">
-                Jika emailmu terdaftar, kode 6 digit akan dikirim ke<br />
-                <span className="font-bold text-primary [overflow-wrap:anywhere]">{email}</span>
-              </p>
-              <p className="font-plus-jakarta-sans text-[12px] font-bold tracking-wider uppercase text-outline">
-                Kode berlaku selama 10 menit
-              </p>
-            </div>
-
-            {/* Form OTP Input */}
-            <form onSubmit={handleVerify} className="w-full flex flex-col items-center">
-              
-              {/* Input boxes */}
-              <OtpInput
-                length={6}
-                onChange={setOtp}
-                disabled={isVerifying}
-                hasError={!!errorMsg}
-                shakeTrigger={shakeTrigger}
-              />
-
-              {/* Error Message */}
-              {errorMsg && (
-                <p className="text-error font-inter text-[14px] text-center mb-4 mt-1 animate-fade-in-up">
-                  {errorMsg}
-                </p>
-              )}
-
-              {/* Visual Countdown Timer */}
-              <div className="text-center mb-8 h-6 flex items-center justify-center">
-                {!canResend && (
-                  <OtpCountdown
-                    key={timerKey}
-                    onComplete={handleCountdownComplete}
-                  />
-                )}
-              </div>
-
-              {/* Verify Submit Button */}
-              <Button
-                type="submit"
-                size="lg"
-                isLoading={isVerifying}
-                disabled={otp.length < 6 || isVerifying}
-                className="min-h-12 w-full px-4 py-2.5 bg-primary text-on-primary rounded-full font-plus-jakarta-sans text-base font-semibold flex items-center justify-center gap-2 active:scale-95 duration-100 shadow-lg cursor-pointer select-none"
-              >
-                <span>Verifikasi Sekarang</span>
-                {!isVerifying && <Check className="h-5 w-5 ml-1" />}
-              </Button>
-            </form>
-
-            {/* Resend OTP Block */}
-            <div className="text-center mt-6">
-              <p className="font-inter text-[14px] text-on-surface-variant">
-                Tidak menerima kode?{" "}
-                <button
-                  type="button"
-                  onClick={handleResend}
-                  disabled={!canResend || isResending}
-                  className="inline-flex min-h-11 items-center px-1 align-middle text-primary font-bold disabled:text-outline disabled:cursor-not-allowed transition-colors select-none cursor-pointer"
-                >
-                  {isResending ? "Mengirim..." : "Kirim ulang"}
-                </button>
-              </p>
-            </div>
-          </div>
-        </main>
-      </PageTransition>
-    </MobileShell>
+    <AuthPage
+      title="Verifikasi email"
+      description="Masukkan kode 6 digit untuk memverifikasi akunmu."
+      animal="tiger"
+      backHref={ROUTES.register}
+    >
+      <AuthOtpForm
+        email={email}
+        submitLabel="Verifikasi akun"
+        canSubmit={otp.length === 6}
+        isVerifying={isVerifying}
+        isResending={isResending}
+        canResend={canResend}
+        timerKey={timerKey}
+        error={errorMsg}
+        shakeTrigger={shakeTrigger}
+        onChange={setOtp}
+        onSubmit={handleVerify}
+        onResend={handleResend}
+        onCountdownComplete={handleCountdownComplete}
+      />
+    </AuthPage>
   );
 }

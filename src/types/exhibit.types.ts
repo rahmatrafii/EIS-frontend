@@ -16,6 +16,14 @@ export interface Exhibit {
   createdAt: string;
 }
 
+export interface ExhibitCatalogItem {
+  id: number;
+  name: string;
+  zoneName: string;
+  imageUrl: string | null;
+  visited: boolean;
+}
+
 export interface ExhibitMedia {
   id: number;
   exhibitId: number;

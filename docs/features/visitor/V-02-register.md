@@ -4,7 +4,7 @@
 Halaman Registrasi memfasilitasi pendaftaran bagi pengunjung baru kebun binatang. Dengan mendaftarkan nama lengkap, email aktif, dan tanggal lahir, sistem dapat membuat profil pengunjung baru, menentukan kategori usia mereka (anak, remaja, dewasa) untuk konten edukasi yang personal, serta memicu pengiriman kode verifikasi OTP (One-Time Password) ke email mereka demi keamanan data.
 
 ## 2. Alur Pengguna (User Flow)
-1. Pengunjung menekan tombol **"Mulai Petualangan"** pada landing page `/welcome`.
+1. Pengunjung menekan tombol **Daftar akun** pada halaman `/welcome`.
 2. Pengunjung diarahkan ke halaman registrasi (`/register`).
 3. Pengunjung mengisi form terproteksi:
    * **Nama Lengkap**
@@ -20,22 +20,19 @@ Halaman Registrasi memfasilitasi pendaftaran bagi pengunjung baru kebun binatang
 
 ## 3. Spesifikasi Teknis & Rute (Route)
 * **Route Path**: `/register`
-* **Target Device**: Mobile Web (max-width `430px`)
-* **Layout Shell**: `(auth)/layout.tsx` (centered container layout, no navbar)
+* **Target Device**: Ponsel, tablet, dan desktop.
+* **Layout Shell**: `AuthPage.tsx`.
 * **Status Otorisasi**: Public
 
 ## 4. Struktur Antarmuka (UI Structure) & Komponen Pendukung
-Antarmuka didesain minimalis dan terfokus pada form input.
-* **Header Halaman**: Tombol kembali ke `/welcome` berupa ikon tipis serta judul halaman "Registrasi Pengunjung".
-* **Form Container**: Menggunakan tumpukan elemen vertikal rapat (`space-y-4`).
-  * Field Nama Lengkap (`Input.tsx`)
-  * Field Email (`Input.tsx`) + Teks helper abu-abu kecil: *"OTP akan dikirim ke email ini"*
-  * Field Tanggal Lahir (`Input.tsx`) dengan `type="date"` native.
-  * Tombol Submit (`Button.tsx`) beranimasi loading.
+Ilustrasi habitat dan harimau dari Welcome tampil di atas pada ponsel dan di samping panel krem pada layar lebar. Panel memuat judul **Daftar akun**, tautan kembali ke `/welcome`, serta formulir satu kolom. [Arah desain SatwaGo](../../../DESIGN.md)
+
+* Nama lengkap, email, dan tanggal lahir memiliki label yang terlihat. Pesan validasi terhubung ke isian terkait. Tanggal lahir memakai pemilih tanggal bawaan.
+* Tombol kuning **Kirim kode verifikasi** menampilkan keadaan loading saat mengirim.
+* Tautan **Masuk** membuka `/login` bagi pengunjung yang sudah punya akun.
 
 ### Komponen yang Digunakan:
-* `MobileShell.tsx` (`src/components/layout/visitor/MobileShell.tsx`): Wrapper viewport.
-* `PageHeader.tsx` (`src/components/layout/visitor/PageHeader.tsx`): Ikon back + judul halaman.
+* `AuthPage.tsx` (`src/components/auth/AuthPage.tsx`) menata ilustrasi, header, dan panel bersama.
 * `RegisterForm.tsx` (`src/components/auth/RegisterForm.tsx`): Komponen penampung form state, validasi, dan event handler.
 * `Input.tsx` (`src/components/ui/Input.tsx`): Reusable input field dengan penampil eror bawaan.
 * `Button.tsx` (`src/components/ui/Button.tsx`): Reusable button dengan spinner status *isSubmitting*.

@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import styles from "./visit.module.css";
 
 interface SessionTimerProps {
   checkInAt?: string;
@@ -9,7 +10,7 @@ interface SessionTimerProps {
   isCompleted?: boolean;
 }
 
-export function SessionTimer({ checkInAt, checkInLabel = "09:00 WIB", isCompleted = false }: SessionTimerProps) {
+export function SessionTimer({ checkInAt, checkInLabel, isCompleted = false }: SessionTimerProps) {
   // Calculate initial elapsed time directly in state to avoid flash of "00:00" and fix synchronous setState lints
   const [elapsed, setElapsed] = useState<string>(() => {
     if (!checkInAt) return "00:00";
@@ -69,14 +70,11 @@ export function SessionTimer({ checkInAt, checkInLabel = "09:00 WIB", isComplete
   }, [checkInAt, isCompleted]);
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 fade-in-up sm:justify-end" style={{ animationDelay: "0.3s" }}>
-      <div className="bg-white/20 px-3 py-1.5 rounded-full flex items-center gap-1.5 backdrop-blur-sm">
-        <div className={`w-2 h-2 rounded-full ${isCompleted ? "bg-white/40" : "bg-secondary-fixed animate-pulse"}`}></div>
-        <span className="font-plus-jakarta-sans text-[10px] font-bold uppercase tracking-wider">
-          {isCompleted ? "Kunjungan Selesai" : `Sesi Aktif (${elapsed})`}
-        </span>
-      </div>
-      <span className="text-xs text-on-primary/60">Check-in: {checkInLabel}</span>
+    <div className={styles.session}>
+      <span className={styles.sessionBadge}>
+        {isCompleted ? "Kunjungan selesai" : `Sesi aktif · ${elapsed}`}
+      </span>
+      {checkInLabel && <span>Check-in: {checkInLabel}</span>}
     </div>
   );
 }

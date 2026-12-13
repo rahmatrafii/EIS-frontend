@@ -2,7 +2,8 @@
 
 import { MediaImage } from "@/components/ui/MediaImage";
 import { useState, useRef, useEffect } from "react";
-import { Check, Brain, Ruler } from "lucide-react";
+import { Maximize2, Minus, Plus } from "lucide-react";
+import styles from "./media-sheet.module.css";
 import { MediaBottomSheet } from "./MediaBottomSheet";
 
 interface InfographicModalProps {
@@ -14,6 +15,8 @@ interface InfographicModalProps {
 
 export function InfographicModal({ isOpen, onClose, exhibitName, imageUrl }: InfographicModalProps) {
   const [scale, setScale] = useState(1);
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const [imageShape, setImageShape] = useState<{ src: string; ratio: number } | null>(null);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isPinching, setIsPinching] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -32,6 +35,7 @@ export function InfographicModal({ isOpen, onClose, exhibitName, imageUrl }: Inf
         setPosition({ x: 0, y: 0 });
         setIsDragging(false);
         setIsPinching(false);
+        setFailedImage(null);
       }, 0);
       return () => clearTimeout(timer);
     }
@@ -99,7 +103,7 @@ export function InfographicModal({ isOpen, onClose, exhibitName, imageUrl }: Inf
       const dy = e.touches[0].clientY - e.touches[1].clientY;
       const distance = Math.hypot(dx, dy);
       
-      let newScale = initialScaleRef.current * (distance / initialDistanceRef.current);
+      let newScale = initialScaleRef.current * (distance / Math.max(1, initialDistanceRef.current));
       newScale = Math.max(1, Math.min(4, newScale));
       
       setScale(newScale);
@@ -133,87 +137,59 @@ export function InfographicModal({ isOpen, onClose, exhibitName, imageUrl }: Inf
     }
   };
 
+
+  function zoom(value: number) {
+    setScale(Math.max(1, Math.min(4, value)));
+    setPosition({ x: 0, y: 0 });
+  }
+
   return (
     <MediaBottomSheet isOpen={isOpen} onClose={onClose} title={`Infografis ${exhibitName}`}>
-      <div className="flex flex-col w-full">
-        {/* Scrollable Infographic Image viewport */}
-        <div
-          ref={containerRef}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          className="mx-auto aspect-[3/4] w-full max-w-md max-h-[58dvh] bg-neutral-950 rounded-2xl border border-surface-variant overflow-hidden relative select-none pinch-zoom-container touch-none"
-        >
-          {imageUrl ? (
-            <MediaImage fill sizes="(max-width: 640px) 100vw, 640px"
-              src={imageUrl}
-              alt={`Infografis ${exhibitName}`}
-              className="absolute inset-0 w-full h-full object-contain pointer-events-auto"
-              style={{
-                transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
-                transformOrigin: "center center",
-                transition: isPinching || isDragging ? "none" : "transform 0.15s ease-out",
+      {!imageUrl || failedImage === imageUrl ? (
+        <p role="status" className={styles.muted}>{imageUrl ? "Infografis belum bisa dimuat." : "Infografis belum tersedia."}</p>
+      ) : (
+        <div className={styles.stack}>
+          <div
+            ref={containerRef}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchEnd}
+            role="region" aria-label="Pratinjau infografis" tabIndex={scale > 1 ? 0 : undefined}
+            onKeyDown={event => {
+              const directions: Record<string, [number, number]> = { ArrowLeft: [32, 0], ArrowRight: [-32, 0], ArrowUp: [0, 32], ArrowDown: [0, -32] };
+              const direction = directions[event.key];
+              const bounds = containerRef.current;
+              if (!direction || !bounds || scale <= 1) return;
+              event.preventDefault();
+              const maxX = (bounds.clientWidth * (scale - 1)) / 2;
+              const maxY = (bounds.clientHeight * (scale - 1)) / 2;
+              setPosition(previous => ({
+                x: Math.max(-maxX, Math.min(maxX, previous.x + direction[0])),
+                y: Math.max(-maxY, Math.min(maxY, previous.y + direction[1])),
+              }));
+            }}
+            className={styles.artwork}
+            style={{ aspectRatio: imageShape?.src === imageUrl ? imageShape.ratio : undefined }}
+          >
+            <MediaImage
+              fill sizes="(max-width: 640px) 95vw, 448px" src={imageUrl} alt={`Infografis ${exhibitName}`}
+              onLoad={event => {
+                const { naturalWidth, naturalHeight } = event.currentTarget;
+                if (naturalHeight > 0) setImageShape({ src: imageUrl, ratio: naturalWidth / naturalHeight });
               }}
-              draggable={false}
+              onError={() => setFailedImage(imageUrl)}
+              style={{ transform: `translate(${position.x}px, ${position.y}px) scale(${scale})` }}
+              data-moving={isPinching || isDragging} draggable={false}
             />
-          ) : (
-            /* Simulated beautiful infographic */
-            <div className="absolute inset-0 p-6 flex flex-col justify-between items-center text-center bg-gradient-to-br from-primary/15 via-white to-[#95f8a7]/10 select-none animate-fade-in">
-              {/* Header info */}
-              <div className="w-full flex flex-col items-center">
-                <span className="font-plus-jakarta-sans text-[10px] font-black tracking-widest text-primary uppercase mb-2">
-                  WildGuide Infographics
-                </span>
-                <h4 className="font-plus-jakarta-sans text-[22px] font-black text-on-surface leading-tight uppercase tracking-tight">
-                  {exhibitName}
-                </h4>
-                <div className="w-12 h-1 bg-primary rounded-full mt-3" />
-              </div>
-
-              {/* Anatomy emoji overlay */}
-              <div className="text-[96px] drop-shadow-xl animate-pulse my-4 select-none">
-                {exhibitName.toLowerCase().includes("harimau") ? "🐯" : "🐾"}
-              </div>
-
-              {/* Facts summary box */}
-              <div className="w-full bg-white/90 backdrop-blur-md rounded-2xl p-4.5 border border-outline-variant/15 flex flex-col gap-3.5 shadow-md text-left">
-                <div className="flex gap-3.5 items-center">
-                  <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0 border border-primary/5">
-                    <Brain className="w-4 h-4" />
-                  </div>
-                  <p className="font-inter text-xs text-on-surface-variant leading-relaxed">
-                    <strong className="text-on-surface">Predator Puncak:</strong> Memiliki peran vital menjaga keseimbangan ekosistem hutan hujan tropis.
-                  </p>
-                </div>
-                <div className="flex gap-3.5 items-center border-t border-outline-variant/10 pt-3.5">
-                  <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0 border border-primary/5">
-                    <Ruler className="w-4 h-4" />
-                  </div>
-                  <p className="font-inter text-xs text-on-surface-variant leading-relaxed">
-                    <strong className="text-on-surface">Subspesies Terkecil:</strong> Ukuran tubuh yang adaptif untuk bergerak lincah di lebatnya rimba Sumatera.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
+          </div>
+          <div className={styles.controls}>
+            <button type="button" aria-label="Perkecil gambar" className={styles.round} disabled={scale <= 1} onClick={() => zoom(scale - 0.5)}><Minus aria-hidden="true" size={20} /></button>
+            <button type="button" aria-label="Kembalikan ukuran awal" className={styles.round} disabled={scale <= 1} onClick={() => zoom(1)}><Maximize2 aria-hidden="true" size={18} /></button>
+            <button type="button" aria-label="Perbesar gambar" className={styles.round} disabled={scale >= 4} onClick={() => zoom(scale + 0.5)}><Plus aria-hidden="true" size={20} /></button>
+          </div>
         </div>
-
-        {/* Pinch zoom visual guide */}
-        <div className="text-center my-4 select-none">
-          <p className="font-inter text-xs text-outline font-medium">
-            {imageUrl ? "Gunakan dua jari untuk memperbesar gambar" : "Ketuk & geser untuk membaca fakta anatomi selengkapnya"}
-          </p>
-        </div>
-
-        {/* Quick Close CTA */}
-        <button
-          onClick={onClose}
-          className="w-full bg-gradient-to-r from-primary to-[#005c24] text-white rounded-full py-4 font-plus-jakarta-sans text-[13px] font-black tracking-widest uppercase flex justify-center items-center gap-2 hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer shadow-lg shadow-primary/20 mb-2"
-        >
-          <span>Selesai Membaca</span>
-          <Check className="w-4 h-4 text-white stroke-[3]" />
-        </button>
-      </div>
+      )}
     </MediaBottomSheet>
   );
 }

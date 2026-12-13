@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ExhibitDetailContent } from "./ExhibitDetailContent"; 
 
 export const metadata: Metadata = {
-  title: "Detail Kandang Satwa - ZOO",
+  title: "Detail Kandang Satwa",
   description: "Pelajari informasi menarik, saksikan infografis, dengarkan suara satwa, dan mainkan games edukatif yang seru.",
 };
 

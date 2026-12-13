@@ -1,6 +1,6 @@
-# SOP-13 — Spesifikasi Halaman Visitor App (15 Rute Fisik / 18 Komponen Tampilan)
+# SOP-13 Spesifikasi Halaman Pengunjung (16 rute, 19 tampilan)
 
-> **Konteks**: Semua halaman visitor adalah **Mobile Web** (max-width 430px). Baca **SOP-15** untuk panduan layout mobile sebelum mengerjakan halaman apapun di sini.
+> Antarmuka pengunjung mengikuti arah `/welcome`. Mulai dari ponsel dan perluas komposisi ketika isi membutuhkan ruang. Palet, tipografi, serta intensitas ilustrasi per alur mengikuti [DESIGN.md](../DESIGN.md) dan [panduan layout mobile](SOP-15-mobile-ux.md).
 
 ---
 
@@ -8,21 +8,7 @@
 
 **Trigger**: Muncul saat pengunjung baru pertama kali scan QR gerbang kebun binatang.
 
-**Konten:**
-- Logo ZOO (gambar/SVG dari `public/images/logo.svg`)
-- Tagline singkat: *"Jelajahi, Pelajari, dan Ukur Dampak Edukasi Kunjunganmu"*
-- Ilustrasi/animasi sederhana (bisa SVG satwa)
-- Tombol **"Mulai Petualangan"** → `/register`
-- Teks kecil: *"Sudah pernah daftar? Login di sini"* → `/login`
-
-**State**: Tidak ada fetch. Halaman ini statis sepenuhnya.
-
-**Komponen**: `WelcomeHero.tsx`
-
-**Catatan:**
-- Gunakan animasi Framer Motion `fadeInUp` untuk elemen hero
-- Background bisa menggunakan pola/warna alam (hijau/emerald)
-- Tidak ada navbar/header
+`WelcomeHero.tsx` menampilkan adegan habitat dan panel krem dengan judul **Jelajahi dunia satwa**. **Daftar akun** dalam tombol kuning membuka `/register`, sementara **Masuk ke akun** dalam tombol garis hijau membuka `/login`. Adegan berada di atas panel pada ponsel dan di sampingnya pada layar lebar. Rute publik ini mandiri, tanpa navigasi bawah atau permintaan API. [Spesifikasi Welcome](features/visitor/V-01-welcome.md)
 
 ---
 
@@ -58,10 +44,11 @@
 **API**: `POST /users/verify-otp` → `POST /users/request-otp` (resend)
 
 **Konten:**
-- Teks: *"Kode verifikasi dikirim ke [email]"* (email diambil dari `sessionStorage`)
+- Panel krem dengan ilustrasi harimau dari halaman Daftar. Isi panel masuk dengan fade dan pergeseran singkat.
+- Instruksi menampilkan email dari `sessionStorage` dan masa berlaku kode.
 - Input OTP: 6 kotak digit terpisah (komponen `OtpInput.tsx`)
-- Tombol **"Verifikasi"**
-- Countdown 60 detik, setelah habis → tombol **"Kirim Ulang OTP"** aktif
+- Tombol kuning **Verifikasi akun**
+- Setelah hitung mundur 60 detik selesai, tombol **Kirim ulang** aktif.
 - Komponen `OtpCountdown.tsx` untuk timer visual
 
 **Flow setelah verifikasi sukses:**
@@ -109,56 +96,51 @@ Step 2 — OTP (muncul setelah email berhasil kirim OTP):
 **API**: `GET /quizzes/fetch?type=PRE_ZOO&session_id={id}` → `POST /quizzes/submit`
 
 **Flow:**
-1. Halaman load → panggil `POST /sessions/start` terlebih dahulu untuk buat sesi
+1. Periksa sesi aktif dan buat sesi jika diperlukan.
 2. Simpan `session_id` aktif ke `sessionStorage`
 3. Fetch soal pre-test
 4. Tampilkan soal satu per satu (Fase 1: Kuis UI)
 5. Submit semua jawaban → Tampilkan hasil kuis beserta perolehan skor dan ringkasan jawaban (Fase 2: Result UI)
 6. Klik tombol "Mulai Jelajahi Kebun Binatang" → redirect ke `/home`
 
-**Konten Fase 1 (Kuis UI):**
-- Header: "Kuis Awal" + progress bar (Soal X dari Y)
-- Satu soal per tampilan (bukan scroll)
-- 4 pilihan jawaban (A, B, C, D) sebagai tombol besar touch-friendly
-- Tombol **"Selanjutnya"** → soal berikutnya atau submit jika di soal terakhir
+**Konten fase kuis**
 
-**Konten Fase 2 (Result UI):**
-- Header: "Hasil Kuis"
-- Score Hero: Icon piala (`emoji_events`), teks skor besar (misal: "4 / 5"), tagline motivasi ("Luar Biasa!"), dan keterangan detail.
-- Ringkasan Jawaban: List seluruh pertanyaan kuis awal beserta indikator benar (centang hijau) atau salah (silang merah lengkap dengan kunci jawaban asli).
-- Tombol CTA Utama: "Mulai Jelajahi Kebun Binatang" → mengarahkan pengguna ke `/home`
+- Judul **Kuis awal**, ilustrasi habitat, dan progres **Soal X dari Y** berada di kepala halaman. Soal muncul satu per satu dalam panel krem.
+- Empat pilihan memakai radio dengan target sentuh seluas baris. Huruf pilihan, penanda radio, dan batas baris menunjukkan pilihan aktif.
+- Tombol **Kembali** menampilkan soal sebelumnya dengan jawaban tersimpan. Tombol **Selanjutnya** aktif setelah ada pilihan. Soal terakhir memakai **Selesai & Lihat Hasil**.
+
+**Konten fase hasil**
+
+- **Hasil kuis awal** menampilkan jumlah jawaban benar bersama tombol **Mulai Jelajahi Kebun Binatang** ke `/home`.
+- Ringkasan memuat soal dan jawaban pengunjung. Teks dan ikon menunjukkan benar atau kurang tepat. Kunci jawaban tampil jika tersedia untuk jawaban yang kurang tepat.
 
 **State**: `phase: 'quiz' | 'result'`, `questions`, `currentIndex`, `answers` (map questionId → answer), `submittedResult` (hasil submit dari API), `isSubmitting`, `isLoading`, `error`
 
-**Komponen**: `QuizCard.tsx`, `QuizProgress.tsx`, `QuizOption.tsx`
+**Komponen**. `PreZooContent.tsx` memakai `fieldset`, radio, dan `progress` bawaan browser.
 
 **Catatan:**
-- Tidak bisa skip soal — harus pilih jawaban sebelum lanjut
-- Tidak bisa kembali ke soal sebelumnya (linear flow)
-- Animasi `fadeInRight` saat pindah soal
-- Jika session sudah ada di sessionStorage → langsung fetch kuis (jangan start session lagi)
+- Soal berikutnya masuk dari kanan dan soal sebelumnya dari kiri. Bilah progres mengikuti perpindahan, penanda jawaban memberi respons singkat saat dipilih, dan skor serta ringkasan muncul dengan fade lembut. Saat pengurangan gerak aktif, semua keadaan tampil langsung. Fokus berpindah ke judul soal yang ditampilkan.
+- Jika pengiriman gagal, pilihan tetap tersimpan dan pengunjung bisa mencoba lagi dari soal terakhir.
+- Sesi yang sudah aktif dipakai kembali.
 
 ---
 
 ## V-06 — Home / Dashboard Pengunjung (`/home`)
 
-**API**: `GET /users/profile`, `GET /quizzes/retention-status`
+**API**: `GET /users/profile`, `GET /quizzes/retention-status`, `GET /exhibits`
 
-**Konten:**
-- Greeting: *"Halo, [Nama]! 👋"*
-- Info sesi aktif: waktu mulai + session timer (komponen `SessionTimer.tsx`)
-- **Tombol utama besar**: "📷 Scan QR Kandang" → `/scan`
-- **Kartu Retensi** (jika sesi sudah selesai sebelumnya):
-  - Badge status kuis H+7 dan H+30
-  - Komponen `RetentionStatusCard.tsx`
-- Link ke `/profile`
+**Konten**
+
+- Ilustrasi habitat, sapaan, status kunjungan, dan tombol utama berada di panel krem. Profil tersedia dari bilah atas.
+- Tombol kuning mengikuti tahap kunjungan. **Mulai kunjungan baru** membuka sesi dan kuis awal. **Lanjutkan kuis awal** membuka kuis yang belum diselesaikan. **Buka kamera** membuka `/scan` setelah kuis awal selesai.
+- **Jelajahi kandang** menampilkan hingga dua pilihan di ponsel dan tiga di layar lebar, dengan mengutamakan zona yang berbeda. Tautan **Lihat semua kandang** membuka `/exhibits`. Jika sudah ada aktivitas, daftar kandang yang dikunjungi mencatat zona, jam, dan durasi. Skor kuis awal dan status kuis lanjutan tampil jika datanya tersedia.
 
 **State**: `user`, `retentionStatus`, `isLoading`
 
-**Catatan:**
-- Ini adalah "home base" selama kunjungan — desain harus terasa hangat dan mudah
-- Tombol Scan QR harus paling menonjol (CTA utama)
-- `SessionTimer` menampilkan waktu berlalu sejak sesi dimulai (format `mm:ss`)
+**Catatan**
+
+- `SessionTimer` menampilkan waktu sejak check-in. **Akhiri Kunjungan** membuka konfirmasi menuju kuis akhir.
+- Ilustrasi berada di atas isi pada ponsel dan berdampingan pada layar lebar. Konten masuk dengan fade singkat sesuai preferensi gerak.
 
 ---
 
@@ -166,24 +148,20 @@ Step 2 — OTP (muncul setelah email berhasil kirim OTP):
 
 **API**: `POST /track/checkin`
 
-**Konten:**
-- Viewport kamera penuh (gunakan `getUserMedia` via `useQrScanner.ts`)
-- Overlay frame persegi di tengah layar sebagai "target scan"
-- Teks panduan: *"Arahkan kamera ke QR Code kandang"*
-- Tombol tutup/kembali (X) → `/home`
-- State setelah scan berhasil: loading brief → redirect ke `/exhibit/[exhibit_id]`
+**Konten**
 
-**Hook**: `useQrScanner.ts` — menggunakan `jsQR` atau library decode QR
+- Pratinjau kamera memiliki bingkai persegi. Petunjuk dan **Input kode manual** berada di panel krem di bawah pratinjau pada ponsel, atau di sampingnya pada layar lebar.
+- Tautan **Kembali ke Beranda** membuka `/home`. Pencarian yang berhasil menampilkan nama kandang sebelum membuka `/exhibit/[exhibit_id]`.
+
+**Hook**. `useQrScanner.ts` memakai `getUserMedia` dan `jsQR`.
 
 **State**: `isScanning`, `error`, `result`
 
-**Catatan:**
-- Minta permission kamera saat halaman load
-- Jika permission ditolak: tampilkan instruksi mengaktifkan kamera + tombol coba lagi
-- Jika QR code tidak dikenali sistem (exhibit tidak ditemukan): tampilkan toast error, kembali scanning
-- Tidak ada navigasi bottom saat di halaman ini (fullscreen camera)
+**Catatan**
 
-**Package tambahan yang perlu diinstall**: `jsqr` atau `qr-scanner`
+- Permintaan izin kamera berjalan saat mode pindai terbuka. Jika gagal, pengunjung dapat mencoba kamera lagi atau memasukkan kode manual.
+- Kode manual tetap tersedia untuk diperbaiki jika pencarian gagal. Pesan kesalahan terhubung ke isian kode.
+- Kode QR yang gagal dikenali memunculkan pesan dan pemindai mencoba kembali. Saat kamera siap, garis pindai bergerak satu kali jika pengurangan gerak sedang nonaktif.
 
 ---
 
@@ -415,3 +393,11 @@ Data diteruskan via `sessionStorage` key `eis_current_exhibit`
 | `SENT` | Email Terkirim | Biru |
 | `COMPLETED` | Selesai ✓ | Hijau |
 | `EXPIRED` | Kadaluarsa | Merah |
+
+---
+
+## V-19 Jelajahi Kandang (`/exhibits`)
+
+Pengunjung membuka katalog lewat **Lihat semua kandang** di Beranda. Katalog bisa dilihat sebelum memulai sesi, lalu difilter berdasarkan zona. Kartu menampilkan foto jika tersedia dan nama kandang. Penanda **Sudah dikunjungi** mengikuti pemindaian pada sesi aktif. Petunjuk di atas katalog mengarahkan pengunjung ke papan QR di lokasi kandang untuk membuka materi.
+
+Katalog memakai `GET /exhibits` dengan autentikasi. Beranda dan halaman katalog berbagi komponen tampilan serta keadaan loading, kosong, dan percobaan ulang.

@@ -1,0 +1,300 @@
+.dialog {
+  position: fixed;
+  inset: auto 0 0;
+  inline-size: min(100%, 40rem);
+  max-inline-size: 100%;
+  margin: 0 auto;
+  padding: 0;
+  overflow: clip;
+  border: 0;
+  border-radius: 1.5rem 1.5rem 0 0;
+  background: transparent;
+  color: #192e24;
+}
+
+.dialog::backdrop {
+  background: #13251cb0;
+}
+
+.surface {
+  display: flex;
+  max-block-size: min(90dvh, 49rem);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #e5decb;
+  border-radius: inherit;
+  background: #fff9ee;
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: clamp(0.875rem, 3vw, 1.5rem);
+  border-block-end: 1px solid #e5decb;
+}
+
+.header h2 {
+  font: 800 clamp(1.125rem, 0.95rem + 1.25vw, 1.65rem) / 1.2 var(--font-plus-jakarta-sans), sans-serif;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: #48584b;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.body {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(0.875rem, 3vw, 1.5rem);
+  padding-block-end: max(1.125rem, env(safe-area-inset-bottom));
+}
+
+.round,
+.play,
+.selectGame,
+.action {
+  display: inline-flex;
+  min-block-size: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid #708471;
+  background: #fffdf6;
+  color: #205737;
+  font-size: 0.875rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.round,
+.play {
+  inline-size: 2.75rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.play {
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+}
+
+.play,
+.action {
+  border-color: #a06d17;
+  background: #ffbe3b;
+  color: #282308;
+}
+
+.action {
+  padding-inline: 0.875rem;
+  border-radius: 0.75rem;
+}
+
+.round:hover:not(:disabled),
+.selectGame:hover {
+  background: #e8efdf;
+}
+
+.play:hover:not(:disabled),
+.action:hover:not(:disabled) {
+  background: #f5ae26;
+}
+
+.dialog :is(button, input, video, a, [tabindex]):focus-visible {
+  outline: 3px solid #205737;
+  outline-offset: 2px;
+}
+
+.dialog button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.stack {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+}
+
+.range {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  accent-color: #205737;
+}
+
+.time {
+  display: flex;
+  justify-content: space-between;
+  color: #48584b;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sound {
+  display: flex;
+  min-block-size: 6.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.25rem, 1.5vw, 0.5rem);
+  overflow: hidden;
+  border-radius: 1rem;
+  background: #e6edd8;
+}
+
+.sound span {
+  inline-size: clamp(0.25rem, 1vw, 0.5rem);
+  border-radius: 1rem;
+  background: #346446;
+}
+
+.video {
+  display: block;
+  inline-size: 100%;
+  max-block-size: 57dvh;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.875rem;
+  background: #192e24;
+  object-fit: contain;
+}
+
+.artwork {
+  position: relative;
+  inline-size: min(100%, 28rem);
+  max-block-size: min(55dvh, 33rem);
+  aspect-ratio: 3 / 4;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid #e3ded1;
+  border-radius: 0.875rem;
+  background: #f0ecdf;
+  touch-action: none;
+}
+
+.artwork img {
+  object-fit: contain;
+}
+
+.selectGame {
+  inline-size: 100%;
+  justify-content: flex-start;
+  min-inline-size: 0;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-radius: 0.875rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.gameIcon {
+  display: grid;
+  inline-size: 2.75rem;
+  aspect-ratio: 1;
+  flex: none;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: #f6e3b2;
+}
+
+.gameLabel {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+  color: #192e24;
+}
+
+.gameLabel small {
+  color: #48584b;
+  font-weight: 500;
+}
+
+.error {
+  color: #9a3327;
+}
+
+.confirmation {
+  max-inline-size: 22rem;
+  border: 1px solid #e5decb;
+  border-radius: 1.5rem;
+  background: #fff9ee;
+  color: #192e24;
+}
+
+.confirmation button[data-danger="true"]:last-child {
+  background: #9a3327;
+  color: #fff;
+}
+
+.confirmation button[data-danger="true"]:last-child:hover {
+  background: #82291e;
+}
+
+.confirmation button:not([data-danger]):last-child {
+  background: #ffbe3b;
+  color: #282308;
+}
+
+.confirmation button:not([data-danger]):last-child:hover {
+  background: #f4ae23;
+}
+
+.confirmationIcon {
+  display: grid;
+  inline-size: 3.125rem;
+  aspect-ratio: 1;
+  margin: 0 auto 0.875rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #e6edd8;
+  color: #205737;
+}
+
+.confirmationIcon[data-danger="true"] {
+  background: #f8e4df;
+  color: #9a3327;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .surface {
+    animation: slide-in 280ms cubic-bezier(0.2, 0.65, 0.35, 1) both;
+  }
+
+  .sound[data-playing="true"] span {
+    animation: sound-bar 650ms ease-in-out alternate infinite both;
+  }
+
+  .sound span:nth-child(even) {
+    animation-delay: -220ms;
+  }
+
+  .sound span:nth-child(3n) {
+    animation-delay: -410ms;
+  }
+
+  .artwork img[data-moving="false"] {
+    transition: transform 160ms ease-out;
+  }
+}
+
+@keyframes slide-in {
+  from { opacity: 0.6; translate: 0 1.125rem; }
+}
+
+@keyframes sound-bar {
+  from { scale: 1 0.45; }
+}

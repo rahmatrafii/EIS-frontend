@@ -4,34 +4,31 @@
 Halaman Verifikasi OTP berfungsi sebagai validasi kepemilikan email aktif oleh pengunjung. Dengan memasukkan 6-digit kode unik yang dikirimkan ke kotak masuk email, sistem dapat menjamin keamanan autentikasi tanpa kata sandi (passwordless), kemudian mengeluarkan JSON Web Token (JWT) resmi untuk mengizinkan pengunjung memulai sesi kunjungan edukasi mereka.
 
 ## 2. Alur Pengguna (User Flow)
-1. Pengunjung berhasil melakukan registrasi (`/register`) atau memasukkan email pada login (`/login`).
-2. Browser dialihkan ke rute `/verify-otp`.
-3. Pengunjung melihat teks instruksi: *"Kode verifikasi dikirim ke [alamat_email]"*.
+1. Pengunjung mengirim formulir pendaftaran dari `/register`.
+2. Setelah permintaan pendaftaran berhasil, browser membuka `/verify-otp`. Pengunjung yang masuk lewat `/login` melihat langkah kode di halaman Masuk.
+3. Halaman menampilkan alamat email yang digunakan dan masa berlaku kode.
 4. Pengunjung memasukkan 6 digit angka ke dalam 6 kotak input terpisah (`OtpInput.tsx`).
    * Fokus kursor otomatis berpindah ke kotak kanan berikutnya saat angka diketik.
    * Tombol *backspace* mengembalikan fokus kursor ke kotak kiri sebelumnya jika kosong.
-5. Pengunjung menekan tombol **"Verifikasi"** (atau ter-submit otomatis saat digit ke-6 terisi).
+5. Setelah enam digit terisi, pengunjung menekan **Verifikasi akun**.
 6. Jika kode OTP benar:
    * JWT disimpan ke `localStorage`.
    * Cookie sinyal auth (`eis_auth` & `eis_role`) disematkan ke browser.
    * Pengunjung diarahkan secara otomatis ke halaman kuis pra-kunjungan `/quiz/pre-zoo`.
-7. Jika countdown timer (60 detik) habis, pengunjung dapat menekan tombol **"Kirim Ulang OTP"** jika kode belum sampai.
+7. Setelah 60 detik, **Kirim ulang** tersedia jika kode belum diterima.
 
 ## 3. Spesifikasi Teknis & Rute (Route)
 * **Route Path**: `/verify-otp`
-* **Target Device**: Mobile Web (max-width `430px`)
-* **Layout Shell**: `(auth)/layout.tsx` (centered container layout, no navbar)
+* **Target Device**: Ponsel, tablet, dan desktop.
+* **Layout Shell**: `AuthPage.tsx`.
 * **Status Otorisasi**: Public (dapat diakses sebelum token didapatkan, namun membutuhkan alamat email valid di cache session).
 
 ## 4. Struktur Antarmuka (UI Structure) & Komponen Pendukung
-* **Header**: Tombol kembali ke registrasi / login + judul "Verifikasi Email".
-* **Instruksi Teks**: Label dinamis menampilkan email target.
-* **OTP Input Row**: Grid 6 kolom input horizontal (`OtpInput.tsx`) yang berjarak seragam (`gap-2`).
-* **Countdown & Resend Area**: Teks timer melingkar visual (`OtpCountdown.tsx`) yang berubah warna menjadi hijau terang setelah timer berakhir untuk menunjukkan tombol resend aktif.
-* **Tombol Verifikasi**: CTA utama yang memiliki status loading (`isVerifying`).
+Panel krem dan ilustrasi harimau mengikuti halaman Daftar. Judul **Verifikasi email** berada di bidang baca bersama alamat email, enam isian kode, dan tombol kuning **Verifikasi akun**. Tautan **Kembali** membuka `/register`. Isi panel masuk dengan gerak singkat dan langsung terlihat saat pengurangan gerak aktif. [Arah desain SatwaGo](../../../DESIGN.md)
 
 ### Komponen yang Digunakan:
-* `MobileShell.tsx` (`src/components/layout/visitor/MobileShell.tsx`): Wrapper viewport.
+* `AuthPage.tsx` menata ilustrasi, header, dan panel.
+* `AuthOtpForm.tsx` menata isian kode, hitung mundur, pesan gagal, dan aksi yang juga digunakan halaman Masuk.
 * `OtpInput.tsx` (`src/components/auth/OtpInput.tsx`): Penanganan fokus berantai DOM input 6 digit dengan manipulasi `useRef`.
 * `OtpCountdown.tsx` (`src/components/auth/OtpCountdown.tsx`): Timer visual berbasis interval waktu detik.
 * `Button.tsx` (`src/components/ui/Button.tsx`): Reusable submit button.

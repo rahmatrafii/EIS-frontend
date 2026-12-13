@@ -1,28 +1,31 @@
 # SOP-00 — Project Overview & Master Conventions
 
 > **Versi**: 2.0.0  
-> **Project**: EIS Frontend (Zoo Companion App)  
+> **Project**: SatwaGo
+>
 > **Stack**: Next.js 16 · React 19 · TypeScript · Tailwind CSS v4 · Framer Motion · Lucide React  
 > **Berlaku untuk**: Semua kontributor dan sesi vibe coding
+
+Rujukan visual untuk seluruh antarmuka adalah [Arah desain SatwaGo](../DESIGN.md), dengan `/welcome` sebagai contoh utama.
 
 ---
 
 ## 1. Apa Itu Proyek Ini?
 
-**Zoo Companion App** adalah aplikasi frontend untuk sistem **EIS Engine (Educational Impact Score Engine)** — platform yang mengukur dampak edukasi kunjungan kebun binatang. Aplikasi ini terdiri dari **dua sub-aplikasi** dalam satu proyek Next.js:
+**SatwaGo** adalah aplikasi edukasi kunjungan kebun binatang. SatwaGo memakai **Educational Impact Score (EIS)** untuk mengukur dampak pembelajaran. Aplikasi ini terdiri dari **dua sub-aplikasi** dalam satu proyek Next.js:
 
 | Sub-aplikasi | Target Device | Jumlah Halaman | Role |
 |---|---|---|---|
-| **Visitor App** | Mobile Web (Browser HP) | 18 halaman | `visitor` |
+| **Visitor App** | Mobile Web (Browser HP) | 19 tampilan | `visitor` |
 | **Admin App** | Desktop Browser | 10 halaman | `admin` |
 
-**Total: 28 halaman.** Semua komunikasi dengan backend menggunakan **REST API JSON**.
+**Total 29 tampilan.** Semua komunikasi dengan backend menggunakan **REST API JSON**.
 
 ---
 
-## 2. Peta 28 Halaman
+## 2. Peta Tampilan Aplikasi
 
-### Visitor App (Mobile) — 18 Halaman
+### Visitor App (Mobile) · 19 tampilan
 
 **Onboarding & Auth (4)**
 | # | Halaman | Route | Keterangan |
@@ -39,7 +42,7 @@
 | V-06 | Home / Dashboard | `/home` | Pusat navigasi selama kunjungan |
 | V-07 | Scan QR | `/scan` | Kamera HP untuk scan QR kandang |
 
-**Kandang & Konten (5)**
+**Kandang & Konten (6)**
 | # | Halaman | Route | Keterangan |
 |---|---------|-------|-----------|
 | V-08 | Halaman Kandang | `/exhibit/[exhibit_id]` | Info satwa + 4 tombol media |
@@ -47,6 +50,7 @@
 | V-10 | Video Player | `/exhibit/[exhibit_id]/video` | Putar video satwa |
 | V-11 | Infografis | `/exhibit/[exhibit_id]/infographic` | Gambar infografis full screen |
 | V-12 | Interactive Lab | `/exhibit/[exhibit_id]/lab` | Mini-game edukasi |
+| V-19 | Jelajahi Kandang | `/exhibits` | Katalog kandang aktif dengan filter zona |
 
 **Assessment & Hasil (3)**
 | # | Halaman | Route | Keterangan |
@@ -109,7 +113,7 @@
 
 | File | Topik |
 |------|-------|
-| `SOP-00-project-overview.md` | Dokumen ini — overview, peta 28 halaman, master conventions |
+| `SOP-00-project-overview.md` | Ringkasan proyek, peta tampilan, dan konvensi umum |
 | `SOP-01-folder-structure.md` | Struktur folder & aturan penempatan file |
 | `SOP-02-naming-conventions.md` | Penamaan file, komponen, variabel, tipe |
 | `SOP-03-component-architecture.md` | Cara menulis komponen: Server vs Client, pattern |
@@ -133,13 +137,12 @@
 ```bash
 # .env.local (jangan di-commit)
 NEXT_PUBLIC_API_BASE_URL=https://api.eisengine.com/api/v1
-NEXT_PUBLIC_APP_NAME=Zoo Companion
 ```
 
 ```ts
 // src/constants/env.ts — SELALU akses via sini, bukan langsung process.env
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL!
-export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME ?? 'Zoo Companion'
+export const APP_NAME = 'SatwaGo'
 ```
 
 ---

@@ -4,6 +4,7 @@ import { useId } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { ModalDialog } from "@/components/ui/ModalDialog";
+import styles from "./media-sheet.module.css";
 
 interface VisitorConfirmDialogProps {
   isOpen: boolean;
@@ -30,11 +31,11 @@ export function VisitorConfirmDialog({
       onClose={onClose}
       labelledBy={titleId}
       describedBy={descriptionId}
-      className="max-w-[340px] rounded-[2rem] bg-surface-container-lowest shadow-2xl"
+      className={styles.confirmation}
       dismissOnBackdrop
     >
       <div className="p-6 text-center">
-        <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-error/10 text-error">
+        <div className={styles.confirmationIcon} data-danger={danger || undefined}>
           <Icon aria-hidden="true" className="size-7" />
         </div>
         <h2 id={titleId} className="mb-2 font-plus-jakarta-sans text-lg font-bold text-on-surface">{title}</h2>
@@ -54,6 +55,7 @@ export function VisitorConfirmDialog({
             type="button"
             size="lg"
             variant={danger ? "danger" : "primary"}
+            data-danger={danger || undefined}
             onClick={() => {
               onClose();
               onConfirm();

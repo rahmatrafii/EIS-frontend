@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { RetentionStatusContent } from "./RetentionStatusContent";
 
 export const metadata: Metadata = {
-  title: "Status Kuis Retensi - ZOO",
+  title: "Status Kuis Retensi",
   description: "Pantau status pengiriman email dan pengerjaan kuis retensi H+7 serta H+30 kunjungan Anda di Kebun Binatang.",
 };
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/constants/env";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { ROUTES } from "@/constants/routes";
@@ -385,7 +386,7 @@ export default function VisitorDetailContent({ userId }: VisitorDetailContentPro
         <ol className="flex min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
           <li className="inline-flex items-center">
             <Link href={ROUTES.admin.dashboard} className="hover:text-primary transition-colors font-semibold">
-              ZooLogix Admin
+              {APP_NAME} Admin
             </Link>
           </li>
           <li>

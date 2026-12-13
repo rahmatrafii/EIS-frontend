@@ -80,18 +80,7 @@ export default function QuizPreviewModal({
       {/* Modal Container */}
       <div
         className="relative bg-surface-container-lowest w-full max-w-[600px] max-h-[90dvh] rounded-[24px] shadow-[0px_10px_30px_rgba(0,0,0,0.08)] flex flex-col overflow-hidden"
-        style={{
-          animation: "modalFadeIn 0.2s ease-out forwards",
-        }}
       >
-        {/* Style block for local keyframe */}
-        <style dangerouslySetInnerHTML={{__html: `
-          @keyframes modalFadeIn {
-            from { opacity: 0; transform: translateY(10px) scale(0.98); }
-            to { opacity: 1; transform: translateY(0) scale(1); }
-          }
-        `}} />
-
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-surface-container-high flex items-start justify-between bg-surface-bright sticky top-0 z-10">
           <div>

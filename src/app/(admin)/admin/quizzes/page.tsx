@@ -1,7 +1,9 @@
 // src/app/(admin)/admin/quizzes/page.tsx
 "use client";
 
+import { APP_NAME } from "@/constants/env";
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAdminQuizzes } from "@/hooks/admin/useAdminQuizzes";
 import QuizTable from "@/components/admin/QuizTable";
@@ -151,13 +153,13 @@ export default function QuizListPage() {
           >
             <ol className="inline-flex items-center gap-2">
               <li className="inline-flex items-center">
-                <a
+                <Link
                   href={ROUTES.admin.dashboard}
                   className="transition-colors hover:text-primary font-semibold"
                   style={{ color: "var(--color-on-surface-variant)" }}
                 >
-                  ZooLogix Admin
-                </a>
+                  {APP_NAME} Admin
+                </Link>
               </li>
               <li>
                 <span

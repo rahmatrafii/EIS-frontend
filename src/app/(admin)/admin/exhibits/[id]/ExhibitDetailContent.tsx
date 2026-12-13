@@ -1,6 +1,7 @@
 // src/app/(admin)/admin/exhibits/[id]/ExhibitDetailContent.tsx
 "use client";
 
+import { APP_NAME } from "@/constants/env";
 import { MediaImage } from "@/components/ui/MediaImage";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -390,7 +391,7 @@ export default function ExhibitDetailContent({ id }: ExhibitDetailContentProps) 
                 onClick={() => router.push(ROUTES.admin.dashboard)}
                 className="hover:text-primary font-semibold transition-colors cursor-pointer"
               >
-                ZooLogix Admin
+                {APP_NAME} Admin
               </button>
             </li>
             <li>

@@ -1,6 +1,7 @@
 // src/app/admin/login/page.tsx
 "use client";
 
+import { APP_NAME } from "@/constants/env";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAdminAuth } from "@/hooks/admin/useAdminAuth";
@@ -175,7 +176,7 @@ export default function AdminLoginPage() {
           <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center text-on-primary mb-3 shadow-[0_4px_12px_rgba(0,101,44,0.15)]">
             <span className="material-symbols-outlined text-[24px]">forest</span>
           </div>
-          <h1 className="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">ZOO Admin</h1>
+          <h1 className="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">{APP_NAME} Admin</h1>
           <p className="font-body-sm text-body-sm text-on-surface-variant/75 text-center mt-1">Sistem Informasi Manajemen &amp; Edukasi</p>
         </div>
 
@@ -195,7 +196,7 @@ export default function AdminLoginPage() {
                     className="w-full h-11 pl-11 pr-4 rounded-xl border border-outline-variant bg-surface-container-lowest font-body-sm text-body-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/10 outline-none transition-all placeholder:text-outline/40"
                     id="email"
                     type="email"
-                    placeholder="admin@zoo.com"
+                    placeholder="admin@contoh.com"
                     required
                     value={email}
                     onChange={(e) => {

@@ -6,6 +6,7 @@ const visitorPaths = new Set<string>([
   ROUTES.profile,
   `${ROUTES.profile}/retention-status`,
   ROUTES.scan,
+  ROUTES.exhibit.catalog,
   ROUTES.score,
   ROUTES.visitResult,
   ROUTES.quiz.preZoo,

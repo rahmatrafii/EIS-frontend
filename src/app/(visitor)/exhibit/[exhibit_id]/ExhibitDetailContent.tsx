@@ -1,29 +1,64 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, ArrowLeft, MapPin, User, Clock, Timer, Check, Sparkles } from "lucide-react";
-import { motion } from "framer-motion";
-import { PageLoader } from "@/components/ui/PageLoader";
+import { ArrowLeft, BookOpen, Check, Clock, Loader2, MapPin, PawPrint, QrCode, Timer } from "lucide-react";
 
+import { APP_NAME } from "@/constants/env";
 import { getUserProfile } from "@/services/auth.service";
 import { checkoutExhibit } from "@/services/track.service";
 import { useToast } from "@/stores/ToastContext";
 import { ROUTES } from "@/constants/routes";
 import { PageTransition } from "@/components/layout/PageTransition";
+import { MediaImage } from "@/components/ui/MediaImage";
 import { MediaGrid } from "@/components/visitor/MediaGrid";
 import { AudioPlayerModal } from "@/components/visitor/AudioPlayerModal";
 import { VideoPlayerModal } from "@/components/visitor/VideoPlayerModal";
 import { InfographicModal } from "@/components/visitor/InfographicModal";
 import { LabModal } from "@/components/visitor/LabModal";
 import { CHECK_IN_TIME_KEY, formatVisitTime, readCheckInStart } from "@/lib/exhibit-time";
+import { getAgeCategoryLabel } from "@/lib/age";
+import { cn } from "@/lib/cn";
 
 import type { UserProfile } from "@/types/user.types";
-import type { Exhibit, LearningPathContent } from "@/types/exhibit.types";
+import type { Exhibit, LearningPathContent, MediaType } from "@/types/exhibit.types";
 import type { CheckinMedia } from "@/types/tracking.types";
+
+import styles from "./exhibit-detail.module.css";
+import visitStyles from "@/components/visitor/visit.module.css";
 
 interface ExhibitDetailContentProps {
   exhibitId: string;
+}
+
+const tigerIllustration = {
+  src: "/images/exhibit/harimau-sumatra.webp",
+  alt: "Ilustrasi Harimau Sumatra merunduk di antara rerumputan",
+  caption: "Amati bagaimana belang harimau menyatu dengan bayangan rerumputan.",
+};
+
+function prepareLearningContent(content: LearningPathContent) {
+  const title = content.contentTitle?.trim() || content.title?.trim();
+  const template = document.createElement("template");
+  // The check-in API already sanitizes the HTML before saving it to the visit session.
+  template.innerHTML = content.contentBody?.trim() || content.body?.trim() || "";
+  const sources: string[] = [];
+
+  for (const block of Array.from(template.content.children)) {
+    if (block.tagName !== "P") continue;
+    const text = block.textContent?.trim() ?? "";
+    const isReference = /^rujukan materi\s*:?$/iu.test(text);
+    const isPhotoCredit = /^(?:foto oleh\b|kredit foto\s*:|foto diperkecil\b)/iu.test(text);
+
+    if (isPhotoCredit || (isReference && block.querySelector("a[href]"))) {
+      sources.push(block.outerHTML);
+    }
+    if (!text || isReference || isPhotoCredit) block.remove();
+  }
+
+  return { title, body: template.innerHTML.trim(), sources: sources.join("") };
 }
 
 export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
@@ -32,10 +67,12 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [exhibit, setExhibit] = useState<Exhibit | null>(null);
-  const [learningContent, setLearningContent] = useState<LearningPathContent | null>(null);
+  const [learningContent, setLearningContent] = useState<ReturnType<typeof prepareLearningContent> | null>(null);
   const [mediaList, setMediaList] = useState<CheckinMedia[]>([]);
   const [interactionId, setInteractionId] = useState<number | null>(null);
-  const [activeMedia, setActiveMedia] = useState<"audio" | "video" | "infographic" | "lab" | null>(null);
+  const [activeMedia, setActiveMedia] = useState<MediaType | null>(null);
+  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
+  const [failedReadingImage, setFailedReadingImage] = useState<string | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isCheckoutLoading, setIsCheckoutLoading] = useState(false);
@@ -45,16 +82,17 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
 
   const [checkInTime, setCheckInTime] = useState<string | null>(null);
 
-  // Load profile and exhibit details on mount
+  useEffect(() => {
+    const controller = new AbortController();
+    void getUserProfile(controller.signal).then((response) => {
+      if (!controller.signal.aborted && response.success) setProfile(response.data);
+    });
+    return () => controller.abort();
+  }, []);
+
   useEffect(() => {
     async function loadData() {
       try {
-        const profileRes = await getUserProfile();
-        if (profileRes.success) {
-          setProfile(profileRes.data);
-        }
-
-        // Retrieve from sessionStorage
         const storedExhibit = sessionStorage.getItem("eis_current_exhibit");
         const storedContents = sessionStorage.getItem("eis_current_learning_contents");
         const storedMedia = sessionStorage.getItem("eis_current_media");
@@ -67,25 +105,18 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
         }
         setExhibit(parsedExhibit);
 
-        if (storedContents) {
-          const parsedContents = JSON.parse(storedContents) as LearningPathContent[];
-          if (parsedContents && parsedContents.length > 0) {
-            setLearningContent(parsedContents[0]);
-          }
-        }
+        const parsedContents = storedContents ? JSON.parse(storedContents) as LearningPathContent[] : null;
+        const firstContent = parsedContents?.[0];
+        setLearningContent(firstContent ? prepareLearningContent(firstContent) : null);
+        const parsedMedia = storedMedia ? JSON.parse(storedMedia) as CheckinMedia[] : null;
+        setMediaList(parsedMedia ?? []);
 
-        if (storedMedia) {
-          const parsedMedia = JSON.parse(storedMedia) as CheckinMedia[];
-          setMediaList(parsedMedia);
-        }
-
-        if (storedIntId) {
-          const id = Number(storedIntId);
-          if (Number.isSafeInteger(id) && id > 0) {
-            setInteractionId(id);
-            setCheckInTime(readCheckInStart(sessionStorage.getItem(CHECK_IN_TIME_KEY), exhibitId, id));
-          }
-        }
+        const id = Number(storedIntId);
+        const validInteractionId = Number.isSafeInteger(id) && id > 0 ? id : null;
+        setInteractionId(validInteractionId);
+        setCheckInTime(validInteractionId
+          ? readCheckInStart(sessionStorage.getItem(CHECK_IN_TIME_KEY), exhibitId, validInteractionId)
+          : null);
 
       } catch (err) {
         console.error("Error loading exhibit data:", err);
@@ -137,11 +168,6 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
     };
   }, [checkInTime]);
 
-  // Handle back navigation
-  const handleBack = () => {
-    router.push(ROUTES.home);
-  };
-
   // Handle exhibit checkout
   const handleCheckout = async () => {
     if (!interactionId) {
@@ -177,184 +203,233 @@ export function ExhibitDetailContent({ exhibitId }: ExhibitDetailContentProps) {
     }
   };
 
-  if (isLoading || !exhibit) {
-    return <PageLoader text="Memuat konten kandang..." minHeight="min-h-[600px]" />;
-  }
-
+  const exhibitName = exhibit?.name || "Kandang satwa";
+  const zoneName = exhibit?.zoneName || exhibit?.zone;
+  const photo = exhibit?.imageUrl?.trim();
+  const hasPhoto = photo && photo !== failedPhoto;
+  const learningTitle = learningContent?.title?.replace(/\s+[?–—-]\s+(?:anak-anak|remaja|dewasa)$/iu, "")
+    || `Tentang ${exhibitName}`;
+  const learningBody = learningContent?.body;
+  const description = exhibit?.description?.trim();
   const checkInHourFormatted = formatVisitTime(checkInTime) ?? "Belum tercatat";
 
-  // Determine age category label
-  const userAge = profile?.age ?? 20;
-  let ageCategoryTag = "KONTEN DEWASA";
-  if (userAge >= 5 && userAge <= 11) ageCategoryTag = "KONTEN ANAK-ANAK";
-  else if (userAge >= 12 && userAge <= 17) ageCategoryTag = "KONTEN REMAJA";
-
-  const emoji = exhibit.emoji || "🐯";
-  const zoneName = exhibit.zoneName || exhibit.zone || "Kandang Satwa";
-  const exhibitName = exhibit.name || "Kandang Satwa";
-  const learningTitle = learningContent?.contentTitle || learningContent?.title || `${exhibitName} & Krisis Konservasi`;
-  const learningBody = learningContent?.contentBody || learningContent?.body;
+  const infographic = mediaList.find((item) => item.mediaType === "IMAGE_INFOGRAPHIC" && item.fileUrl?.trim());
+  const mediaUrls = {
+    audio: mediaList.find((item) => item.mediaType === "AUDIO" && item.fileUrl?.trim())?.fileUrl.trim(),
+    video: mediaList.find((item) => item.mediaType === "VIDEO" && item.fileUrl?.trim())?.fileUrl.trim(),
+    infographic: infographic?.fileUrl.trim(),
+  };
+  const hasTigerIllustration = exhibitName.trim().toLowerCase() === "harimau sumatra";
+  const infographicTitle = infographic?.title?.trim() || `Infografis ${exhibitName}`;
+  const readingVisual = hasTigerIllustration
+    ? tigerIllustration
+    : mediaUrls.infographic && mediaUrls.infographic !== photo
+      ? { src: mediaUrls.infographic, alt: infographicTitle, caption: infographicTitle }
+      : null;
 
   return (
-    <PageTransition className="w-full min-h-dvh bg-[#f7faf6] relative overflow-x-clip flex flex-col">
-      {/* Decorative Ambient Background Blobs */}
-      <div className="absolute right-[-100px] top-[150px] w-[350px] h-[350px] rounded-full bg-primary/5 blur-3xl z-0 pointer-events-none" />
-      <div className="absolute left-[-100px] bottom-[200px] w-[300px] h-[300px] rounded-full bg-[#95f8a7]/10 blur-3xl z-0 pointer-events-none" />
-
-      <header className="overflow-hidden rounded-b-3xl bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] text-on-primary">
-        <div className="relative isolate flex aspect-video items-center justify-center overflow-hidden sm:aspect-[3/1]">
-          {exhibit.imageUrl ? (
-            <motion.img
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              src={exhibit.imageUrl}
-              alt={exhibitName}
-              className="absolute inset-0 size-full object-cover"
-            />
-          ) : (
-            <span aria-hidden="true" className="text-[clamp(3.5rem,18vw,6rem)] drop-shadow-lg">{emoji}</span>
-          )}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-black/20" />
-          <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 px-edge-margin pt-3">
-            <button
-              type="button"
-              onClick={handleBack}
-              aria-label="Kembali"
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-white/20 bg-black/45 text-white transition-colors hover:bg-black/65"
-            >
-              <ArrowLeft aria-hidden="true" className="size-5" />
-            </button>
-            <span className="flex min-w-0 max-w-[75%] items-center gap-1.5 rounded-full bg-black/55 px-3 py-2 text-xs font-semibold text-white">
-              <MapPin aria-hidden="true" className="size-4 shrink-0 text-primary-fixed" />
-              <span className="min-w-0 [overflow-wrap:anywhere]">{zoneName}</span>
-            </span>
-          </div>
-        </div>
-        <div className="px-edge-margin py-4 sm:py-6">
-          <span className="inline-flex items-center gap-2 text-xs font-semibold text-primary-fixed">
-            <span aria-hidden="true" className="size-2 rounded-full bg-primary-fixed" />
-            Sedang Dikunjungi
+    <>
+      <PageTransition className={cn(visitStyles.page, styles.page)}>
+        <header className={cn(visitStyles.topbar, styles.topbar, styles.wrap)}>
+          <Link href={ROUTES.home} className={visitStyles.iconButton} aria-label="Kembali ke beranda">
+            <ArrowLeft aria-hidden="true" size={20} />
+          </Link>
+          <span className={cn(visitStyles.brand, styles.brand)}>
+            <Image src="/images/logo.svg" alt="" width={28} height={28} />
+            {APP_NAME}
           </span>
-          <h1 className="mt-1.5 max-w-2xl text-balance [overflow-wrap:anywhere] font-plus-jakarta-sans text-[clamp(1.375rem,5.8vw,2.25rem)] font-extrabold leading-tight">
-            {exhibitName}
-          </h1>
-        </div>
-      </header>
+        </header>
 
-      {/* Main Content Card Canvas */}
-      <main className="flex-1 px-edge-margin py-4 relative z-20 sm:py-6">
-        <div className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-3xl p-4 sm:p-6 backdrop-blur-lg flex flex-col gap-4 fade-in-up">
-          
-          {/* Header Info: Age & Check-in Time */}
-          <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-2 pb-3 border-b border-outline-variant/10">
-            <div className="inline-flex items-center gap-1.5 bg-primary/10 px-3.5 py-1.5 rounded-full border border-primary/10 select-none">
-              <User className="w-3.5 h-3.5 text-primary animate-pulse" />
-              <span className="font-plus-jakarta-sans text-[10px] font-black tracking-widest uppercase text-primary leading-none">
-                {ageCategoryTag}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 text-on-surface-variant/80 font-inter text-[11px] font-semibold">
-              <Clock className="w-3.5 h-3.5 text-primary" />
-              <span>Check-in: {checkInHourFormatted}</span>
-            </div>
-          </div>
+        {isLoading || !exhibit ? (
+          <main className={cn(styles.wrap, styles.loading)} aria-busy="true">
+            <p role="status">
+              <Loader2 aria-hidden="true" size={20} className="motion-safe:animate-spin" />
+              {isLoading ? "Memuat detail kandang…" : "Mengalihkan ke beranda…"}
+            </p>
+          </main>
+        ) : (
+          <>
+            <main className={cn(styles.wrap, styles.main)}>
+              <section className={styles.hero} aria-labelledby="exhibit-title">
+                <div className={styles.photo}>
+                  {hasPhoto ? (
+                    <MediaImage
+                      src={photo}
+                      alt={`Foto ${exhibitName}`}
+                      fill
+                      sizes="(min-width: 960px) 560px, (min-width: 720px) 60vw, calc(100vw - 32px)"
+                      loading="eager"
+                      fetchPriority="high"
+                      className={styles.photoImage}
+                      onError={() => setFailedPhoto(photo)}
+                    />
+                  ) : (
+                    <div className={styles.photoFallback}>
+                      <Image
+                        src="/images/welcome/rainforest.webp"
+                        alt=""
+                        fill
+                        sizes="(min-width: 960px) 560px, 100vw"
+                        className={styles.photoImage}
+                      />
+                      <span>
+                        <PawPrint aria-hidden="true" size={24} />
+                        Foto satwa belum tersedia
+                      </span>
+                    </div>
+                  )}
+                </div>
 
-          <div className="grid min-w-0 gap-4 sm:grid-cols-2 sm:gap-6">
-            <section className="flex min-w-0 flex-col gap-3">
-              <h2 className="text-balance font-plus-jakarta-sans text-lg font-extrabold leading-snug tracking-tight text-on-surface">
-                {learningTitle}
-              </h2>
-              {learningBody ? (
-                <div
-                  className="rich-text-content font-inter text-sm leading-relaxed text-on-surface-variant"
-                  dangerouslySetInnerHTML={{ __html: learningBody }}
-                />
-              ) : (
-                <p className="whitespace-pre-wrap font-inter text-sm leading-relaxed text-on-surface-variant">{exhibit.description}</p>
+                <div className={styles.identity}>
+                  {zoneName && (
+                    <p className={styles.zone}>
+                      <MapPin aria-hidden="true" size={16} />
+                      {zoneName}
+                    </p>
+                  )}
+                  <h1 id="exhibit-title">{exhibitName}</h1>
+
+                  {interactionId && (
+                    <div className={styles.visitMeta}>
+                      <p className={styles.visitStatus}>Sedang dikunjungi</p>
+                      <p className={styles.checkIn}>
+                        <Clock aria-hidden="true" size={15} />
+                        <span>Check-in: {checkInHourFormatted}</span>
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              <section className={cn(styles.activities, styles.reveal)} aria-labelledby="exhibit-activities">
+                <h2 id="exhibit-activities">Jelajahi aktivitas</h2>
+                <MediaGrid interactionId={interactionId} mediaUrls={mediaUrls} onMediaClick={setActiveMedia} />
+              </section>
+
+              <article className={cn(styles.reading, styles.reveal)} aria-labelledby="exhibit-reading">
+                <header className={styles.readingHeader}>
+                  <div className={styles.readingHeading}>
+                    <span className={styles.bookIcon}>
+                      <BookOpen aria-hidden="true" size={18} />
+                    </span>
+                    <h2 id="exhibit-reading">{learningTitle}</h2>
+                  </div>
+                  {learningBody && profile && <p className={styles.ageLabel}>{getAgeCategoryLabel(profile.age)}</p>}
+                </header>
+
+                {readingVisual && readingVisual.src !== failedReadingImage ? (
+                  <figure className={styles.readingFigure}>
+                    <div className={cn(styles.readingImage, !hasTigerIllustration && styles.infographic)}>
+                      <MediaImage
+                        src={readingVisual.src}
+                        alt={readingVisual.alt}
+                        fill
+                        sizes="(min-width: 960px) 390px, (min-width: 720px) 44vw, calc(100vw - 64px)"
+                        onError={() => setFailedReadingImage(readingVisual.src)}
+                      />
+                    </div>
+                    <figcaption>{readingVisual.caption}</figcaption>
+                  </figure>
+                ) : (
+                  <div className={cn(styles.readingFigure, styles.readingImage, styles.readingDecoration)} aria-hidden="true" />
+                )}
+
+                <div className={styles.readingText}>
+                  {learningBody ? (
+                    <div className="rich-text-content" dangerouslySetInnerHTML={{ __html: learningBody }} />
+                  ) : (
+                    <p className={styles.description}>
+                      {description || "Materi bacaan untuk satwa ini belum tersedia."}
+                    </p>
+                  )}
+                </div>
+              </article>
+
+              {learningContent?.sources && (
+                <details key={exhibit.id} className={styles.sources}>
+                  <summary>Sumber dan kredit</summary>
+                  <div dangerouslySetInnerHTML={{ __html: learningContent.sources }} />
+                </details>
               )}
-            </section>
+            </main>
 
-            <section className="flex min-w-0 flex-col gap-3 border-t border-outline-variant/25 pt-4 sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
-              <h3 className="flex items-center gap-2 font-plus-jakarta-sans text-sm font-bold text-on-surface">
-                <Sparkles aria-hidden="true" className="size-4 shrink-0 text-primary" />
-                Aktivitas Pembelajaran
-              </h3>
-              <MediaGrid
-                interactionId={interactionId}
-                onMediaClick={(type) => setActiveMedia(type)}
-              />
-            </section>
-          </div>
+            <footer className={styles.footer} aria-label="Selesaikan kunjungan kandang">
+              <div className={cn(styles.wrap, styles.footerInner)}>
+                {checkoutError && (
+                  <p role="alert" className={styles.checkoutError}>
+                    {checkoutError} Coba lagi untuk menyimpan durasi kunjungan.
+                  </p>
+                )}
+                <div className={styles.footerActions}>
+                  {interactionId ? (
+                    <div className={styles.duration}>
+                      <Timer aria-hidden="true" size={20} />
+                      <div>
+                        <p>Durasi kunjungan</p>
+                        <p className={styles.durationValue}>{checkInTime ? elapsedTime : "Belum tercatat"}</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className={styles.checkoutNotice}>Check-in belum tercatat.</p>
+                  )}
 
-        </div>
-      </main>
-
-      {/* Media Player Modals */}
-      <AudioPlayerModal
-        isOpen={activeMedia === "audio"}
-        onClose={() => setActiveMedia(null)}
-        exhibitName={exhibit?.name ?? "Satwa"}
-        audioUrl={mediaList.find((m) => m.mediaType === "AUDIO")?.fileUrl}
-      />
-      <VideoPlayerModal
-        isOpen={activeMedia === "video"}
-        onClose={() => setActiveMedia(null)}
-        exhibitName={exhibit?.name ?? "Satwa"}
-        videoUrl={mediaList.find((m) => m.mediaType === "VIDEO")?.fileUrl}
-      />
-      <InfographicModal
-        isOpen={activeMedia === "infographic"}
-        onClose={() => setActiveMedia(null)}
-        exhibitName={exhibit?.name ?? "Satwa"}
-        imageUrl={mediaList.find((m) => m.mediaType === "IMAGE_INFOGRAPHIC")?.fileUrl}
-      />
-      <LabModal
-        isOpen={activeMedia === "lab"}
-        onClose={() => setActiveMedia(null)}
-        exhibitName={exhibit?.name ?? "Satwa"}
-      />
-
-      {/* Bottom Action Bar */}
-      <div className="sticky bottom-0 w-full bg-white/95 backdrop-blur-lg border-t border-outline-variant/25 z-40 shadow-lg">
-        {checkoutError && (
-          <p role="alert" className="mx-auto max-w-md px-edge-margin pt-3 text-sm text-error">
-            {checkoutError} Coba lagi untuk menyimpan durasi kunjungan.
-          </p>
+                  <button
+                    type="button"
+                    onClick={handleCheckout}
+                    disabled={isCheckoutLoading}
+                    className={cn(visitStyles.primary, styles.checkout)}
+                  >
+                    {isCheckoutLoading ? (
+                      <>
+                        Menyimpan…
+                        <Loader2 aria-hidden="true" size={18} className="motion-safe:animate-spin" />
+                      </>
+                    ) : !interactionId ? (
+                      <>
+                        Pindai ulang
+                        <QrCode aria-hidden="true" size={18} />
+                      </>
+                    ) : (
+                      <>
+                        {checkoutError ? "Coba lagi" : "Selesai di kandang"}
+                        <Check aria-hidden="true" size={18} />
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </footer>
+          </>
         )}
-        {!interactionId && (
-          <p className="mx-auto max-w-md px-edge-margin pt-3 text-sm text-on-surface-variant">
-            Data check-in belum tersedia. Pindai ulang kode kandang ini.
-          </p>
-        )}
-        <div className="mx-auto flex w-full max-w-md items-center justify-between gap-3 px-edge-margin pt-3 pb-visitor-safe fade-in-up" style={{ animationDelay: "300ms" }}>
-          <div className="flex flex-col select-none">
-            <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-widest uppercase text-outline/80 mb-1">
-              DURASI
-            </span>
-            <div className="flex items-center gap-1.5 text-on-surface">
-              <Timer className="w-4 h-4 text-primary" />
-              <span className="font-plus-jakarta-sans text-[15px] font-black tracking-wider leading-none">{checkInTime ? elapsedTime : "Belum tercatat"}</span>
-            </div>
-          </div>
-          <button
-            onClick={handleCheckout}
-            disabled={isCheckoutLoading}
-            className="min-h-12 min-w-0 flex-1 bg-error hover:brightness-105 disabled:opacity-50 text-white rounded-full px-3 py-2 flex items-center justify-center gap-2 font-plus-jakarta-sans text-sm font-bold transition-all shadow-md shadow-red-500/10 cursor-pointer select-none active:scale-[0.98]"
-          >
-            {isCheckoutLoading ? (
-              <>
-                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
-                Menyimpan...
-              </>
-            ) : (
-              <>
-                <span>{!interactionId ? "Pindai Ulang" : checkoutError ? "Coba Lagi Checkout" : "Selesai di Kandang"}</span>
-                <Check aria-hidden="true" className="w-4 h-4 shrink-0 text-white stroke-[3]" />
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-    </PageTransition>
+      </PageTransition>
+
+      {exhibit && (
+        <>
+          <AudioPlayerModal
+            isOpen={activeMedia === "audio"}
+            onClose={() => setActiveMedia(null)}
+            exhibitName={exhibitName}
+            audioUrl={mediaUrls.audio}
+          />
+          <VideoPlayerModal
+            isOpen={activeMedia === "video"}
+            onClose={() => setActiveMedia(null)}
+            exhibitName={exhibitName}
+            videoUrl={mediaUrls.video}
+          />
+          <InfographicModal
+            isOpen={activeMedia === "infographic"}
+            onClose={() => setActiveMedia(null)}
+            exhibitName={exhibitName}
+            imageUrl={mediaUrls.infographic}
+          />
+          <LabModal
+            isOpen={activeMedia === "lab"}
+            onClose={() => setActiveMedia(null)}
+            exhibitName={exhibitName}
+          />
+        </>
+      )}
+    </>
   );
 }

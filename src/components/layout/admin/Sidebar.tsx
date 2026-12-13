@@ -1,6 +1,7 @@
 // src/components/layout/admin/Sidebar.tsx
 "use client";
 
+import { APP_NAME } from "@/constants/env";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { ROUTES } from "@/constants/routes";
@@ -38,7 +39,7 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
 
   return (
     <nav
-      className={`fixed left-0 top-0 z-50 flex h-dvh w-14 flex-col border-r border-outline-variant/30 transition-[width] duration-300 ease-in-out ${isCollapsed ? "md:w-[78px]" : "md:w-[260px]"}`}
+      className={`fixed left-0 top-0 z-50 flex h-dvh w-14 flex-col border-r border-outline-variant/30 motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out ${isCollapsed ? "md:w-[78px]" : "md:w-[260px]"}`}
       style={{
         backgroundColor: "var(--color-surface-container-lowest)",
         color: "var(--color-on-surface)",
@@ -71,7 +72,7 @@ export default function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
           </div>
           <div className={`hidden flex-col whitespace-nowrap ${isCollapsed ? "" : "md:flex"}`}>
             <span className="font-headline-sm text-[16px] font-bold text-on-surface leading-tight">
-              ZooLogix
+              {APP_NAME}
             </span>
             <span className="text-[11px] text-on-surface-variant/75 font-medium leading-none mt-0.5">
               Portal Admin

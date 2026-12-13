@@ -1,6 +1,7 @@
 // src/app/admin/dashboard/page.tsx
 "use client";
 
+import { APP_NAME } from "@/constants/env";
 import { useEffect, useState } from "react";
 import { getDashboardAnalytics } from "@/services/analytics.service";
 import type { DashboardAnalytics } from "@/types/admin.types";
@@ -71,8 +72,8 @@ export default function AdminDashboardPage() {
       <div className="flex flex-col sm:flex-row justify-between sm:items-end gap-4">
         <div>
           <div className="flex items-center gap-2 mb-2" style={{ color: "var(--color-on-surface-variant)" }}>
-            <span className="font-label-sm text-label-sm uppercase tracking-wider font-semibold select-none">
-              ZooLogix
+            <span className="font-label-sm text-label-sm tracking-wider font-semibold select-none">
+              {APP_NAME}
             </span>
             <span className="material-symbols-outlined text-outline/50 select-none" style={{ fontSize: "14px" }}>
               chevron_right

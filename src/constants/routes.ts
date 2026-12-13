@@ -14,6 +14,7 @@ export const ROUTES = {
   visitResult: "/visit-result",
   
   exhibit: {
+    catalog:      "/exhibits",
     detail:       (id: string) => `/exhibit/${id}`,
     lab:          (id: string) => `/exhibit/${id}/lab`,
   },

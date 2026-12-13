@@ -23,23 +23,15 @@ Halaman ini menyatukan dua langkah transisi antarmuka yang mulus tanpa memuat ul
 
 ## 3. Spesifikasi Teknis & Rute (Route)
 * **Route Path**: `/login`
-* **Target Device**: Mobile Web (max-width `430px`)
-* **Layout Shell**: `(auth)/layout.tsx` (centered container layout, no navbar)
+* **Target Device**: Ponsel, tablet, dan desktop.
+* **Layout Shell**: `AuthPage.tsx`.
 * **Status Otorisasi**: Public
 
 ## 4. Struktur Antarmuka (UI Structure) & Komponen Pendukung
-* **Header**: Judul sambutan dinamis ("Selamat Datang Kembali") + sub-judul penunjuk instruksi.
-* **Form Shell**:
-  * **Kondisi `step === 'email'`**:
-    * Input Email (`Input.tsx`) dengan ikon surat.
-    * Tombol CTA "Kirim Kode Verifikasi" (`Button.tsx`).
-    * Link navigasi kaki: *"Belum punya akun? Daftar"* → `/register`.
-  * **Kondisi `step === 'otp'`**:
-    * Label email terkunci (disabled) untuk konfirmasi visual.
-    * Input OTP 6-kolom (`OtpInput.tsx`).
-    * Penghitung mundur visual (`OtpCountdown.tsx`).
-    * Tombol CTA "Masuk & Mulai Kunjungan".
-    * Link navigasi kaki: *"Salah email? Kembali"* untuk mereset step ke `'email'`.
+Ilustrasi habitat dan burung dari Welcome mendampingi panel krem. Pada ponsel, ilustrasi tampil sebagai strip di atas panel. [Arah desain SatwaGo](../../../DESIGN.md)
+
+* **Masuk ke akun** menampilkan satu isian untuk email yang terdaftar, tombol kuning **Kirim kode masuk**, dan tautan **Daftar akun** ke `/register`.
+* **Verifikasi email** menampilkan alamat yang dimasukkan, enam kotak kode, penghitung mundur, tombol **Masuk**, dan tindakan **Kirim ulang**. Tombol **Ubah email** mengembalikan pengunjung ke isian sebelumnya.
 
 ### Komponen yang Digunakan:
 * `LoginForm.tsx` (`src/components/auth/LoginForm.tsx`): Komponen pengendali logika transisi step, OTP, dan submit.
@@ -88,10 +80,10 @@ Menggunakan gabungan 2 API secara berurutan:
 ---
 
 ## 9. Penanganan Skenario Batas (Edge Cases)
-* **Pengunjung Salah Mengetik Email**: Pada langkah verifikasi OTP, sistem menyediakan tombol "Kembali" yang akan mengembalikan state `step` ke `'email'`, membersihkan input OTP, dan mengizinkan koreksi alamat email tanpa harus me-refresh halaman web secara keseluruhan.
+* **Pengunjung Salah Mengetik Email**. Pada langkah verifikasi, tombol **Ubah email** mengembalikan pengunjung ke isian email dengan nilai sebelumnya.
 * **Resend Bertubi-tubi**: Countdown timer 60 detik mencegah penumpukan request resend OTP ke server.
 
 ---
 
 ## 10. Catatan Pengembangan & Maintenance
-* **Animasi Transisi Step**: Transisi antara form email dan form OTP didesain dengan animasi transisi geser horizontal halus menggunakan Framer Motion `fadeInRight` (`exit` ke kiri, `enter` dari kanan) agar antarmuka terasa dinamis dan modern, menyamarkan waktu tunggu request jaringan.
+* **Animasi Transisi Step**. Judul dan formulir berganti dengan fade dan pergeseran singkat. Ilustrasi tetap stabil. Preferensi pengurangan gerak menampilkan formulir langsung.

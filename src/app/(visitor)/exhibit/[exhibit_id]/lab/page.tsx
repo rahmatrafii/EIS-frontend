@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LabGameContent } from "./LabGameContent";
 
 export const metadata: Metadata = {
-  title: "Lab Interaktif - ZOO",
+  title: "Lab Interaktif",
   description: "Mainkan game edukasi interaktif untuk memperdalam pengetahuan konservasi satwa.",
 };
 

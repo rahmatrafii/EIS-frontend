@@ -1,729 +1,204 @@
-// src/app/(visitor)/profile/ProfileContent.tsx
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import { RefreshCw, Mail, Calendar, User, LogOut, ChevronRight, ArrowLeft } from "lucide-react";
-
-import { getUserProfile } from "@/services/auth.service";
-import { getSessionHistory, SESSION_PAGE_SIZE } from "@/services/session.service";
+import { ArrowRight, LogOut, UserRound } from "lucide-react";
 import { HistoryPagination } from "@/components/ui/HistoryPagination";
-import { getRetentionStatus } from "@/services/quiz.service";
-import { getEisScore } from "@/services/analytics.service";
-import { useToast } from "@/stores/ToastContext";
-import { ROUTES } from "@/constants/routes";
-import { PageTransition } from "@/components/layout/PageTransition";
-import { clearVisitorSession } from "@/lib/visitor-session";
-import { getAgeCategoryLabel } from "@/lib/age";
-import { fadeInUp, staggerContainer, staggerItem } from "@/lib/animations";
+import { RetentionStatusCard } from "@/components/visitor/RetentionStatusCard";
 import { VisitorConfirmDialog } from "@/components/visitor/VisitorConfirmDialog";
-import { PageLoader } from "@/components/ui/PageLoader";
-
-import type { UserProfile } from "@/types/user.types";
-import type { VisitSession } from "@/types/session.types";
-import type { RetentionScheduleDetail, RetentionStatus } from "@/types/quiz.types";
+import { VisitorOverview, VisitorOverviewState } from "@/components/visitor/VisitorOverview";
+import { APP_NAME } from "@/constants/env";
+import { ROUTES } from "@/constants/routes";
+import { getAgeCategoryLabel } from "@/lib/age";
+import { cn } from "@/lib/cn";
+import { formatVisitorDate } from "@/lib/visitor-date";
+import { clearVisitorSession } from "@/lib/visitor-session";
+import { getEisScore } from "@/services/analytics.service";
+import { getUserProfile } from "@/services/auth.service";
+import { getRetentionStatus } from "@/services/quiz.service";
+import { getSessionHistory, SESSION_PAGE_SIZE } from "@/services/session.service";
+import { useToast } from "@/stores/ToastContext";
 import type { EisScore } from "@/types/analytics.types";
+import type { RetentionStatus } from "@/types/quiz.types";
+import type { VisitSession } from "@/types/session.types";
+import type { UserProfile } from "@/types/user.types";
 
-type ActiveTab = "profil" | "riwayat" | "retensi";
+import styles from "@/components/visitor/visitor-overview.module.css";
+import visit from "@/components/visitor/visit.module.css";
 
-interface HistoricVisit {
-  id: number;
-  visitDate: string;
-  name: string;
-  grade: string | null;
-  preScore: number;
-  postScore: number;
-  eisScore: number | null;
-  durationMinutes: number;
-}
+const tabs = [
+  { id: "profil", label: "Profil" },
+  { id: "riwayat", label: "Riwayat" },
+  { id: "retensi", label: "Kuis lanjutan" },
+] as const;
 
 export function ProfileContent() {
   const router = useRouter();
   const { toast } = useToast();
-
-  // Tab State
-  const [activeTab, setActiveTab] = useState<ActiveTab>("profil");
-
-  // Data State
+  const [activeTab, setActiveTab] = useState<(typeof tabs)[number]["id"]>("profil");
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [sessions, setSessions] = useState<VisitSession[]>([]);
   const [page, setPage] = useState(1);
-  const [totalVisitsCount, setTotalVisitsCount] = useState(0);
+  const [total, setTotal] = useState(0);
   const [retention, setRetention] = useState<RetentionStatus | null>(null);
-  const [eisScoreData, setEisScoreData] = useState<EisScore | null>(null);
+  const [score, setScore] = useState<EisScore | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [showLogout, setShowLogout] = useState(false);
 
-  // Layout States
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [showLogout, setShowLogout] = useState<boolean>(false);
-
-  // Fetch all profile data
-  const loadProfileData = useCallback(async (targetPage = 1) => {
-    setIsLoading(true);
-    setErrorMsg(null);
-
+  const loadProfileData = useCallback(async (targetPage = 1, signal?: AbortSignal) => {
+    setLoading(true);
+    setError(null);
     try {
-      const [profileRes, historyRes] = await Promise.all([
-        targetPage === 1 ? getUserProfile() : null,
-        getSessionHistory(targetPage),
+      const [user, history] = await Promise.all([
+        targetPage === 1 ? getUserProfile(signal) : null,
+        getSessionHistory(targetPage, signal),
       ]);
+      if (signal?.aborted) return;
+      if (user && !user.success) {
+        setError(user.error.message);
+        return;
+      }
+      if (!history.success) {
+        setError(history.error.message);
+        return;
+      }
 
-      if (profileRes?.success) {
-        setProfile(profileRes.data);
-
-        const [eisRes, retentionRes] = await Promise.all([
-          getEisScore(profileRes.data.id),
-          getRetentionStatus(historyRes.success ? historyRes.data.items.map(session => session.id) : []),
+      setSessions(history.data.items);
+      setPage(history.data.page);
+      setTotal(history.data.totalCount);
+      if (user?.success) {
+        const [eis, schedules] = await Promise.all([
+          getEisScore(user.data.id),
+          getRetentionStatus(history.data.items.map(session => session.id), signal),
         ]);
-        if (eisRes.success) {
-          setEisScoreData(eisRes.data.finalEisScore == null ? null : eisRes.data);
-        }
-        if (retentionRes.success) setRetention(retentionRes.data);
-      } else if (profileRes) {
-        setErrorMsg(profileRes.error.message || "Gagal memuat profil pengguna.");
+        if (signal?.aborted) return;
+        setProfile(user.data);
+        setScore(eis.success && eis.data.finalEisScore != null ? eis.data : null);
+        setRetention(schedules.success ? schedules.data : null);
       }
-
-      if (historyRes.success) {
-        setSessions(historyRes.data.items);
-        setPage(historyRes.data.page);
-        setTotalVisitsCount(historyRes.data.totalCount);
-      } else {
-        setErrorMsg(historyRes.error.message);
-      }
-    } catch (err) {
-      console.error("Gagal memuat profil:", err);
-      setErrorMsg("Koneksi internet bermasalah. Silakan coba lagi.");
+    } catch {
+      if (!signal?.aborted) setError("Profil belum bisa dimuat. Silakan coba lagi.");
     } finally {
-      setIsLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(loadProfileData, 0);
-    return () => window.clearTimeout(timer);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => void loadProfileData(1, controller.signal), 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [loadProfileData]);
 
-  // Action: Logout
-  const handleLogout = () => {
+  function logout() {
     clearVisitorSession();
-
     toast.success("Berhasil keluar.");
-
-    // Redirect to Welcome page
     router.replace(ROUTES.welcome);
-  };
-
-
-
-  if (errorMsg) {
-    return (
-      <div className="flex-1 flex flex-col justify-center items-center bg-background p-6 text-center min-h-[600px]">
-        <div className="p-4 bg-error-container/40 rounded-full mb-4">
-          <RefreshCw className="h-8 w-8 text-error animate-pulse" />
-        </div>
-        <h3 className="font-plus-jakarta-sans text-[18px] font-bold text-on-surface mb-2">
-          Gagal Memuat Profil
-        </h3>
-        <p className="font-inter text-sm text-on-surface-variant mb-6 max-w-[280px]">
-          {errorMsg}
-        </p>
-        <button
-          onClick={() => void loadProfileData()}
-          className="bg-primary text-on-primary px-6 py-2.5 rounded-full font-plus-jakarta-sans text-sm font-semibold flex items-center gap-2 hover:opacity-90 active:scale-95 transition-all shadow-md cursor-pointer"
-        >
-          Coba Lagi
-        </button>
-      </div>
-    );
   }
 
-  if (isLoading && !profile) {
-    return <PageLoader text="Memuat data profilmu..." minHeight="min-h-[600px]" />;
-  }
-
-  // Display calculations
-  const fullName = profile?.name || "";
-  const email = profile?.email || "";
-  const age = profile?.age || 0;
-
-  // Initial Avatar (e.g. Rahmat Rafi -> RR)
-  const avatarInitials = fullName
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
-  // Age category text
-  const categoryFull = getAgeCategoryLabel(age);
-  const categoryLabel = categoryFull.includes("Anak-anak")
-    ? "Anak-anak"
-    : categoryFull.includes("Remaja")
-    ? "Remaja"
-    : categoryFull.includes("Balita")
-    ? "Balita"
-    : "Dewasa";
-
-  // Statistik Edukasi dari backend
-  const latestEisScore = eisScoreData?.finalEisScore;
-  const bestGrade = eisScoreData ? `Grade ${eisScoreData.grade}` : "-";
-
-  // Helper: hitung grade dari skor EIS per sesi
-  const getGradeFromScore = (score: number): string => {
-    if (score >= 90) return "S";
-    if (score >= 75) return "A";
-    if (score >= 60) return "B";
-    if (score >= 45) return "C";
-    return "D";
-  };
-
-  // Riwayat Kunjungan dari data sesi backend
-  const formattedHistoryList: HistoricVisit[] = sessions.map((s, index) => {
-    const dateFormatted = new Date(s.visitDate).toLocaleDateString("id-ID", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-
-    const sessionEisScore = s.eisScore ?? null;
-    const sessionPreScore = s.preScore ?? 0;
-    const sessionPostScore = s.postScore ?? 0;
-
-    return {
-      id: s.id,
-      visitDate: dateFormatted,
-      name: `Petualangan ZOO #${totalVisitsCount - (page - 1) * SESSION_PAGE_SIZE - index}`,
-      grade: sessionEisScore === null ? null : getGradeFromScore(sessionEisScore),
-      preScore: sessionPreScore,
-      postScore: sessionPostScore,
-      eisScore: sessionEisScore,
-      durationMinutes: s.checkOutAt
-        ? Math.max(1, Math.round((new Date(s.checkOutAt).getTime() - new Date(s.checkInAt).getTime()) / 60000))
-        : 0,
-    };
-  });
-
-  const renderRetentionCard = (
-    label: "H+7" | "H+30",
-    schedule: RetentionScheduleDetail | null | undefined
-  ) => {
-    const title = `Kuis Retensi ${label}`;
-    if (!schedule) {
-      return (
-        <div className="rounded-[2rem] border border-outline-variant/10 bg-white/50 p-5 shadow-sm">
-          <h4 className="font-plus-jakarta-sans text-[15px] font-bold text-on-surface">{title}</h4>
-          <p className="mt-1.5 text-xs text-on-surface-variant">
-            {retention ? "Belum ada jadwal kuis retensi." : "Jadwal kuis retensi belum bisa dimuat."}
-          </p>
-        </div>
-      );
-    }
-
-    const { status, token } = schedule;
-    const visit = sessions.find((session) => session.id === schedule.sessionId);
-    const visitDate = visit ? new Date(visit.visitDate).toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "short",
-      timeZone: "Asia/Jakarta",
-    }) : null;
-
-    const formatDateTime = (dateString: string) => {
-      return new Date(dateString).toLocaleDateString("id-ID", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "Asia/Jakarta",
-      }) + " WIB";
-    };
-
-    if (status === "SENT") {
-      return (
-        <div className="bg-gradient-to-br from-primary via-[#005c24] to-[#002f12] text-on-primary rounded-[2rem] p-6 shadow-xl shadow-primary/10 relative overflow-hidden border border-white/10">
-          <div aria-hidden="true" className="absolute w-40 h-40 rounded-full bg-[#95f8a7]/10 blur-2xl -right-10 -top-10 z-0 pointer-events-none" />
-          <div aria-hidden="true" className="absolute w-40 h-40 rounded-full bg-primary/20 blur-2xl -left-10 -bottom-10 z-0 pointer-events-none" />
-          
-          <div className="flex justify-between items-center mb-4 relative z-10">
-            <span className="bg-white/10 text-[#95f8a7] px-3 py-1 rounded-full text-[9px] font-extrabold uppercase tracking-wider border border-white/10">
-              {token ? "Tersedia" : "Terkirim"}
-            </span>
-            <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-white/70">
-              {visitDate && `Kunjungan ${visitDate}`}
-            </span>
-          </div>
-          
-          <h4 className="font-plus-jakarta-sans text-[20px] font-black tracking-tight text-white mb-1.5 relative z-10">
-            {title}
-          </h4>
-          <p className="font-inter text-xs text-white/85 mb-5 relative z-10 leading-relaxed">
-            Uji ingatanmu tentang satwa di Safari Explorer!
-            {schedule.sentAt && (
-              <span className="block mt-1 text-[10px] text-[#95f8a7] font-semibold">
-                Dibuka: {formatDateTime(schedule.sentAt)}
-              </span>
-            )}
-          </p>
-          
-          <div className="flex flex-col gap-3 relative z-10">
-            {schedule.expiresAt && (
-              <div className="bg-white/5 border border-white/10 rounded-2xl p-3 flex flex-wrap gap-2 justify-between items-center backdrop-blur-sm">
-                <span className="font-plus-jakarta-sans text-[10px] font-extrabold tracking-wider uppercase">Batas Waktu:</span>
-                <span className="font-plus-jakarta-sans text-xs font-bold text-[#95f8a7]">{formatDateTime(schedule.expiresAt)}</span>
-              </div>
-            )}
-
-            {token ? (
-              <Link
-                href={ROUTES.retention(encodeURIComponent(token))}
-                aria-label={`Mulai Kuis ${label}`}
-                className="bg-gradient-to-r from-[#95f8a7] to-[#00ff73] text-[#003d16] hover:brightness-105 active:scale-[0.98] transition-all py-3.5 rounded-full font-plus-jakarta-sans text-xs font-black tracking-widest uppercase flex items-center justify-center gap-2 shadow-lg shadow-black/10"
-              >
-                <span>Mulai Kuis</span>
-                <span aria-hidden="true" className="material-symbols-outlined text-xs font-black">arrow_forward</span>
-              </Link>
-            ) : (
-              <p className="text-sm text-white/85">Tautan kuis belum tersedia.</p>
-            )}
-          </div>
-        </div>
-      );
-    }
-
-    if (status === "COMPLETED") {
-      return (
-        <div className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-[2rem] p-5 backdrop-blur-lg flex items-center justify-between">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="bg-emerald-500/10 text-emerald-700 border border-emerald-500/15 px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase tracking-wider flex items-center gap-1 select-none">
-                <span className="material-symbols-outlined text-[10px] font-bold">check_circle</span> Selesai
-              </span>
-              <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-outline/80">
-                {visitDate && `Kunjungan ${visitDate}`}
-              </span>
-            </div>
-            <h4 className="font-plus-jakarta-sans text-[15px] font-bold text-on-surface">{title}</h4>
-            <p className="font-inter text-xs text-on-surface-variant mt-1.5 font-medium">
-              Skor: <span className="text-primary font-black">{schedule.score === null ? "–" : `${schedule.score}/100`}</span>
-              {schedule.completedAt && (
-                <span className="block mt-1 text-[10px] text-on-surface-variant/80 font-normal">
-                  Dikerjakan: {formatDateTime(schedule.completedAt)}
-                </span>
-              )}
-            </p>
-          </div>
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-50 to-emerald-100/50 flex items-center justify-center text-emerald-600 border border-emerald-500/10 shrink-0 ml-4 shadow-sm">
-            <span className="material-symbols-outlined font-variation-fill" style={{ fontVariationSettings: "'FILL' 1" }}>
-              emoji_events
-            </span>
-          </div>
-        </div>
-      );
-    }
-
-    if (status === "EXPIRED") {
-      return (
-        <div className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-md rounded-[2rem] p-5 backdrop-blur-lg flex items-center justify-between opacity-80">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="bg-red-500/10 text-red-700 border border-red-500/15 px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase tracking-wider flex items-center gap-1 select-none">
-                <span className="material-symbols-outlined text-[10px] font-bold">cancel</span> Kadaluarsa
-              </span>
-              <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-outline/80">
-                {visitDate && `Kunjungan ${visitDate}`}
-              </span>
-            </div>
-            <h4 className="font-plus-jakarta-sans text-[15px] font-bold text-on-surface">{title}</h4>
-            <p className="font-inter text-xs text-on-surface-variant mt-1.5 font-medium">
-              Batas waktu pengisian kuis telah habis.
-              {schedule.expiresAt && (
-                <span className="block mt-1 text-[10px] text-error/80 font-semibold">
-                  Batas Waktu: {formatDateTime(schedule.expiresAt)}
-                </span>
-              )}
-            </p>
-          </div>
-          <div className="w-12 h-12 rounded-2xl bg-red-50 flex items-center justify-center text-red-600 shrink-0 ml-4 border border-red-100">
-            <span className="material-symbols-outlined font-variation-fill text-xl" style={{ fontVariationSettings: "'FILL' 1" }}>
-              cancel
-            </span>
-          </div>
-        </div>
-      );
-    }
-
-    return (
-      <div className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-md rounded-[2rem] p-5 backdrop-blur-lg flex items-center justify-between">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-2">
-            <span className="bg-amber-500/10 text-amber-700 border border-amber-500/15 px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase tracking-wider flex items-center gap-1 select-none">
-              <span className="material-symbols-outlined text-[10px] font-bold">hourglass_empty</span> Menunggu
-            </span>
-            <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-outline/80">
-              {visitDate && `Kunjungan ${visitDate}`}
-            </span>
-          </div>
-          <h4 className="font-plus-jakarta-sans text-[15px] font-bold text-on-surface">{title}</h4>
-          <p className="font-inter text-xs text-on-surface-variant mt-1.5 font-medium">
-            Menunggu jadwal pengiriman kuis oleh sistem.
-            <span className="block mt-1 text-[10px] text-amber-600 font-semibold">
-              Rencana Buka: {formatDateTime(schedule.scheduledAt)}
-            </span>
-          </p>
-        </div>
-        <div className="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-600 shrink-0 ml-4 border border-amber-100">
-          <span className="material-symbols-outlined font-variation-fill text-xl" style={{ fontVariationSettings: "'FILL' 1" }}>
-            hourglass_empty
-          </span>
-        </div>
-      </div>
-    );
-  };
-
-  const hasActiveSession = sessions.some((s) => !s.isCompleted);
+  const name = profile?.name?.trim();
+  const initials = name?.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+  const age = profile?.age;
+  const category = typeof age === "number" ? getAgeCategoryLabel(age).replace(/^\S+\s+/u, "") : null;
 
   return (
-    <PageTransition className="overflow-x-clip relative pb-8 bg-[#f7faf6] flex flex-col select-none">
-      {/* Decorative Ambient Background Blobs */}
-      <div className="absolute right-[-100px] top-[150px] w-[350px] h-[350px] rounded-full bg-primary/5 blur-3xl z-0 pointer-events-none" />
-      <div className="absolute left-[-100px] bottom-[200px] w-[300px] h-[300px] rounded-full bg-[#95f8a7]/10 blur-3xl z-0 pointer-events-none" />
-
-      {/* Top Header Card Area */}
-      <header className="bg-gradient-to-br from-primary via-on-primary-fixed-variant to-[#002f12] rounded-b-[2.5rem] px-edge-margin pt-14 pb-8 sm:pb-10 relative text-on-primary shadow-lg overflow-hidden flex flex-col items-center">
-        {/* Glow Effects inside header */}
-        <div
-          aria-hidden="true"
-          className="absolute w-72 h-72 rounded-full bg-[#95f8a7]/15 blur-3xl -right-20 -top-20 z-0 pointer-events-none"
-        ></div>
-        <div
-          aria-hidden="true"
-          className="absolute w-60 h-60 rounded-full bg-primary/25 blur-3xl -left-20 -bottom-20 z-0 pointer-events-none"
-        ></div>
-
-        <div className="absolute top-2 inset-x-edge-margin flex justify-between items-center text-on-primary z-20">
-          <button
-            onClick={() => router.push(ROUTES.home)}
-            className="size-11 shrink-0 flex items-center justify-center rounded-full bg-white/10 backdrop-blur-md border border-white/10 hover:bg-white/20 active:scale-90 transition-transform cursor-pointer"
-            aria-label="Kembali ke Beranda"
-          >
-            <ArrowLeft className="h-5 w-5 text-white" />
-          </button>
-          <h1 className="font-plus-jakarta-sans text-[18px] font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-white via-[#95f8a7] to-white drop-shadow-md select-none uppercase">
-            Profil
-          </h1>
-          <div aria-hidden="true" className="size-11 shrink-0" />
+    <VisitorOverview title="Profil" backHref={ROUTES.home} backLabel="Kembali ke beranda"
+      intro={name && (
+        <div className={styles.identification}>
+          <span className={styles.avatar} aria-hidden="true">{initials || <UserRound size={20} />}</span>
+          <div><strong className="[overflow-wrap:anywhere]">{name}</strong>{category && <p className={styles.muted}>{category}</p>}</div>
         </div>
-
-        {/* Profile Card & Bio */}
-        <div className="mt-3 flex flex-col items-center relative z-10">
-          <div className="size-16 sm:size-24 rounded-full bg-gradient-to-tr from-[#95f8a7] to-[#00ff73] p-[3px] shadow-lg shadow-black/20 select-none relative z-10">
-            <div className="w-full h-full rounded-full bg-gradient-to-br from-[#003d16] to-[#001f0a] flex items-center justify-center">
-              <span className="font-plus-jakarta-sans font-black text-2xl text-transparent bg-clip-text bg-gradient-to-r from-white via-[#95f8a7] to-white select-none">
-                {avatarInitials}
-              </span>
-            </div>
-            {hasActiveSession && (
-              <div className="absolute bottom-1 right-1 w-4 h-4 bg-[#00ff73] border-2 border-[#001f0a] rounded-full shadow-md animate-pulse"></div>
-            )}
-          </div>
-          <h2 className="mt-3 font-plus-jakarta-sans text-xl font-bold text-white tracking-tight drop-shadow-sm text-center text-balance [overflow-wrap:anywhere]">
-            {fullName}
-          </h2>
-          <div className="mt-2 flex items-center gap-1.5 bg-white/10 px-4 py-1.5 rounded-full border border-white/20 backdrop-blur-sm shadow-sm">
-            <User className="h-3.5 w-3.5 text-[#95f8a7] stroke-[2.5]" />
-            <span className="font-plus-jakarta-sans text-[10px] font-extrabold uppercase tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-[#95f8a7] to-white">
-              {categoryLabel}
-            </span>
-          </div>
-        </div>
-      </header>
-
-      {/* Sticky Segmented Tab Navigation */}
-      <div className="px-edge-margin -mt-6 relative z-30">
-        <nav className="bg-white/90 backdrop-blur-md border border-outline-variant/10 shadow-xl shadow-primary/5 rounded-full p-1 grid grid-cols-3 gap-1 max-w-sm mx-auto">
-          {(["profil", "riwayat", "retensi"] as ActiveTab[]).map((tab) => {
-            const label = tab === "profil" ? "Profil" : tab === "riwayat" ? "Riwayat" : "Retensi";
-            const isActive = activeTab === tab;
-            return (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                aria-pressed={isActive}
-                className={`min-h-11 min-w-0 px-1 py-2 rounded-full font-plus-jakarta-sans text-xs font-bold transition-all duration-300 cursor-pointer ${
-                  isActive
-                    ? "bg-gradient-to-r from-primary to-[#005c24] text-white shadow-md shadow-primary/10 active:scale-95"
-                    : "text-on-surface-variant hover:text-primary"
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </nav>
-      </div>
-
-      {/* Main Content Area */}
-      <main className="flex-1 w-full px-edge-margin py-5 relative z-10">
-        <AnimatePresence mode="wait">
-          {/* TAB 1: PROFIL */}
+      )}
+    >
+      {!profile ? (
+        <VisitorOverviewState message={loading ? "Memuat profil…" : error ?? "Profil belum tersedia."} error={!!error}
+          onRetry={error ? () => void loadProfileData() : undefined} />
+      ) : (
+        <>
+          <nav className={styles.tabs} aria-label="Bagian profil">
+            {tabs.map(({ id, label }) => (
+              <button type="button" key={id} aria-pressed={activeTab === id} onClick={() => setActiveTab(id)}>{label}</button>
+            ))}
+          </nav>
           {activeTab === "profil" && (
-            <motion.div
-              key="tab-profil"
-              initial="hidden"
-              animate="visible"
-              exit="hidden"
-              variants={fadeInUp}
-              className="grid gap-5 sm:grid-cols-2 sm:items-start"
-            >
-              {/* Personal Info Card */}
-              <section className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-3xl p-4 sm:p-5 lg:p-6 backdrop-blur-lg relative overflow-hidden">
-                <h3 className="font-plus-jakarta-sans text-[16px] font-black text-on-surface mb-5 tracking-tight flex items-center gap-2">
-                  <span className="material-symbols-outlined text-primary text-lg font-bold">badge</span>
-                  Informasi Pribadi
-                </h3>
-                <div className="flex flex-col gap-4">
-                  {/* Nama */}
-                  <div className="flex items-center gap-4 bg-surface-container-lowest/50 p-3.5 rounded-2xl border border-outline-variant/5">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center text-primary shrink-0">
-                      <User className="h-5 w-5 stroke-[2]" />
-                    </div>
-                    <div>
-                      <p className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-on-surface-variant/80">
-                        Nama Lengkap
-                      </p>
-                      <p className="font-inter text-sm text-on-surface font-semibold mt-0.5">{fullName}</p>
-                    </div>
-                  </div>
-                  
-                  {/* Email */}
-                  <div className="flex items-center gap-4 bg-surface-container-lowest/50 p-3.5 rounded-2xl border border-outline-variant/5">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center text-primary shrink-0">
-                      <Mail className="h-5 w-5 stroke-[2]" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-on-surface-variant/80">
-                        Email
-                      </p>
-                      <p className="font-inter text-sm text-on-surface font-semibold mt-0.5 [overflow-wrap:anywhere]">{email}</p>
-                    </div>
-                  </div>
-                  
-                  {/* Usia */}
-                  <div className="flex items-center justify-between bg-surface-container-lowest/50 p-3.5 rounded-2xl border border-outline-variant/5">
-                    <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center text-primary shrink-0">
-                        <Calendar className="h-5 w-5 stroke-[2]" />
-                      </div>
-                      <div>
-                        <p className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-on-surface-variant/80">
-                          Usia
-                        </p>
-                        <p className="font-inter text-sm text-on-surface font-semibold mt-0.5">{age} Tahun</p>
-                      </div>
-                    </div>
-                    <div className="bg-primary/10 text-primary px-3 py-1 rounded-full font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase border border-primary/15">
-                      {categoryLabel}
-                    </div>
-                  </div>
+            <div className={cn(styles.columns, styles.enter)}>
+              <section className={styles.panel}>
+                <h2>Informasi pribadi</h2>
+                <dl className={styles.rows}>
+                  <div><dt>Nama lengkap</dt><dd>{name || "—"}</dd></div>
+                  <div><dt>Email</dt><dd>{profile.email || "—"}</dd></div>
+                  <div><dt>Usia</dt><dd>{typeof age === "number" ? `${age} tahun` : "—"}</dd></div>
+                </dl>
+                <div className={styles.actions}>
+                  <button type="button" className={cn(visit.secondary, visit.warningAction)} aria-haspopup="dialog" onClick={() => setShowLogout(true)}>
+                    <LogOut aria-hidden="true" size={17} /> Keluar akun
+                  </button>
                 </div>
               </section>
-
-              {/* Stats Card */}
-              <section className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-3xl p-4 sm:p-5 lg:p-6 backdrop-blur-lg">
-                <h3 className="font-plus-jakarta-sans text-[16px] font-black text-on-surface mb-5 tracking-tight flex items-center gap-2">
-                  <span className="material-symbols-outlined text-primary text-lg font-bold">analytics</span>
-                  Statistik Edukasi
-                </h3>
-                <div className="grid grid-cols-2 gap-3.5">
-                  <div className="bg-white rounded-2xl p-4 border border-outline-variant/10 flex flex-col items-center text-center shadow-xs">
-                    <span className="material-symbols-outlined text-primary mb-2 font-variation-fill text-[30px]" style={{ fontVariationSettings: "'FILL' 1" }}>
-                      tour
-                    </span>
-                    <span className="font-plus-jakarta-sans text-2xl font-black text-primary">
-                      {totalVisitsCount}
-                    </span>
-                    <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-on-surface-variant/80 mt-1.5">
-                      Kunjungan
-                    </span>
-                  </div>
-                  <div className="bg-white rounded-2xl p-4 border border-outline-variant/10 flex flex-col items-center text-center shadow-xs">
-                    <span className="material-symbols-outlined text-amber-500 mb-2 font-variation-fill text-[30px]" style={{ fontVariationSettings: "'FILL' 1" }}>
-                      school
-                    </span>
-                    <span className="font-plus-jakarta-sans text-2xl font-black text-amber-500">
-                      {latestEisScore ?? "—"}
-                    </span>
-                    <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-on-surface-variant/80 mt-1.5">
-                      Skor EIS Terakhir
-                    </span>
-                  </div>
-                  <div className="col-span-2 bg-gradient-to-r from-primary/[0.06] to-[#005c24]/[0.02] rounded-2xl p-4.5 border border-primary/10 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <span className="material-symbols-outlined text-primary font-variation-fill text-[38px]" style={{ fontVariationSettings: "'FILL' 1" }}>
-                        military_tech
-                      </span>
-                      <div>
-                        <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-on-surface-variant/80 block">
-                          Grade Terakhir
-                        </span>
-                        <span className="font-plus-jakarta-sans text-[18px] font-black text-primary block mt-0.5">
-                          {bestGrade}
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => router.push(ROUTES.score)}
-                      aria-label="Lihat rapor belajar"
-                      className="size-11 shrink-0 rounded-full bg-white flex items-center justify-center shadow-md text-primary active:scale-90 transition-all hover:bg-primary hover:text-white border border-outline-variant/5 cursor-pointer"
-                    >
-                      <ChevronRight className="h-5 w-5" />
-                    </button>
-                  </div>
+              <section className={cn(styles.panel, styles.featured)}>
+                <h2>Perjalanan belajar</h2>
+                <dl className={styles.rows}>
+                  <div><dt>Total kunjungan</dt><dd>{total}</dd></div>
+                  <div><dt>Skor EIS terakhir</dt><dd>{score?.finalEisScore ?? "—"}</dd></div>
+                  {score && <div><dt>Predikat terakhir</dt><dd>{score.grade}</dd></div>}
+                </dl>
+                <div className={styles.actions}>
+                  <Link href={ROUTES.score} className={visit.primary}>Lihat rapor belajar <ArrowRight aria-hidden="true" size={16} /></Link>
                 </div>
               </section>
-
-              {/* Logout Trigger Button */}
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                onClick={() => setShowLogout(true)}
-                className="min-h-12 w-full sm:col-span-2 sm:max-w-64 sm:justify-self-center bg-red-500/10 hover:bg-red-500/15 border border-red-500/20 text-red-600 active:scale-[0.98] transition-all rounded-full font-plus-jakarta-sans text-[13px] font-extrabold tracking-wider uppercase flex items-center justify-center gap-2 cursor-pointer select-none"
-              >
-                <LogOut aria-hidden="true" className="h-5 w-5 text-red-600 stroke-[2.5]" />
-                Keluar Akun
-              </button>
-            </motion.div>
+            </div>
           )}
-
-          {/* TAB 2: RIWAYAT */}
           {activeTab === "riwayat" && (
-            <motion.div
-              key="tab-riwayat"
-              initial="hidden"
-              animate="visible"
-              exit="hidden"
-              variants={staggerContainer}
-              className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-4"
-            >
-              <HistoryPagination page={page} totalCount={totalVisitsCount} pageSize={SESSION_PAGE_SIZE} loading={isLoading} onPage={loadProfileData} />
-              {formattedHistoryList.length === 0 ? (
-                <motion.div
-                  variants={staggerItem}
-                  className="flex flex-col items-center justify-center py-16 text-center"
-                >
-                  <span className="material-symbols-outlined text-[48px] text-[#00652c]/30 mb-4" style={{ fontVariationSettings: "'FILL' 1" }}>
-                    explore
-                  </span>
-                  <h4 className="font-plus-jakarta-sans text-[16px] font-bold text-on-surface mb-2">
-                    Belum Ada Kunjungan
-                  </h4>
-                  <p className="font-inter text-sm text-on-surface-variant max-w-[260px]">
-                    Riwayat kunjunganmu akan muncul di sini setelah kamu mengunjungi kebun binatang.
-                  </p>
-                </motion.div>
-              ) : (
-                formattedHistoryList.map((visit) => (
-                  <motion.article
-                    key={visit.id}
-                    variants={staggerItem}
-                    className="bg-gradient-to-b from-white/95 to-white/85 border border-white/50 shadow-xl shadow-primary/5 rounded-[2rem] p-5 backdrop-blur-lg flex flex-col gap-4"
-                  >
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <span className="inline-flex items-center gap-1.5 bg-primary/10 text-primary border border-primary/10 rounded-full px-3 py-1 font-plus-jakarta-sans text-[9px] font-extrabold uppercase tracking-wider mb-2.5">
-                          <span className="material-symbols-outlined text-[12px] font-bold">event</span> {visit.visitDate}
-                        </span>
-                        <h4 className="font-plus-jakarta-sans text-[18px] font-black text-on-surface leading-tight">
-                          {visit.name}
-                        </h4>
-                      </div>
-                      {visit.grade && (
-                        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-surface to-surface-container-highest flex items-center justify-center text-primary shadow-inner border border-outline-variant/10 shrink-0">
-                          <span className="font-plus-jakarta-sans text-[18px] font-black leading-none">{visit.grade}</span>
-                        </div>
-                      )}
+            <section className={cn(styles.stack, styles.enter)} aria-label="Riwayat kunjungan">
+              <HistoryPagination page={page} totalCount={total} pageSize={SESSION_PAGE_SIZE} loading={loading} onPage={loadProfileData} />
+              {error && <VisitorOverviewState message={error} error onRetry={() => void loadProfileData(page)} />}
+              {!error && !sessions.length && <VisitorOverviewState message="Belum ada kunjungan yang tercatat." />}
+              {sessions.map((session, index) => {
+                const date = formatVisitorDate(session.visitDate);
+                const difference = session.preScore != null && session.postScore != null ? session.postScore - session.preScore : null;
+                return (
+                  <article key={session.id} className={styles.panel}>
+                    <h2>Petualangan {APP_NAME} #{total - (page - 1) * SESSION_PAGE_SIZE - index}</h2>
+                    {date && <p className={styles.muted}>{date}</p>}
+                    <dl className={styles.rows}>
+                      <div><dt>Kuis awal</dt><dd>{session.preScore ?? "—"}</dd></div>
+                      <div><dt>Kuis akhir</dt><dd>{session.postScore ?? "—"}</dd></div>
+                      {difference !== null && <div><dt>Perubahan skor</dt><dd>{difference > 0 ? "+" : ""}{difference} poin</dd></div>}
+                      <div><dt>Skor EIS</dt><dd>{session.eisScore ?? "—"}</dd></div>
+                    </dl>
+                    <div className={styles.actions}>
+                      {session.isCompleted ? (
+                        <Link href={`${ROUTES.score}?session_id=${session.id}`} className={visit.secondary}>Lihat detail <ArrowRight aria-hidden="true" size={16} /></Link>
+                      ) : <Link href={ROUTES.home} className={visit.primary}>Lanjutkan kunjungan</Link>}
                     </div>
-
-                    <div className="flex gap-2.5 items-center bg-white/60 border border-outline-variant/5 p-3 rounded-2xl shadow-xs">
-                      <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-                        <div className="flex justify-between font-plus-jakarta-sans text-[10px] font-extrabold tracking-wider uppercase">
-                          <span className="text-on-surface-variant/80">Knowledge Gain</span>
-                          <span className="text-primary">+{visit.postScore - visit.preScore}%</span>
-                        </div>
-                        <div className="w-full h-2.5 bg-surface-container rounded-full overflow-hidden flex shadow-inner p-0.5 border border-outline-variant/5">
-                          <div
-                            className="bg-amber-400 h-full rounded-full transition-all"
-                            style={{ width: `${visit.preScore}%` }}
-                          ></div>
-                          <div
-                            className="bg-primary h-full rounded-full transition-all"
-                            style={{ width: `${visit.postScore - visit.preScore}%` }}
-                          ></div>
-                        </div>
-                        <div className="flex justify-between font-plus-jakarta-sans text-[9px] font-extrabold uppercase text-outline/80 mt-0.5">
-                          <span>Pre: {visit.preScore}</span>
-                          <span>Post: {visit.postScore}</span>
-                        </div>
-                      </div>
-                      <div className="w-px h-10 bg-outline-variant/40"></div>
-                      <div className="flex flex-col items-center justify-center min-w-[50px] shrink-0">
-                        <span className="font-plus-jakarta-sans text-[9px] font-extrabold tracking-wider uppercase text-outline/80">
-                          EIS
-                        </span>
-                        <span className="font-plus-jakarta-sans text-2xl font-black text-primary leading-none mt-1">
-                          {visit.eisScore ?? "–"}
-                        </span>
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={() => router.push(`${ROUTES.score}?session_id=${visit.id}`)}
-                      className="min-h-11 w-full px-3 py-2 rounded-2xl bg-[#00652c]/5 hover:bg-[#00652c]/10 text-primary font-plus-jakarta-sans text-[13px] font-black tracking-widest uppercase active:scale-[0.98] transition-all cursor-pointer border border-[#00652c]/10"
-                    >
-                      Lihat Detail
-                    </button>
-                  </motion.article>
-                ))
-              )}
-            </motion.div>
+                  </article>
+                );
+              })}
+            </section>
           )}
-
-          {/* TAB 3: RETENSI */}
           {activeTab === "retensi" && (
-            <motion.div
-              key="tab-retensi"
-              initial="hidden"
-              animate="visible"
-              exit="hidden"
-              variants={fadeInUp}
-              className="grid gap-4 sm:grid-cols-2"
-            >
-              <div className="flex items-center justify-between sm:col-span-2">
-                <h3 className="font-plus-jakarta-sans text-[16px] font-black text-on-surface tracking-tight">
-                  Status Kuis Lanjutan
-                </h3>
-
-              </div>
-
-              {renderRetentionCard("H+7", retention?.h7)}
-              {renderRetentionCard("H+30", retention?.h30)}
-            </motion.div>
+            <section className={cn(styles.stack, styles.enter)} aria-label="Status kuis lanjutan">
+              {retention ? (
+                <div className={styles.columns}>
+                  <RetentionStatusCard label="H+7" title="Kuis H+7" schedule={retention.h7} detailed />
+                  <RetentionStatusCard label="H+30" title="Kuis H+30" schedule={retention.h30} detailed />
+                </div>
+              ) : <VisitorOverviewState message="Jadwal kuis lanjutan belum bisa dimuat." />}
+              <Link className={cn(visit.primary, "justify-self-start")} href="/profile/retention-status">
+                Lihat semua jadwal <ArrowRight aria-hidden="true" size={16} />
+              </Link>
+            </section>
           )}
-        </AnimatePresence>
-      </main>
-
+        </>
+      )}
       <VisitorConfirmDialog
-        isOpen={showLogout}
-        title="Keluar Akun?"
-        description="Kamu harus masuk kembali untuk melihat tiket dan riwayat kunjunganmu."
-        icon={LogOut}
-        confirmLabel="Keluar"
-        danger
-        onClose={() => setShowLogout(false)}
-        onConfirm={handleLogout}
+        isOpen={showLogout} title="Keluar akun?" description="Masuk kembali untuk melihat riwayat dan skor kunjunganmu."
+        icon={LogOut} confirmLabel="Keluar" danger onClose={() => setShowLogout(false)} onConfirm={logout}
       />
-    </PageTransition>
+    </VisitorOverview>
   );
 }

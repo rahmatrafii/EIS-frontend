@@ -4,7 +4,7 @@ import { VisitResultContent } from "./VisitResultContent";
 import { PageLoader } from "@/components/ui/PageLoader";
 
 export const metadata = {
-  title: "ZOO - Ringkasan Hasil Kunjungan",
+  title: "Ringkasan Hasil Kunjungan",
   description: "Selamat atas selesainya petualangan belajarmu! Lihat rangkuman kunjunganmu di sini.",
 };
 

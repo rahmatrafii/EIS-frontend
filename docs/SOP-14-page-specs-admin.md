@@ -2,6 +2,8 @@
 
 > **Konteks**. Panel admin memakai sidebar di layar lebar dan navigasi ringkas di ponsel. Tabel lebar bisa digulir di area tabel. Lihat **SOP-15** untuk panduan layout.
 
+Panel admin memakai palet krem dan tinta, tipografi, dan bentuk kontrol yang sama dengan `/welcome`. Hijau hutan menandai posisi navigasi dan filter aktif. Kuning dengan teks gelap menegaskan satu aksi utama, seperti tambah kandang atau simpan perubahan. Tempatkan pencarian, filter, status, dan aksi dekat data yang dipengaruhinya. Foto satwa muncul saat memberi konteks, misalnya pada detail kandang. [Arah desain SatwaGo](../DESIGN.md)
+
 ---
 
 ## Layout Admin — Shell Utama
@@ -37,7 +39,7 @@ Semua halaman admin (kecuali A-01 Login) menggunakan layout berikut:
 
 **Konten:**
 - Halaman centered, tidak ada sidebar
-- Logo ZOO Admin di atas
+- Logo SatwaGo Admin di atas
 - Card login di tengah layar (max-width 400px)
 - Dua langkah dalam satu card:
 
@@ -92,7 +94,7 @@ Setiap kartu menggunakan komponen `StatsCard.tsx`:
 **2. Grafik Tren Pengunjung (7 hari terakhir):**
 - Komponen `TrendChart.tsx` menggunakan library `recharts`
 - Line chart: sumbu X = tanggal, sumbu Y = jumlah pengunjung
-- Warna emerald-500
+- Garis hijau hutan dengan sumbu, nilai, dan label yang terbaca pada permukaan terang.
 
 **3. Top 5 Kandang Terpopuler:**
 - Tabel sederhana: ranking | nama kandang | jumlah kunjungan | rata-rata durasi
@@ -106,7 +108,7 @@ Setiap kartu menggunakan komponen `StatsCard.tsx`:
 **5. Efektivitas Media:**
 - 4 kartu kecil per jenis media: Audio / Video / Infografis / Lab Interaktif
 - Setiap kartu: rata-rata knowledge gain + jumlah penggunaan
-- Warna berbeda per media (orange/blue/purple/green)
+- Setiap jenis media dikenali dari nama. Jika memakai warna seri, gunakan legenda dan nilai untuk membantu pembacaan.
 
 **State**: `dashboard`, `isLoading`, `error`
 

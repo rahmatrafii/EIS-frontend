@@ -86,19 +86,28 @@ body {
   min-height: 100vh;
 }
 
-/* Custom Keyframes & Animations */
-.fade-in-up {
-  animation: fadeInUp 0.4s ease-out forwards;
-}
-
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
+@media (prefers-reduced-motion: no-preference) {
+  .fade-in-up,
+  .animate-fade-in-up {
+    animation: content-enter 200ms cubic-bezier(0.2, 0.65, 0.35, 1);
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+
+  .animate-fade-in {
+    animation: content-fade 160ms ease-out;
+  }
+
+  .admin-dialog[open] {
+    animation: content-enter 180ms ease-out;
+  }
+
+  @keyframes content-enter {
+    from { opacity: 0.8; translate: 0 5px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+
+  @keyframes content-fade {
+    from { opacity: 0.8; }
+    to { opacity: 1; }
   }
 }
 
@@ -107,7 +116,9 @@ body {
 }
 
 @utility animate-scanline {
-  animation: scanline 2.5s ease-in-out infinite alternate;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: scanline 2.5s ease-in-out infinite alternate;
+  }
 }
 
 @keyframes scanline {
@@ -161,8 +172,19 @@ body {
   75% { transform: translateX(-5px); }
 }
 
-.shake {
-  animation: shake 0.4s ease-in-out;
+@media (prefers-reduced-motion: no-preference) {
+  .shake {
+    animation: shake 240ms ease-in-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-bounce,
+  .animate-pulse,
+  .animate-ping,
+  .animate-spin {
+    animation: none;
+  }
 }
 
 /* Drag & Drop game specific styles */
